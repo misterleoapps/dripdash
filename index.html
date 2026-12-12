@@ -349,7 +349,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <canvas class="pv" id="pv" width="270" height="346"></canvas>
   <div class="pill wCoin" id="wCoins">🪙 0</div></div>
   <div class="rot"><button id="rotL" aria-label="Girar a la izquierda">⟲</button><button id="rotAuto">Girar solo</button><button id="rotR" aria-label="Girar a la derecha">⟳</button></div>
-  <p class="note" style="margin:0">Desliza sobre el personaje para darle vuelta</p>
+  <p class="note" style="margin:0">Desliza sobre el personaje para darle vuelta</p><p class="note" id="wZoom" style="margin:-6px 0 0;color:#7ff6ff">👆 Toca el personaje para verlo de cerca</p>
   <div class="tabs" id="tabs"></div>
   <div id="wBody" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:8px"></div>
   <button class="b hidden" id="bLab" style="background:linear-gradient(90deg,#ffd54a,#ff7a1a);border:0;color:#1d0e00">🧪 MODO PRUEBA (CREADOR)</button>
@@ -951,7 +951,7 @@ function drawFront2D(c,px,py,u,L){
 let R3=null;
 function init3D(){if(R3!==null)return R3;R3=false;
  try{const T=window.THREE;if(!T||!T.CapsuleGeometry)return false;
-  const r=new T.WebGLRenderer({canvas:document.createElement('canvas'),alpha:true,antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setClearColor(0x000000,0);r.setSize(512,704,false);r.setScissorTest(true);
+  const r=new T.WebGLRenderer({canvas:document.createElement('canvas'),alpha:true,antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setClearColor(0x000000,0);r.setSize(1024,1408,false);r.setScissorTest(true);
   const sc=new T.Scene();sc.add(new T.HemisphereLight(0xe6e8ff,0x40305a,0.62));
   const k=new T.DirectionalLight(0xffffff,0.85);k.position.set(1.6,3,4);sc.add(k);
   const f=new T.DirectionalLight(0xffffff,0.25);f.position.set(-2,1,3);sc.add(f);
@@ -963,7 +963,7 @@ function init3D(){if(R3!==null)return R3;R3=false;
 function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;
  try{const w=Math.max(8,1.6*u),h=w*1.375;if(h>4000)return false;
   let kk=1;try{const tr=g.getTransform();kk=Math.max(1,Math.hypot(tr.a,tr.b))}catch(e){}
-  const qw=Math.max(16,Math.min(512,Math.round(w*kk))),qh=Math.round(qw*1.375);
+  const qw=Math.max(16,Math.min(1024,Math.round(w*kk))),qh=Math.round(qw*1.375);
   const m=model3D(L),U=m.userData,em=p&&p.emote&&p.emote!=='e_none'?p.emote:null,idle=!!p&&!em&&p.idle!=null,run=!!p&&!em&&!idle,sw=run?(p.air?0.6:p.sw):0,t=em?p.t:idle?p.idle:0;
   m.rotation.set(0,ry,idle?Math.sin(t*1.1)*0.015:0);m.position.set(0,run&&!p.air?Math.abs(sw)*0.03:idle?0.004*Math.sin(t*1.6):0,0);
   U.legs.forEach((l,i)=>l.rotation.set(run?(p.air?(i?-0.5:0.9):(i?-1:1)*sw*0.7):0,0,0));
@@ -987,7 +987,7 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;
    U.legs.forEach((l,i)=>{const di=d*(1+0.4*sh*(i?1:-1)),a=Math.acos(Math.max(-1,1-di/0.86));l.rotation.set(-a,0,(i?1:-1)*0.04);U.knees[i].rotation.set(2*a,0,0);U.feet[i].rotation.set(-a,0,0);});
    m.position.x=0.02*sh;m.position.y=-d*(1-0.4*Math.abs(sh));m.rotation.z=0;m.rotation.y=ry+0.2*Math.sin(b/4);if(U.head)U.head.rotation.set(0.1+0.18*Math.abs(Math.sin(b)),0.2*Math.sin(b/2),0);}
   R.sc.add(m);R.cam.aspect=qw/qh;R.cam.updateProjectionMatrix();R.r.setViewport(0,0,qw,qh);R.r.setScissor(0,0,qw,qh);R.r.clear();R.r.render(R.sc,R.cam);R.sc.remove(m);
-  g.drawImage(R.r.domElement,0,704-qh,qw,qh,px-w/2,py-2.1*u,w,h);return true}
+  g.drawImage(R.r.domElement,0,1408-qh,qw,qh,px-w/2,py-2.1*u,w,h);return true}
  catch(e){console.warn('3D',e);R3=false;return false}}
 function shuriken(g,x,y,r,col,glow){g.save();g.translate(x,y);g.strokeStyle=col;g.lineWidth=Math.max(2,r*0.12);g.lineJoin='round';g.shadowColor=col;g.shadowBlur=glow?r*0.6:r*0.3;g.beginPath();for(let i=0;i<4;i++){const a=i*Math.PI/2;g.moveTo(Math.cos(a)*r*0.25,Math.sin(a)*r*0.25);g.quadraticCurveTo(Math.cos(a+0.6)*r*0.5,Math.sin(a+0.6)*r*0.5,Math.cos(a+0.25)*r,Math.sin(a+0.25)*r);g.quadraticCurveTo(Math.cos(a+0.9)*r*0.35,Math.sin(a+0.9)*r*0.35,Math.cos(a+Math.PI/2)*r*0.25,Math.sin(a+Math.PI/2)*r*0.25);}g.stroke();g.beginPath();g.arc(0,0,r*0.12,0,7);g.stroke();g.restore();}
 function ninjaLines(g,glow){const W=512,H=333,F=W/2,Y=y=>(1.53-y)*512,col='#00f0ff';g.save();g.strokeStyle=col;g.lineCap='round';g.lineWidth=4;g.shadowColor=col;g.shadowBlur=glow?10:6;
@@ -1658,27 +1658,28 @@ let tab='body';
 const TABS=[['suit','Trajes completos'],['body','Cuerpo'],['shirt','Camisa'],['pants','Pantalón'],['shoes','Tenis'],['hat','Gorras'],['chain','Cadenas'],['mask','Máscaras'],['emote','Emotes'],['trail','Rastros'],['extra','Extras']];
 let wPrev={};
 const TABIC={body:'🧍',shirt:'👕',pants:'👖',shoes:'👟',hat:'🧢',chain:'⛓️',mask:'😷',emote:'💃',trail:'✨',extra:'⭐',suit:'🦹'};
-let rot=0,rotTarget=null,auto=false,spinRaf=0;
-function drawSpin(){const cv=$('pv'),g=cv.getContext('2d'),L=Object.assign(myLook(),wPrev),u=cv.height/2.2,cx=cv.width/2,by=cv.height-u*0.1;if(cv._raf){cancelAnimationFrame(cv._raf);cv._raf=0}
+let rot=0,rotTarget=null,auto=false,spinRaf=0,zt=0,zk=0;
+function drawSpin(){const cv=$('pv'),g=cv.getContext('2d'),L=Object.assign(myLook(),wPrev),u0=cv.height/2.2,u1=cv.height/1.05,u=u0+(u1-u0)*zk,cx=cv.width/2,by=(cv.height-u0*0.1)*(1-zk)+(cv.height*0.5+1.25*u1)*zk;if(cv._raf){cancelAnimationFrame(cv._raf);cv._raf=0}
  g.clearRect(0,0,cv.width,cv.height);const k=Math.cos(rot),sx=Math.max(0.1,Math.abs(k));
- g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(cx,by,0.45*u,0.07*u,0,0,7);g.fill();
+ if(zk<0.5){g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(cx,by,0.45*u,0.07*u,0,0,7);g.fill();}
  if(init3D()){drawFront(g,cx,by,u,L,rot);return;}
  g.save();g.translate(cx,0);g.scale(sx,1);g.translate(-cx,0);
  if(k>=0)drawFront(g,cx,by,u,L);else drawPerson(g,cx,by,u,0,false,false,L,false);
  g.restore();}
 function spinLoop(){spinRaf=0;if(state!=='menu'||$('ward').classList.contains('hidden'))return;
  if(auto)rot+=0.03;else if(rotTarget!==null){const d=rotTarget-rot;rot+=d*0.18;if(Math.abs(d)<0.01){rot=rotTarget;rotTarget=null}}
- drawSpin();if(auto||rotTarget!==null)spinRaf=requestAnimationFrame(spinLoop);}
+ const zd=zt-zk;if(Math.abs(zd)>0.005)zk+=zd*0.2;else zk=zt;
+ drawSpin();if(auto||rotTarget!==null||zk!==zt)spinRaf=requestAnimationFrame(spinLoop);}
 function kick(){if(!spinRaf)spinRaf=requestAnimationFrame(spinLoop);}
 {let dx0=null;const cv=$('pv');
- cv.addEventListener('pointerdown',e=>{dx0=e.clientX;auto=false;$('rotAuto').classList.remove('on');rotTarget=null;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
- cv.addEventListener('pointermove',e=>{if(dx0===null)return;rot+=(e.clientX-dx0)*0.018;dx0=e.clientX;drawSpin();});
- const up=()=>{if(dx0===null)return;dx0=null;rotTarget=Math.round(rot/Math.PI)*Math.PI;kick();};
+ let tx0=0,tmv=0;cv.addEventListener('pointerdown',e=>{tx0=e.clientX;tmv=0;dx0=e.clientX;auto=false;$('rotAuto').classList.remove('on');rotTarget=null;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+ cv.addEventListener('pointermove',e=>{if(dx0===null)return;tmv=Math.max(tmv,Math.abs(e.clientX-tx0));rot+=(e.clientX-dx0)*0.018;dx0=e.clientX;drawSpin();});
+ const up=()=>{if(dx0===null)return;dx0=null;if(tmv<8){zt=zt?0:1;$('wZoom').textContent=zt?'🔍 Toca otra vez para alejar':'👆 Toca el personaje para verlo de cerca';}rotTarget=Math.round(rot/Math.PI)*Math.PI;kick();};
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  $('rotL').onclick=()=>{auto=false;$('rotAuto').classList.remove('on');rotTarget=(rotTarget??Math.round(rot/Math.PI)*Math.PI)-Math.PI;kick()};
  $('rotR').onclick=()=>{auto=false;$('rotAuto').classList.remove('on');rotTarget=(rotTarget??Math.round(rot/Math.PI)*Math.PI)+Math.PI;kick()};
  $('rotAuto').onclick=()=>{auto=!auto;$('rotAuto').classList.toggle('on',auto);if(!auto)rotTarget=Math.round(rot/Math.PI)*Math.PI;kick()};}
-function openWard(){wPrev={};fixSuit(save.look);persist();$('bLab').classList.toggle('hidden',!save.creator);rot=0;auto=false;rotTarget=null;$('rotAuto').classList.remove('on');renderWard();show('ward')}
+function openWard(){wPrev={};{const cv=$('pv'),d=Math.min(3,Math.max(1,devicePixelRatio||1));cv.width=Math.round(200*d);cv.height=Math.round(256*d);}zt=0;zk=0;$('wZoom').textContent='👆 Toca el personaje para verlo de cerca';fixSuit(save.look);persist();$('bLab').classList.toggle('hidden',!save.creator);rot=0;auto=false;rotTarget=null;$('rotAuto').classList.remove('on');renderWard();show('ward')}
 function renderWard(){
  drawSpin();$('wCoins').textContent='🪙 '+save.coins;
  $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}"><i>${TABIC[k]}</i>${n}</button>`).join('');
