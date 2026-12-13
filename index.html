@@ -2377,6 +2377,10 @@ $('maId').addEventListener('input',renderFound);
 $('maTo').onchange=()=>{const one=$('maTo').value==='one';$('maId').classList.toggle('hidden',!one);$('maFound').classList.toggle('hidden',!one);if(one)renderFound();$('maSend').textContent=one?'📤 ENVIAR AL JUGADOR':'📤 ENVIAR A TODOS';$('maMsg').classList.add('hidden');};
 $('maSend').onclick=()=>{const to=$('maTo').value,uid=$('maId').value.replace(/\D/g,''),mm=$('maMsg');mm.classList.remove('hidden');
  if(to==='one'&&!/^\d{6,12}$/.test(uid)){mm.style.color='#ff6b6b';mm.textContent='Escribe un ID válido (solo números). Cada jugador ve su ID en su Perfil.';beep(150,0.12);return}
+ if(window.DDSend&&window.DD_ADMIN){const t=$('maT').value.trim()||'¡Regalo para todos!',bd=$('maB').value.trim()||'Gracias por jugar Drip Dash. Aquí tienes un regalo del creador.',c=Math.max(0,Math.min(100000,parseInt($('maC').value,10)||0)),gm=Math.max(0,Math.min(100000,parseInt($('maG').value,10)||0)),sel=$('maI').value,rw=[];if(c>0)rw.push({t:'coins',v:c});if(gm>0)rw.push({t:'gems',v:gm});if(sel){const[tt,id]=sel.split(':');rw.push({t:tt,id});}
+  mm.style.color='#c3c7d1';mm.textContent='⏳ Enviando…';$('maSend').disabled=true;
+  window.DDSend({to,pid:uid,from:$('maF').value==='t'?'Equipo Drip Dash':'👑 Mister Leo · Creador',title:t,body:bd,rewards:rw}).then(r=>{mm.style.color='#39ff88';mm.textContent=to==='one'?'✓ Enviado al buzón de '+r.name+' (ID '+uid+').':'✓ Enviado al buzón de todos los jugadores.';$('maT').value='';$('maB').value='';beep(988,0.1,'triangle');showBanner('📤 ENVIADO');}).catch(e=>{mm.style.color='#ff6b6b';mm.textContent='❌ '+(e&&e.message||'No se pudo enviar');beep(150,0.12);}).finally(()=>{$('maSend').disabled=false;});
+  return}
  const fp=to==='one'?findPlayer(uid):null;if(to==='one'&&!fp){mm.style.color='#ff6b6b';mm.textContent='No se encontró ningún jugador con ese ID. Revísalo antes de enviar.';beep(150,0.12);return}
  if(to==='one'&&!fp.self){mm.style.color='#39ff88';mm.textContent='✓ Regalo enviado a '+fp.name+' (ID '+uid+'). (Demo: con el servidor le llegará a su buzón.)';$('maT').value='';$('maB').value='';beep(988,0.1,'triangle');return}
  mm.style.color='#39ff88';mm.textContent=to==='one'?'✓ Enviado a tu propio buzón (ID '+uid+').':'✓ Enviado a todos los jugadores. (Demo: llega a tu buzón.)';
@@ -2563,8 +2567,9 @@ function updDots(){if(save.pendRk!=null){const pi=save.pendRk;save.pendRk=null;p
 
 for(const[sc,bk]of[['shop','bBackShop'],['pass','bBackPs'],['rank','bBackR'],['mail','bBackMail'],['miss','bBackM'],['event','bBackEv'],['prof','bBackP'],['ward','bBackW'],['find','bBackFd'],['lab','bBackLab']]){const s=$(sc),b=$(bk);if(!s||!b)continue;const t=document.createElement('button');t.className='topback';t.textContent='← VOLVER';t.onclick=()=>b.click();s.insertBefore(t,s.firstChild);}
 try{fixSuit(save.look);persist();}catch(e){}
+window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,mailOpen:()=>!$('mail').classList.contains('hidden')};
 show('menu');
 }
 </script>
-<script type="module" src="dd-firebase.js?v=3"></script>
+<script type="module" src="dd-firebase.js?v=4"></script>
 </body></html>

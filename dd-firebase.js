@@ -6,7 +6,8 @@ import {
   signInWithPopup, signInWithRedirect, getRedirectResult, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, serverTimestamp
+  getFirestore, doc, getDoc, setDoc, addDoc, getDocs, collection,
+  query, where, orderBy, limit, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -121,6 +122,7 @@ async function pushNow() {
     }, { merge: true });
     setFlag("dd_dirty", null);
     cloudToast("☁️ Guardado en la nube");
+    pushProfile(data);
   } catch (e) {
     console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e);
     cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
@@ -164,6 +166,103 @@ async function syncOnLogin(uid) {
   }
 }
 
+// ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
+let lastProfile = "";
+async function pushProfile(raw) {
+  if (!curUid) return;
+  let sv; try { sv = JSON.parse(raw || getFlag(KEY) || "{}"); } catch (e) { return; }
+  if (!sv.uid) return;
+  const prof = { pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "" };
+  const key = JSON.stringify(prof);
+  if (key === lastProfile) return;
+  try { await setDoc(doc(db, "profiles", curUid), { ...prof, updatedAt: serverTimestamp() }, { merge: true }); lastProfile = key; }
+  catch (e) { console.warn("[DripDash] perfil:", e.code || e); }
+}
+
+// ---------- Buzón real (Paso 3) ----------
+// "broadcast" = mensajes para todos · "mail/{uid}/items" = mensajes para un jugador
+function fmtDate(ts) {
+  const d = ts && ts.toDate ? ts.toDate() : new Date();
+  return d.toLocaleDateString("es", { day: "numeric", month: "short" });
+}
+function cleanRewards(rw) {
+  if (!Array.isArray(rw)) return [];
+  return rw.filter(r => r && typeof r.t === "string").map(r => {
+    const o = { t: r.t };
+    if (r.v != null) o.v = Math.max(0, Math.min(100000, parseInt(r.v, 10) || 0));
+    if (r.id != null) o.id = String(r.id);
+    if (r.k != null) o.k = String(r.k);
+    return o;
+  });
+}
+let mailBusy = false;
+async function checkMail() {
+  const G = window.DDG;
+  if (!curUid || !G || mailBusy) return;
+  mailBusy = true;
+  try {
+    const [bc, mine] = await Promise.all([
+      getDocs(query(collection(db, "broadcast"), orderBy("createdAt", "desc"), limit(50))),
+      getDocs(query(collection(db, "mail", curUid, "items"), orderBy("createdAt", "desc"), limit(50)))
+    ]);
+    const sv = G.save;
+    sv.mailSeen = sv.mailSeen || [];
+    sv.mail = sv.mail || [];
+    let added = 0;
+    const take = (prefix, d) => {
+      const key = prefix + d.id;
+      if (sv.mailSeen.includes(key)) return;
+      const m = d.data();
+      sv.mailSeen.push(key);
+      sv.mail.unshift({
+        id: key,
+        from: String(m.from || "Equipo Drip Dash"),
+        title: String(m.title || "Mensaje"),
+        body: String(m.body || ""),
+        rewards: cleanRewards(m.rewards),
+        date: fmtDate(m.createdAt)
+      });
+      added++;
+    };
+    // del más viejo al más nuevo, para que el más nuevo quede arriba
+    [...bc.docs].reverse().forEach(d => take("b:", d));
+    [...mine.docs].reverse().forEach(d => take("m:", d));
+    if (added) {
+      G.persist();
+      try { G.updDots(); } catch (e) {}
+      try { if (G.mailOpen()) G.renderMail(); } catch (e) {}
+      try { G.showBanner("📬 " + (added === 1 ? "1 MENSAJE NUEVO" : added + " MENSAJES NUEVOS")); G.beep(988, 0.12, "triangle"); } catch (e) {}
+    }
+  } catch (e) {
+    console.warn("[DripDash] buzón:", e.code || e);
+  } finally { mailBusy = false; }
+}
+setInterval(checkMail, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkMail(); });
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#bMail,#bMail2")) checkMail(); }, true);
+
+// ---------- Enviar regalos (solo el Creador / admins) ----------
+window.DD_ADMIN = false;
+async function checkAdmin(uid) {
+  try { window.DD_ADMIN = (await getDoc(doc(db, "admins", uid))).exists(); }
+  catch (e) { window.DD_ADMIN = false; }
+}
+window.DDSend = async ({ to, pid, from, title, body, rewards }) => {
+  if (!window.DD_ADMIN) throw new Error("Tu cuenta no tiene permiso de Creador en el servidor.");
+  const msg = { from, title, body, rewards: cleanRewards(rewards), createdAt: serverTimestamp(), by: curUid };
+  if (to === "one") {
+    const q = await getDocs(query(collection(db, "profiles"), where("pid", "==", String(pid)), limit(1)));
+    if (q.empty) throw new Error("No se encontró ningún jugador con ese ID. Revísalo antes de enviar.");
+    const target = q.docs[0];
+    await addDoc(collection(db, "mail", target.id, "items"), msg);
+    if (target.id === curUid) checkMail();
+    return { name: target.data().name || "jugador" };
+  }
+  await addDoc(collection(db, "broadcast"), msg);
+  checkMail();
+  return { name: "todos" };
+};
+
 // ---------- Estado de la sesión ----------
 onAuthStateChanged(auth, user => {
   if (user) {
@@ -174,7 +273,8 @@ onAuthStateChanged(auth, user => {
       photo: user.photoURL
     };
     box.classList.add("hide");
-    syncOnLogin(user.uid);
+    syncOnLogin(user.uid).then(() => { pushProfile(); checkMail(); });
+    checkAdmin(user.uid);
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
     curUid = null;
