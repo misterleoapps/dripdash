@@ -2315,7 +2315,9 @@ function ensureWeek(){const id=weekId();if(save.week.id!==id){save.week={id,best
 const REGIONS=['Estados Unidos','México','Guatemala','Honduras','El Salvador','Colombia','Venezuela','Ecuador','Perú','Argentina','Chile','República Dominicana'];
 const NA=['Dark','Luna','Rayo','Neo','King','Nena','Shadow','Zero','Tigre','Lobo','Kira','Santi','Vale','Cami','Max','Sky','Fénix','Toxic','Angel','Brayan','Yeni','Joss'],NB=['_07','GG','X','.rx','Pro','19','MX','_YT','','2K','23','Boss','_TV','HN','01'];
 let rkTab='reg';
-function rkData(reg){ensureWeek();const key=reg?save.region:'global',r=seeded(save.week.id+key),N=reg?80:150,cap=reg?6000:9500;
+function rkData(reg){ensureWeek();
+ if(SRV){const L=(window.DDRANK&&window.DDRANK.list)||[];const arr=L.filter(p=>!reg||p.reg===save.region).map(p=>Object.assign({},p));const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(meRow.s>0)arr.push(meRow);arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
+const key=reg?save.region:'global',r=seeded(save.week.id+key),N=reg?80:150,cap=reg?6000:9500;
  const arr=[];for(let i=0;i<N;i++)arr.push({n:NA[Math.floor(r()*NA.length)]+NB[Math.floor(r()*NB.length)],s:Math.floor(200+cap*Math.pow(r(),2.4)),f:r()<0.12});
  const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(meRow.s>0)arr.push(meRow);
  arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
@@ -2323,19 +2325,21 @@ function renderRank(){ensureWeek();const now=new Date(),next=weekStart();next.se
  $('rkReset').textContent='Se reinicia el lunes · faltan '+untilTxt(next-now);
  $('rkReg').classList.toggle('hidden',rkTab!=='reg');
  const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg');
- const row=(p,i)=>`<div class="rkr g${i+1}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer"><span class="p">${i+1}</span><span class="n ${p.me&&save.creator?'gname':''}">${p.me&&save.creator?'👑 ':''}${esc(p.n)}${p.me&&save.influencer?VCHK:''}${p.f?' ★':''}${p.me?' (tú)':''}</span><span>${p.s} m</span></div>`;
+ const row=(p,i)=>`<div class="rkr g${i+1}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer"><span class="p">${i+1}</span><span class="n ${(p.me&&save.creator)||p.cr?'gname':''}">${(p.me&&save.creator)||p.cr?'👑 ':''}${esc(p.n)}${p.me&&save.influencer?VCHK:''}${p.f?' ★':''}${p.me?' (tú)':''}</span><span>${p.s} m</span></div>`;
  let h=arr.slice(0,20).map(row).join('');
  if(pos>=20)h+=`<p class="note">…</p>`+row(meRow,pos);
  if(meRow.s<=0)h+=`<p class="sub">Aún no tienes carreras esta semana. ¡Corre para entrar al ranking!</p>`;
+ if(SRV&&rkTab!=='fri'&&!window.DDRANK)h='<p class="sub">⏳ Cargando ranking…</p>'+h;
+ if(SRV&&rkTab!=='fri'&&window.DDRANK&&arr.length<=1&&meRow.s>0)h+=`<p class="sub">Por ahora eres el único en este ranking. ¡Invita a tus amigos!</p>`;
  document.querySelector('#rank .prize').classList.toggle('hidden',rkTab==='fri');
  if(rkTab==='fri'&&!save.fr.list.length)h='<p class="sub">Aún no tienes amigos. Agrégalos en 🤝 Amigos para competir con ellos.</p>';
  $('rkList').innerHTML=h;
- for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?save.region:REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
+ for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV)return;const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?save.region:REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
 }
 $('rkReg').innerHTML=REGIONS.map(x=>`<option${x===save.region?' selected':''}>${esc(x)}</option>`).join('');
-$('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};
+$('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
 for(const b of $('rkTabs').querySelectorAll('button'))b.onclick=()=>{rkTab=b.dataset.r;for(const x of $('rkTabs').querySelectorAll('button'))x.classList.toggle('on',x===b);renderRank()};
-$('bRank').onclick=()=>{renderRank();show('rank')};$('bBackR').onclick=()=>show('menu');
+$('bRank').onclick=()=>{renderRank();show('rank');if(window.DDLoadRank)window.DDLoadRank().then(()=>{if(!$('rank').classList.contains('hidden'))renderRank();});};$('bBackR').onclick=()=>show('menu');
 
 function grantR(r){const K={i:'owned',e:'ownedEmotes',t:'ownedTrails',b:'ownedBans',pic:'ownedPics'};if(!r||r[0]==='c'||!K[r[0]])return;const a=save[K[r[0]]]=save[K[r[0]]]||[];if(!a.includes(r[1]))a.push(r[1]);}
 function syncPass(){ensurePass();for(const l of save.pass.cf)grantR(FREE[l]);for(const l of save.pass.ce)grantR(ELITE[l]);persist();}
@@ -2572,5 +2576,5 @@ window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,m
 show('menu');
 }
 </script>
-<script type="module" src="dd-firebase.js?v=9"></script>
+<script type="module" src="dd-firebase.js?v=10"></script>
 </body></html>

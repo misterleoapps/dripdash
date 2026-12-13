@@ -127,6 +127,7 @@ async function pushNow() {
     setFlag("dd_dirty", null);
     cloudToast("☁️ Guardado en la nube");
     pushProfile(data);
+    pushScore();
   } catch (e) {
     console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e);
     cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
@@ -414,6 +415,40 @@ onAuthStateChanged(auth, user => {
     window.dispatchEvent(new CustomEvent("dd-logout"));
   }
 });
+
+// ---------- Ranking semanal real (Paso 7) ----------
+// Cada jugador sube su MEJOR carrera de la semana. El ranking muestra los 200 mejores.
+const CREATOR_UID = "2lRS8iVYUUeUSFwHvZOT4bisaYn2";
+let sentWeek = "", sentBest = 0;
+async function pushScore() {
+  if (!curUid || !window.DDWeek) return;
+  const w = window.DDWeek(), best = Math.floor(w.best || 0);
+  if (!w.id || best <= 0) return;
+  if (w.id === sentWeek && best <= sentBest) return;
+  const sv = window.DDG ? window.DDG.save : {};
+  try {
+    await setDoc(doc(db, "leaderboard", w.id, "scores", curUid), {
+      score: best, name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
+      f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
+      pid: String(sv.uid || ""), updatedAt: serverTimestamp()
+    }, { merge: true });
+    sentWeek = w.id; sentBest = best;
+  } catch (e) { console.warn("[DripDash] ranking:", e.code || e); }
+}
+window.DDLoadRank = async () => {
+  if (!curUid || !window.DDWeek) return;
+  const w = window.DDWeek();
+  await pushScore();
+  try {
+    const q = await getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200)));
+    window.DDRANK = {
+      list: q.docs.filter(d => d.id !== curUid).map(d => {
+        const x = d.data();
+        return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: d.id === CREATOR_UID };
+      })
+    };
+  } catch (e) { console.warn("[DripDash] leer ranking:", e.code || e); window.DDRANK = window.DDRANK || { list: [] }; }
+};
 
 // ---------- Botón "Cerrar sesión" (al final del Perfil) ----------
 function addLogoutButton() {
