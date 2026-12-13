@@ -112,80 +112,105 @@ function cloudToast(txt, bad) {
 function setFlag(k, v) { try { v == null ? LS.removeItem(k) : rawSet(k, v); } catch (e) {} }
 function getFlag(k) { try { return LS.getItem(k); } catch (e) { return null; } }
 
+// Cada guardado en la nube lleva un número de versión ("rev"). El celular recuerda
+// cuál fue la última versión que vio. Si la nube tiene una versión distinta, es que
+// otro celular/pestaña guardó después: entonces gana la nube y NUNCA se pisa.
+let dirtySeq = 0;
+const localRev = () => parseInt(getFlag("dd_rev") || "0", 10) || 0;
+
+function adoptCloud(uid, cloudSave, cloudRev, why) {
+  setFlag("dd_uid", uid);
+  setFlag("dd_rev", String(cloudRev));
+  setFlag("dd_dirty", null);
+  if (cloudSave) rawSet(KEY, cloudSave);
+  let reloaded = null; try { reloaded = sessionStorage.getItem("dd_reloaded"); } catch (e) {}
+  const tag = uid + ":" + cloudRev;
+  if (reloaded === tag) return false;                  // ya recargamos con esta versión: no repetir
+  try { sessionStorage.setItem("dd_reloaded", tag); } catch (e) {}
+  if (why) cloudToast(why);
+  location.reload();
+  return true;
+}
+
 async function pushNow() {
   if (!curUid || !synced) return;                      // nunca subir antes de leer la nube
   const data = getFlag(KEY);
   if (!data) return;
-  const u = auth.currentUser;
+  const uid = curUid, seq = dirtySeq, mine = localRev();
+  const u = auth.currentUser, ref = doc(db, "users", uid);
+  let conflict = null;
   try {
-    await setDoc(doc(db, "users", curUid), {
-      save: data,
-      email: u?.email || null,
-      name: u?.displayName || null,
-      updatedAt: serverTimestamp()
-    }, { merge: true });
-    setFlag("dd_dirty", null);
-    cloudToast("☁️ Guardado en la nube");
-    pushProfile(data);
-    pushScore();
+    await runTransaction(db, async tx => {
+      const sn = await tx.get(ref);
+      const cloudRev = sn.exists() ? (sn.data().rev || 0) : 0;
+      if (sn.exists() && cloudRev !== mine) { conflict = { save: sn.data().save, rev: cloudRev }; return; }
+      tx.set(ref, { save: data, rev: mine + 1, email: u?.email || null, name: u?.displayName || null, updatedAt: serverTimestamp() }, { merge: true });
+    });
   } catch (e) {
     console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e);
     cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
+    return;
   }
+  if (uid !== curUid) return;                          // cambió la sesión mientras tanto
+  if (conflict) {                                      // otro dispositivo guardó después → gana la nube
+    synced = false;
+    adoptCloud(uid, conflict.save, conflict.rev, "☁️ Cargando tu partida más reciente…");
+    return;
+  }
+  setFlag("dd_rev", String(mine + 1));
+  if (dirtySeq === seq) setFlag("dd_dirty", null); else schedulePush();
+  cloudToast("☁️ Guardado en la nube");
+  pushProfile(data);
+  pushScore();
 }
 function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1500); }
 
 // Cada vez que el juego guarda, marcamos "pendiente" y subimos a la nube
 LS.setItem = function (k, v) {
   rawSet(k, v);
-  if (k === KEY) { setFlag("dd_dirty", "1"); schedulePush(); }
+  if (k === KEY) { dirtySeq++; setFlag("dd_dirty", "1"); schedulePush(); }
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) pushNow(); });
 
 async function syncOnLoginInner(uid) {
-  const owner = getFlag("dd_uid");       // de quién es la partida guardada en este celular
+  const owner = getFlag("dd_uid");                     // de quién es la partida guardada en este celular
   let snap;
   try { snap = await getDoc(doc(db, "users", uid)); }
   catch (e) {
     console.warn("[DripDash] No se pudo leer la nube:", e.code || e);
     cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
-    return null;                         // sin leer la nube NO se sube nada
+    return null;                                       // sin leer la nube NO se sube nada
   }
 
   if (snap.exists()) {
-    const cloud = snap.data().save;
-    if (owner === uid && getFlag("dd_dirty")) { synced = true; await pushNow(); return false; } // cambios sin subir → gana el celular
-    setFlag("dd_uid", uid);
-    // Gana la nube, pero solo recargamos UNA vez por sesión (al arrancar, el juego
-    // reacomoda su partida y el texto nunca queda idéntico → evitamos recargas en bucle)
-    let reloaded = null; try { reloaded = sessionStorage.getItem("dd_reloaded"); } catch (e) {}
-    if (cloud && cloud !== getFlag(KEY) && reloaded !== uid) {
-      try { sessionStorage.setItem("dd_reloaded", uid); } catch (e) {}
-      rawSet(KEY, cloud); location.reload(); return true;
-    }
-  } else if (!owner || owner === uid) {
-    // Cuenta nueva y la partida de este celular es suya → se sube tal cual
-    setFlag("dd_uid", uid);
-    synced = true;
-    await pushNow();
-  } else {
-    // Cuenta nueva en un celular que tenía la partida de OTRA cuenta → empieza desde cero
-    setFlag("dd_uid", uid);
-    try { LS.removeItem(KEY); } catch (e) {}
-    setFlag("dd_dirty", null);
-    try { sessionStorage.setItem("dd_reloaded", uid); } catch (e) {}
-    location.reload();
-    return true;
+    const d = snap.data(), cloudRev = d.rev || 0;
+    // Misma cuenta y misma versión que la nube → la partida del celular está al día
+    if (owner === uid && localRev() === cloudRev) return false;
+    // Cualquier otro caso (otro celular guardó después, otra cuenta, navegador nuevo) → gana la nube
+    if (!d.save) { setFlag("dd_uid", uid); setFlag("dd_rev", String(cloudRev)); return false; }
+    if (adoptCloud(uid, d.save, cloudRev)) return true;
+    return false;
   }
-  return false;
+  if (!owner || owner === uid) {
+    // Cuenta nueva y la partida de este celular es suya → se sube tal cual
+    setFlag("dd_uid", uid); setFlag("dd_rev", "0");
+    return false;
+  }
+  // Cuenta nueva en un celular que tenía la partida de OTRA cuenta → empieza desde cero
+  setFlag("dd_uid", uid); setFlag("dd_rev", "0");
+  try { LS.removeItem(KEY); } catch (e) {}
+  setFlag("dd_dirty", null);
+  try { sessionStorage.setItem("dd_reloaded", uid + ":new"); } catch (e) {}
+  location.reload();
+  return true;
 }
 async function syncOnLogin(uid) {
   synced = false; clearTimeout(pushTimer);
   curUid = uid;
-  const reloading = await syncOnLoginInner(uid);
-  if (reloading === null) return true;  // no se pudo leer: no tocar nada
-  if (!reloading) { synced = true; if (getFlag("dd_dirty")) schedulePush(); }
-  return reloading;
+  const r = await syncOnLoginInner(uid);
+  if (r === null) return true;                         // no se pudo leer: no tocar nada
+  if (!r) { synced = true; if (getFlag("dd_dirty") || !getFlag("dd_rev") || localRev() === 0) schedulePush(); }
+  return r;
 }
 
 // ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
@@ -432,7 +457,7 @@ onAuthStateChanged(auth, user => {
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
-    curUid = null;
+    curUid = null; synced = false; clearTimeout(pushTimer);
     window.DD_USER = null;
     box.classList.remove("hide", "wait");
     btn.disabled = false;
