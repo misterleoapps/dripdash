@@ -90,6 +90,20 @@ const LS = window.localStorage;
 const rawSet = LS.setItem.bind(LS);
 let curUid = null, pushTimer = null;
 
+// Aviso pequeño en pantalla (para saber si guardó en la nube)
+function cloudToast(txt, bad) {
+  let t = document.getElementById("ddCloud");
+  if (!t) {
+    t = document.createElement("div"); t.id = "ddCloud";
+    t.style.cssText = "position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99998;padding:8px 14px;border-radius:20px;font:800 14px Barlow,system-ui,sans-serif;color:#fff;pointer-events:none;transition:opacity .4s;white-space:nowrap";
+    document.body.appendChild(t);
+  }
+  t.textContent = txt;
+  t.style.background = bad ? "rgba(200,30,60,.92)" : "rgba(20,140,80,.92)";
+  t.style.opacity = "1";
+  clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = "0"; }, bad ? 6000 : 1800);
+}
+
 function setFlag(k, v) { try { v == null ? LS.removeItem(k) : rawSet(k, v); } catch (e) {} }
 function getFlag(k) { try { return LS.getItem(k); } catch (e) { return null; } }
 
@@ -106,7 +120,11 @@ async function pushNow() {
       updatedAt: serverTimestamp()
     }, { merge: true });
     setFlag("dd_dirty", null);
-  } catch (e) { console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e); }
+    cloudToast("☁️ Guardado en la nube");
+  } catch (e) {
+    console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e);
+    cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
+  }
 }
 function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1500); }
 
@@ -122,7 +140,11 @@ async function syncOnLogin(uid) {
   const owner = getFlag("dd_uid");       // de quién es la partida guardada en este celular
   let snap;
   try { snap = await getDoc(doc(db, "users", uid)); }
-  catch (e) { console.warn("[DripDash] No se pudo leer la nube:", e.code || e); return; }
+  catch (e) {
+    console.warn("[DripDash] No se pudo leer la nube:", e.code || e);
+    cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
+    return;
+  }
 
   if (snap.exists()) {
     const cloud = snap.data().save;
