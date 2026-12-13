@@ -1508,7 +1508,7 @@ function drawObj(o){
 function drawGhost(b,z){
  const[gx,gy,s]=P(b.x,0,z),[px,py]=P(b.x,b.y,z);
  ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(gx,gy,0.4*s,0.1*s,0,0,7);ctx.fill();
- ctx.save();ctx.globalAlpha=0.45;drawPerson(ctx,px,py,s,run.u*0.9+b.ph,b.y>0,false,b.look,false);ctx.restore();
+ ctx.save();ctx.globalAlpha=room&&room.online?0.9:0.45;drawPerson(ctx,px,py,s,run.u*0.9+(b.ph||0),b.y>0,false,b.look,false);ctx.restore();
  ctx.font=`800 ${Math.max(10,Math.min(16,0.22*s))}px Barlow,sans-serif`;ctx.textAlign='center';
  const t=b.name+(b.founder?' ★':''),tw=ctx.measureText(t).width;rr(px-tw/2-5,py-2.15*s-14,tw+10,18,6,'rgba(0,0,0,.55)');
  ctx.fillStyle=b.founder?'#ffd54a':'#fff';ctx.fillText(t,px,py-2.15*s);
@@ -1636,7 +1636,7 @@ function showIntroCard(){
 }
 $('intro').onclick=()=>{if(room&&room.online)return;clearTimeout(introT);countdown();};
 function countdown(){
- clearTimeout(introT);mode='room';newRun();if(room.online){room.rng=seeded(room.seed);for(const p of room.players)if(!p.me){p.lane=0;p.x=0;p.y=0;p.vy=0;}}state='count';
+ clearTimeout(introT);mode='room';newRun();if(room.online){room.rng=seeded(room.seed);for(const p of room.players)if(!p.me){p.lane=0;p.x=0;p.y=0;p.vy=0;p.ph=p.ph||Math.random()*6;p.look=Object.assign({},baseLook(),p.look||{});}}state='count';
  for(const p of room.players){p.dist=0;p.dead=false;if(!p.me&&!room.online){p.lane=LANES[rnd(NL)];p.x=p.lane*LANE;p.y=0;p.vy=0;p.lt=1+Math.random()*2;p.v=0;p.ph=Math.random()*6;
   const r=Math.random();p.death=120+Math.pow(r,1.6)*2600+rnd(120);}}
  show(null);$('ability').classList.add('hidden');
@@ -2587,5 +2587,5 @@ window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,r
 show('menu');
 }
 </script>
-<script type="module" src="dd-firebase.js?v=20"></script>
+<script type="module" src="dd-firebase.js?v=21"></script>
 </body></html>
