@@ -93,7 +93,7 @@ getRedirectResult(auth).catch(e => { err.textContent = MSG[e.code] ?? ("No se pu
 const KEY = "cu_save";
 const LS = window.localStorage;
 const rawSet = LS.setItem.bind(LS);
-let curUid = null, pushTimer = null;
+let curUid = null, pushTimer = null, synced = false;
 
 // Aviso pequeño en pantalla (para saber si guardó en la nube)
 function cloudToast(txt, bad) {
@@ -113,7 +113,7 @@ function setFlag(k, v) { try { v == null ? LS.removeItem(k) : rawSet(k, v); } ca
 function getFlag(k) { try { return LS.getItem(k); } catch (e) { return null; } }
 
 async function pushNow() {
-  if (!curUid) return;
+  if (!curUid || !synced) return;                      // nunca subir antes de leer la nube
   const data = getFlag(KEY);
   if (!data) return;
   const u = auth.currentUser;
@@ -142,20 +142,19 @@ LS.setItem = function (k, v) {
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) pushNow(); });
 
-async function syncOnLogin(uid) {
-  curUid = uid;
+async function syncOnLoginInner(uid) {
   const owner = getFlag("dd_uid");       // de quién es la partida guardada en este celular
   let snap;
   try { snap = await getDoc(doc(db, "users", uid)); }
   catch (e) {
     console.warn("[DripDash] No se pudo leer la nube:", e.code || e);
     cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
-    return;
+    return null;                         // sin leer la nube NO se sube nada
   }
 
   if (snap.exists()) {
     const cloud = snap.data().save;
-    if (owner === uid && getFlag("dd_dirty")) { await pushNow(); return; } // cambios sin subir → gana el celular
+    if (owner === uid && getFlag("dd_dirty")) { synced = true; await pushNow(); return false; } // cambios sin subir → gana el celular
     setFlag("dd_uid", uid);
     // Gana la nube, pero solo recargamos UNA vez por sesión (al arrancar, el juego
     // reacomoda su partida y el texto nunca queda idéntico → evitamos recargas en bucle)
@@ -167,6 +166,7 @@ async function syncOnLogin(uid) {
   } else if (!owner || owner === uid) {
     // Cuenta nueva y la partida de este celular es suya → se sube tal cual
     setFlag("dd_uid", uid);
+    synced = true;
     await pushNow();
   } else {
     // Cuenta nueva en un celular que tenía la partida de OTRA cuenta → empieza desde cero
@@ -178,6 +178,14 @@ async function syncOnLogin(uid) {
     return true;
   }
   return false;
+}
+async function syncOnLogin(uid) {
+  synced = false; clearTimeout(pushTimer);
+  curUid = uid;
+  const reloading = await syncOnLoginInner(uid);
+  if (reloading === null) return true;  // no se pudo leer: no tocar nada
+  if (!reloading) { synced = true; if (getFlag("dd_dirty")) schedulePush(); }
+  return reloading;
 }
 
 // ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
@@ -315,14 +323,35 @@ function teamMail(id, title, body, rewards) {
   return { id, from: "Equipo Drip Dash", title, body, rewards, date: new Date().toLocaleDateString("es", { day: "numeric", month: "short" }) };
 }
 
+function founderMail(n) {
+  return teamMail("auto:founder", "¡Eres Fundador #" + pad3(n) + "! 👑",
+    "Eres uno de los primeros 100 jugadores de Drip Dash. Este título nunca se volverá a dar: llévate tu insignia de Fundador con tu número, el banner Fundador, la imagen de perfil Fundador y la Sudadera Fundador. Son tuyos para siempre.",
+    [{ t: "set", k: "founder", v: n, lbl: "👑 Insignia Fundador #" + pad3(n) }, { t: "ban", id: "oro" }, { t: "pic", id: "fund" }, { t: "item", id: "s_fund" }]);
+}
+function pioneerMail(m) {
+  return teamMail("auto:pioneer", "Eres Pionero del mes " + m + " 🌸",
+    "Llegaste en los primeros 6 meses de Drip Dash. Te llevas la Camisa Pionero Sakura con el número " + m + ", el banner Sakura y la imagen Pionero. Son tuyos para siempre.",
+    [{ t: "set", k: "pioMonths", v: m, lbl: "🌸 Camisa Pionero Sakura #" + m }, { t: "ban", id: "sakura" }, { t: "pic", id: "sakura" }]);
+}
 async function ensureSetup(uid) {
   const G = window.DDG; if (!G) return;
   const ref = doc(db, "users", uid);
   let data = {};
   try { const sn = await getDoc(ref); data = sn.exists() ? sn.data() : {}; } catch (e) { return; }
-  if (data.setup) return;                              // esta cuenta ya se configuró antes
   await adminReady;
   const sv = G.save;
+  const gname = (auth.currentUser?.displayName || "").split(" ")[0].replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 12);
+  if (data.setup) {                                    // ya configurada: solo reparar si faltan premios
+    if (window.DD_ADMIN) return;
+    sv.mail = sv.mail || [];
+    const has = id => sv.mail.some(m => m.id === id);
+    const st = data.setup; let changed = false;
+    if (gname && sv.name === "Jugador") { sv.name = gname; changed = true; }
+    if (st.founderNo > 0 && !sv.founder && !has("auto:founder")) { sv.mail.unshift(founderMail(st.founderNo)); changed = true; }
+    if (st.pioMonth > 0 && !sv.pioMonths && !has("auto:pioneer")) { sv.mail.unshift(pioneerMail(st.pioMonth)); changed = true; }
+    if (changed) { G.persist(); try { G.updDots(); if (G.mailOpen()) G.renderMail(); } catch (e) {} }
+    return;
+  }
 
   if (window.DD_ADMIN) {                               // tu cuenta: Creador
     sv.creator = true;
@@ -335,7 +364,6 @@ async function ensureSetup(uid) {
   sv.creator = false;
   if (sv.banner === "ml") sv.banner = "neon";
   if (sv.pic === "ml") sv.pic = "char";
-  const gname = (auth.currentUser?.displayName || "").split(" ")[0].replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 12);
   if (gname && (sv.name === "Jugador" || sv.name === "MisterLeo")) sv.name = gname;
 
   sv.mail = sv.mail || [];
@@ -344,14 +372,10 @@ async function ensureSetup(uid) {
   if (fno === -1) return;                              // error de red: se intenta en la próxima entrada
   const has = id => sv.mail.some(m => m.id === id);
   if (fno > 0 && !has("auto:founder")) {
-    sv.mail.unshift(teamMail("auto:founder", "¡Eres Fundador #" + pad3(fno) + "! 👑",
-      "Eres uno de los primeros 100 jugadores de Drip Dash. Este título nunca se volverá a dar: llévate tu insignia de Fundador con tu número, el banner Fundador, la imagen de perfil Fundador y la Sudadera Fundador. Son tuyos para siempre.",
-      [{ t: "set", k: "founder", v: fno, lbl: "👑 Insignia Fundador #" + pad3(fno) }, { t: "ban", id: "oro" }, { t: "pic", id: "fund" }, { t: "item", id: "s_fund" }]));
+    sv.mail.unshift(founderMail(fno));
   }
   if (pm > 0 && !has("auto:pioneer")) {
-    sv.mail.unshift(teamMail("auto:pioneer", "Eres Pionero del mes " + pm + " 🌸",
-      "Llegaste en los primeros 6 meses de Drip Dash. Te llevas la Camisa Pionero Sakura con el número " + pm + ", el banner Sakura y la imagen Pionero. Son tuyos para siempre.",
-      [{ t: "set", k: "pioMonths", v: pm, lbl: "🌸 Camisa Pionero Sakura #" + pm }, { t: "ban", id: "sakura" }, { t: "pic", id: "sakura" }]));
+    sv.mail.unshift(pioneerMail(pm));
   }
   G.persist();
   try { G.updDots(); if (G.mailOpen()) G.renderMail(); } catch (e) {}
