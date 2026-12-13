@@ -636,11 +636,11 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <div id="invBox" style="width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px"></div>
   <p class="psec" style="margin:0">🔍 BUSCAR JUGADOR POR ID</p>
   <p class="sub">Escribe el ID de 9 números del jugador. Cada jugador lo ve en su Perfil.</p>
-  <input class="name" id="fdIn" inputmode="numeric" maxlength="12" placeholder="Ej: 482915307" aria-label="ID del jugador" style="width:100%;max-width:320px">
+  <input class="name" id="fdIn" inputmode="numeric" maxlength="12" placeholder="ID de 9 números" aria-label="ID del jugador" style="width:100%;max-width:320px">
   <button class="b" id="fdGo">BUSCAR</button>
   <div id="fdRes" style="width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center"></div>
   <div id="frLists" style="width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px"></div>
-  <p class="note">Demo: prueba con 482915307, 731004558 o 219874430, o con tu propio ID. En la versión real busca entre todos los jugadores.</p>
+  <p class="note" id="fdDemo">Demo: prueba con 482915307, 731004558 o 219874430, o con tu propio ID. En la versión real busca entre todos los jugadores.</p>
   <button class="b alt" id="bBackFd">VOLVER</button>
 </div>
 <div class="screen top hidden" id="rank">
@@ -2337,7 +2337,7 @@ function renderRank(){ensureWeek();const now=new Date(),next=weekStart();next.se
  for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV)return;const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?save.region:REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
 }
 $('rkReg').innerHTML=REGIONS.map(x=>`<option${x===save.region?' selected':''}>${esc(x)}</option>`).join('');
-$('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
+$('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');if(SRV&&$('fdDemo'))$('fdDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
 for(const b of $('rkTabs').querySelectorAll('button'))b.onclick=()=>{rkTab=b.dataset.r;for(const x of $('rkTabs').querySelectorAll('button'))x.classList.toggle('on',x===b);renderRank()};
 $('bRank').onclick=()=>{renderRank();show('rank');if(window.DDLoadRank)window.DDLoadRank().then(()=>{if(!$('rank').classList.contains('hidden'))renderRank();});};$('bBackR').onclick=()=>show('menu');
 
@@ -2373,7 +2373,7 @@ function renderMail(){const L=save.mail||[];
 $('bClaimAll').onclick=()=>{for(const m of save.mail||[])claimMail(m);showBanner('¡TODO RECLAMADO!');renderMail();};
 {const CE={shirt:['👕','Camisas'],pants:['👖','Pantalones'],shoes:['👟','Tenis'],hat:['🧢','Gorras'],mask:['🎭','Máscaras']};$('maI').innerHTML='<option value="">Sin objeto</option>'+Object.entries(CE).map(([k,[e,n]])=>`<optgroup label="${e} ${n}">`+ITEMS[k].filter(it=>it.p>0||it.p===-8).map(it=>`<option value="item:${it.id}">${e} ${esc(it.n)}${it.p===-8?' 💎':''}</option>`).join('')+'</optgroup>').join('')+'<optgroup label="🖼️ Imágenes de perfil">'+PICS.filter(p=>p.p>0||p.g).map(p=>`<option value="pic:${p.id}">🖼️ ${esc(p.n)}${p.g?' 💎':''}</option>`).join('')+'</optgroup><optgroup label="🏙️ Banners">'+BANS.filter(b=>b.g).map(b=>`<option value="ban:${b.id}">🏙️ ${esc(b.n)} 💎</option>`).join('')+'</optgroup>';}
 const DEMO_PL=[{uid:'482915307',name:'Luna_Star',verified:true,founder:7,xp:5200,region:'México',pic:'estrella',ban:'estrella'},{uid:'731004558',name:'ShadowFF',founder:0,xp:1800,region:'Honduras',pic:'skull',ban:'noche'},{uid:'219874430',name:'Camila.rx',founder:23,xp:3900,region:'Guatemala',pic:'sakura',ban:'sakura'}];
-function findPlayer(uid){if(uid===save.uid)return{self:true,uid,name:save.name,verified:!!save.influencer,creator:!!save.creator,founder:save.founder,xp:save.xp,region:save.region,pic:save.pic};return DEMO_PL.find(p=>p.uid===uid)||GEN[uid]||(save.frData&&save.frData[uid])||null;}
+function findPlayer(uid){if(uid===save.uid)return{self:true,uid,name:save.name,verified:!!save.influencer,creator:!!save.creator,founder:save.founder,xp:save.xp,region:save.region,pic:save.pic};if(SRV)return(window.DDP&&window.DDP[uid])||(save.frData&&save.frData[uid])||null;return DEMO_PL.find(p=>p.uid===uid)||GEN[uid]||(save.frData&&save.frData[uid])||null;}
 function renderFound(){const uid=$('maId').value.replace(/\D/g,''),el=$('maFound');if(uid.length<6){el.innerHTML='<p class="note" style="text-align:left;margin:0">Escribe el ID completo para buscar al jugador. Demo: prueba tu ID ('+save.uid+') o 482915307, 731004558, 219874430.</p>';return}
  const p=findPlayer(uid);if(!p){el.innerHTML='<p class="note" style="text-align:left;margin:0;color:#ff6b6b;font-weight:800">❌ No se encontró ningún jugador con ese ID.</p>';return}
  el.innerHTML=`<div class="mis" style="align-items:center;border:1px solid rgba(57,255,136,.45)"><canvas id="maFc" width="112" height="112" style="width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2a2160,#0b0c1e);flex:none"></canvas><div><b class="${p.creator?'gname':''}">${p.creator?'👑 ':''}${esc(p.name)}${p.verified?VCHK:''}</b><br><small>${rankOf(p.xp).name} · 📍 ${esc(p.region)} · ID ${uid}</small><div>${p.creator?'<span class="tag creator">👑 CREADOR</span>':''}${p.founder||p.creator?`<span class="tag gold">FUNDADOR #${String(p.creator?0:p.founder).padStart(3,'0')}</span>`:''}${p.verified?'<span class="tag infl">🎬 INFLUENCER</span>':''}</div><small style="color:#39ff88;font-weight:800">✓ Jugador encontrado${p.self?' (eres tú)':''}</small></div></div>`;
@@ -2400,6 +2400,7 @@ let fdFrom='menu',fdAvL=null;
 function fromBot(b){if(b.uid){const f=findPlayer(b.uid);if(f)return f;}if(b.name==='Luna_Star'){const l=DEMO_PL[0];l.look=l.look||b.look;return l;}const g=genPlayer(b.name,Math.floor((b.xp||0)/1.5),REGIONS[Math.floor(seeded('rg'+b.name)()*REGIONS.length)],!!b.founder);g.look=b.look;g.founder=b.founder||0;g.verified=!!b.verified;g.xp=b.xp||g.xp;return g;}
 function renderFind(){const uid=$('fdIn').value.replace(/\D/g,''),el=$('fdRes');
  if(uid.length<6){el.innerHTML='<p class="sub" style="color:#ff6b6b;font-weight:800">Escribe el ID completo (solo números).</p>';beep(150,0.12);return}
+ if(SRV&&uid!==save.uid&&window.DDFindPid&&!(window.DDP&&window.DDP[uid])&&!renderFind._wait){renderFind._wait=1;el.innerHTML='<p class="sub">⏳ Buscando…</p>';window.DDFindPid(uid).finally(()=>{renderFind._wait=0;renderFind();});return}
  const p=findPlayer(uid);if(!p){el.innerHTML='<p class="sub" style="color:#ff6b6b;font-weight:800">❌ No se encontró ningún jugador con ese ID.</p>';beep(150,0.12);return}
  el.innerHTML='';openPlayerPop(uid);return;
  if(!p.self&&!p.look)p.look=botPlayer(p.name).look;const L=p.self?myLook():p.look;fdAvL=L;const outfit=['shirt','pants','shoes','hat','chain','mask'].map(k=>get(k,L[k])).filter(it=>!it.id.endsWith('_none')).map(it=>esc(it.n)).join(' · ');
@@ -2408,7 +2409,7 @@ function renderFind(){const uid=$('fdIn').value.replace(/\D/g,''),el=$('fdRes');
  const cv=$('fdPic');if(p.self)drawPicTo(cv,g=>{const u=cv.height*0.9;drawFront(g,cv.width/2,cv.height*0.5+1.42*u,u,myLook())});else{const pc=PICS.find(x=>x.id===p.pic);if(pc)drawIcon(cv.getContext('2d'),cv.width,cv.height,pc);}
  if(!p.self){const st=frState(uid),B={none:['➕ ENVIAR SOLICITUD DE AMISTAD','send',1],out:['⏳ SOLICITUD ENVIADA · CANCELAR','can',0],inc:['✓ ACEPTAR SOLICITUD','acc',1],friend:['✓ AMIGOS · 🎮 INVITAR A MI SALA','inv',1]}[st];el.insertAdjacentHTML('beforeend',`<button class="b${B[2]?'':' alt'}" id="fdAct" style="width:100%;margin-top:10px;${B[2]?'background:#39ff88;border-color:#39ff88;color:#04210f':''}" ${B[1]?'':'disabled'}>${B[0]}</button>`);if(B[1])$('fdAct').onclick=()=>{frDo(B[1],uid);renderFind();};}
  beep(900,0.06,'triangle');}
-save.fr=Object.assign({list:[],out:[],inc:['731004558']},save.fr);
+save.fr=Object.assign({list:[],out:[],inc:SRV?[]:['731004558']},save.fr);
 function frState(u){const F=save.fr;return F.list.includes(u)?'friend':F.out.includes(u)?'out':F.inc.includes(u)?'inc':'none'}
 const frRm=(a,u)=>{const i=a.indexOf(u);if(i>=0)a.splice(i,1)};
 const GEN={};
@@ -2428,7 +2429,7 @@ function openPlayerPop(uid){const p=findPlayer(uid);if(!p)return;ppUid=uid;if(!p
 $('plX').onclick=()=>{$('plPop').classList.add('hidden');ppL=null;};
 $('plPop').addEventListener('click',e=>{if(e.target.id==='plPop'){$('plPop').classList.add('hidden');ppL=null;}});
 {const pl=now=>{requestAnimationFrame(pl);if(!ppL||$('plPop').classList.contains('hidden'))return;const cv=$('ppAv');if(!cv)return;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);if(init3D())drawFront(g,cv.width/2,cv.height-u*0.1,u,ppL,t*0.6,{idle:t});else avatar(cv,ppL);};requestAnimationFrame(pl);}
-function frDo(a,u){const F=save.fr,p=findPlayer(u)||{name:'Jugador'};if((a==='send'||a==='acc')&&p.uid&&!p.self){save.frData=save.frData||{};save.frData[u]={uid:u,name:p.name,xp:p.xp,region:p.region,pic:p.pic,ban:p.ban,founder:p.founder,verified:p.verified,look:p.look};}
+function frDo(a,u){if(SRV&&window.DDFr&&a!=='inv'){window.DDFr(a,u).then(()=>{renderFriends();updDots();if(!$('plPop').classList.contains('hidden')&&ppUid===u)openPlayerPop(u);});return;}const F=save.fr,p=findPlayer(u)||{name:'Jugador'};if((a==='send'||a==='acc')&&p.uid&&!p.self){save.frData=save.frData||{};save.frData[u]={uid:u,name:p.name,xp:p.xp,region:p.region,pic:p.pic,ban:p.ban,founder:p.founder,verified:p.verified,look:p.look};}
  if(a==='send'){if(!F.out.includes(u))F.out.push(u);showBanner('📨 SOLICITUD ENVIADA');
   if(u==='482915307'||GEN[u])setTimeout(()=>{if(!F.out.includes(u))return;frRm(F.out,u);if(!F.list.includes(u))F.list.push(u);persist();showBanner('🤝 '+p.name+' ACEPTÓ TU SOLICITUD');beep(1318,0.2,'triangle');if(!$('plPop').classList.contains('hidden')&&ppUid===u)openPlayerPop(u);if(!$('find').classList.contains('hidden')){renderFriends();if($('fdIn').value.replace(/\D/g,'')===u)renderFind();}},4000);}
  if(a==='can')frRm(F.out,u);
@@ -2438,7 +2439,7 @@ function frDo(a,u){const F=save.fr,p=findPlayer(u)||{name:'Jugador'};if((a==='se
  if(a==='del')frRm(F.list,u);
  persist();renderFriends();updDots();}
 function inviteFriend(u){const p=findPlayer(u);if(!p)return;const fp=botPlayer(p.name);fp.verified=!!p.verified;fp.founder=p.founder||0;fp.xp=p.xp;fp.friend=true;fp.uid=u;if(p.look)fp.look=p.look;openLobby(fp);showBanner('🤝 '+p.name.toUpperCase()+' SE UNIÓ A TU SALA');beep(1046,0.15,'triangle');}
-function rkFri(){ensureWeek();const arr=save.fr.list.map(u=>{const p=findPlayer(u),r=seeded(save.week.id+u);return{u,n:p?p.name:u,s:Math.floor(300+4000*r()),f:!!(p&&p.founder)}});const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};arr.push(meRow);arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
+function rkFri(){ensureWeek();const RL=(window.DDRANK&&window.DDRANK.list)||[];const arr=save.fr.list.map(u=>{const p=findPlayer(u),r=seeded(save.week.id+u),q=RL.find(x=>x.u===u);return{u,n:p?p.name:u,s:SRV?(q?q.s:0):Math.floor(300+4000*r()),f:!!(p&&p.founder),cr:!!(p&&p.creator)}});const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};arr.push(meRow);arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
 function renderFriends(){const F=save.fr,sec=t=>`<p class="psec">${t}</p>`,bt=(a,u,t,pri)=>`<button class="b${pri?'':' alt'}" data-a="${a}" data-u="${u}" style="min-width:104px;width:auto;min-height:38px;padding:5px 10px;font-size:13px;${pri?'background:#39ff88;border-color:#39ff88;color:#04210f':''}">${t}</button>`,
  row=(u,btns)=>{const p=findPlayer(u);if(!p)return'';return`<div class="mis" data-pu="${u}" style="cursor:pointer"><canvas data-fp="${u}" width="96" height="96" style="width:48px;height:48px;border-radius:50%;flex:none;background:radial-gradient(circle at 50% 30%,#2a2160,#0b0c1e)"></canvas><div><b>${esc(p.name)}${p.verified?VCHK:''}</b><br><small style="white-space:nowrap">${esc(rankOf(p.xp).name)}</small><br><small style="white-space:nowrap">ID ${u}</small></div><div style="flex:none;display:flex;flex-direction:column;gap:6px">${btns}</div></div>`};
  let h='';
@@ -2458,7 +2459,7 @@ function renderInv(){const I=save.inv,el=$('invBox');if(!el)return;
  for(const b of el.querySelectorAll('button[data-iv]'))b.onclick=()=>{const i=+b.dataset.iv,t=INV[i];if(I.n<t.n||I.cl.includes(i))return;const K={pic:'ownedPics',ban:'ownedBans',item:'owned'};for(const r of t.r){if(r.t==='gems')save.gems=(save.gems||0)+r.v;else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}if(t.cj)Object.assign(save.look,{shirt:'s_graff',pants:'p_graff',shoes:'z_graff',mask:'m_graff',hat:'h_none'});I.cl.push(i);persist();beep(1568,0.2,'triangle');showBanner('🎁 ¡PREMIO POR INVITAR!');renderInv();};
  $('invSh').onclick=()=>{const txt='¡Corre conmigo en Drip Dash! 🔥 Entra con mi código de invitación: '+save.uid;try{if(navigator.share){navigator.share({text:txt}).catch(()=>{});return;}navigator.clipboard.writeText(txt).then(()=>{$('invSh').textContent='✓ COPIADO';setTimeout(()=>{if($('invSh'))$('invSh').textContent='📤 COMPARTIR'},1500)}).catch(()=>{});}catch(e){}};
  if($('invDemo'))$('invDemo').onclick=()=>{I.n++;persist();beep(1046,0.12,'triangle');showBanner('🤝 ¡UN AMIGO SE UNIÓ CON TU CÓDIGO!');renderInv();};}
-function openFind(from){fdFrom=from;$('fdIn').value='';$('fdRes').innerHTML='';renderFriends();renderInv();show('find');$('find').scrollTop=0;}
+function openFind(from){fdFrom=from;$('fdIn').value='';$('fdRes').innerHTML='';renderFriends();renderInv();show('find');$('find').scrollTop=0;if(window.DDFrSync)window.DDFrSync().then(()=>{if(!$('find').classList.contains('hidden'))renderFriends();});}
 $('fdGo').onclick=renderFind;$('fdIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();renderFind();}});
 $('bFind').onclick=()=>openFind('menu');$('pFindB').onclick=()=>openFind('prof');
 $('bBackFd').onclick=()=>{if(fdFrom==='lobby'){renderSlots();show('lobby');return;}if(fdFrom==='rover'){show('rover');return;}if(fdFrom==='prof')openProf();else if(fdFrom==='rank'){renderRank();show('rank');}else show('menu');};
@@ -2576,5 +2577,5 @@ window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,m
 show('menu');
 }
 </script>
-<script type="module" src="dd-firebase.js?v=16"></script>
+<script type="module" src="dd-firebase.js?v=17"></script>
 </body></html>

@@ -7,7 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, getDocs, collection,
-  query, where, orderBy, limit, serverTimestamp, runTransaction
+  query, where, orderBy, limit, serverTimestamp, runTransaction, updateDoc, deleteDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -228,7 +228,11 @@ async function pushProfile(raw) {
   if (!curUid) return;
   let sv; try { sv = JSON.parse(raw || getFlag(KEY) || "{}"); } catch (e) { return; }
   if (!sv.uid) return;
-  const prof = { pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "" };
+  const prof = {
+    pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "",
+    pic: sv.pic || "char", ban: sv.banner || "neon", founder: sv.founder || 0,
+    verified: !!sv.influencer, cr: !!window.DD_ADMIN, look: sv.look || null
+  };
   const key = JSON.stringify(prof);
   if (key === lastProfile) return;
   if (!window.DD_ADMIN && BAD_NAME.test(prof.name)) return;
@@ -300,7 +304,7 @@ async function checkMail() {
     console.warn("[DripDash] buzón:", e.code || e);
   } finally { mailBusy = false; }
 }
-setInterval(checkMail, 60000);
+setInterval(() => { checkMail(); if (window.DDFrSync) window.DDFrSync(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkMail(); });
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#bMail,#bMail2")) checkMail(); }, true);
 
@@ -462,7 +466,7 @@ onAuthStateChanged(auth, user => {
       if (reloading) return;
       await ensureSetup(user.uid);
       await enforceFlags(user.uid);
-      pushProfile(); checkMail(); pushScore();
+      pushProfile(); checkMail(); pushScore(); window.DDFrSync();
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
@@ -507,6 +511,85 @@ window.DDLoadRank = async () => {
       })
     };
   } catch (e) { console.warn("[DripDash] leer ranking:", e.code || e); window.DDRANK = window.DDRANK || { list: [] }; }
+};
+
+// ---------- Amigos reales (máximo 100; el Creador sin límite) ----------
+const MAX_FRIENDS = 100;
+window.DDP = window.DDP || {};                         // jugadores reales encontrados, por ID de 9 dígitos
+function toPlayer(fuid, x) {
+  return { uid: String(x.pid), fuid, name: String(x.name || "Jugador"), xp: x.xp | 0, region: x.region || "",
+    pic: x.pic || "char", ban: x.ban || "neon", founder: x.founder | 0, verified: !!x.verified,
+    creator: !!x.cr || fuid === CREATOR_UID, look: x.look || null };
+}
+async function loadProfile(fuid) {
+  try { const p = await getDoc(doc(db, "profiles", fuid)); if (!p.exists()) return null;
+    const pl = toPlayer(fuid, p.data()); window.DDP[pl.uid] = pl; return pl; } catch (e) { return null; }
+}
+window.DDFindPid = async pid => {
+  try {
+    const r = await getDoc(doc(db, "pids", String(pid)));
+    if (!r.exists()) return null;
+    return await loadProfile(r.data().uid);
+  } catch (e) { console.warn("[DripDash] buscar ID:", e.code || e); return null; }
+};
+async function tryGet(ref) { try { const d = await getDoc(ref); return d.exists() ? d : null; } catch (e) { return null; } }
+async function tryDel(ref) { try { await deleteDoc(ref); } catch (e) {} }
+
+let frBusy = false;
+window.DDFrSync = async () => {
+  const G = window.DDG; if (!curUid || !G || frBusy) return;
+  frBusy = true;
+  try {
+    const R = collection(db, "friendRequests");
+    const [a, b] = await Promise.all([getDocs(query(R, where("from", "==", curUid))), getDocs(query(R, where("to", "==", curUid)))]);
+    const list = new Set(), out = new Set(), inc = new Set(), who = {};
+    for (const d of a.docs) { const x = d.data(); who[x.toPid] = x.to; (x.status === "accepted" ? list : out).add(String(x.toPid)); }
+    for (const d of b.docs) { const x = d.data(); who[x.fromPid] = x.from; (x.status === "accepted" ? list : inc).add(String(x.fromPid)); }
+    for (const p of list) { out.delete(p); inc.delete(p); }
+    for (const p of out) inc.delete(p);                // si los dos se mandaron, cuenta como enviada
+    await Promise.all(Object.entries(who).map(([pid, fuid]) => window.DDP[pid] ? null : loadProfile(fuid)));
+    const sv = G.save, before = JSON.stringify(sv.fr || {});
+    sv.fr = { list: [...list], out: [...out], inc: [...inc] };
+    if (JSON.stringify(sv.fr) !== before) { G.persist(); try { G.updDots(); } catch (e) {} }
+  } catch (e) { console.warn("[DripDash] amigos:", e.code || e); }
+  finally { frBusy = false; }
+};
+
+window.DDFr = async (action, pid) => {
+  const G = window.DDG; if (!curUid || !G) return;
+  const sv = G.save, me = curUid, myPid = String(sv.uid || "");
+  let t = window.DDP[pid] || await window.DDFindPid(pid);
+  if (!t) { G.showBanner("❌ NO SE ENCONTRÓ EL JUGADOR"); return; }
+  const tu = t.fuid, R = id => doc(db, "friendRequests", id);
+  const full = () => !window.DD_ADMIN && (sv.fr?.list?.length || 0) >= MAX_FRIENDS;
+  try {
+    if (action === "send") {
+      if (full()) { G.showBanner("🚫 LÍMITE DE 100 AMIGOS"); return; }
+      const theirs = await tryGet(R(tu + "_" + me));
+      if (theirs && theirs.data().status === "pending") {
+        await updateDoc(R(tu + "_" + me), { status: "accepted" });
+        G.showBanner("🤝 ¡AHORA SON AMIGOS!"); G.beep(1318, 0.2, "triangle");
+      } else {
+        await setDoc(R(me + "_" + tu), { from: me, to: tu, fromPid: myPid, toPid: String(pid), fromName: sv.name || "Jugador", status: "pending", createdAt: serverTimestamp() });
+        G.showBanner("📨 SOLICITUD ENVIADA");
+      }
+    } else if (action === "acc") {
+      if (full()) { G.showBanner("🚫 LÍMITE DE 100 AMIGOS"); return; }
+      await updateDoc(R(tu + "_" + me), { status: "accepted" });
+      G.showBanner("🤝 ¡AHORA SON AMIGOS!"); G.beep(1318, 0.2, "triangle");
+    } else if (action === "can") {
+      await tryDel(R(me + "_" + tu));
+    } else if (action === "rej") {
+      await tryDel(R(tu + "_" + me));
+    } else if (action === "del") {
+      await Promise.all([tryDel(R(me + "_" + tu)), tryDel(R(tu + "_" + me))]);
+      G.showBanner("AMIGO ELIMINADO");
+    }
+  } catch (e) {
+    console.warn("[DripDash] amistad:", e.code || e);
+    G.showBanner("⚠️ NO SE PUDO, INTENTA DE NUEVO");
+  }
+  await window.DDFrSync();
 };
 
 // ---------- Botón "Cerrar sesión" (al final del Perfil) ----------
