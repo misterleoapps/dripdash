@@ -861,7 +861,7 @@ window.DDRoom = {
 // ---------- Chat de voz en la sala (Agora) ----------
 // Micrófono APAGADO al entrar. Cada uno puede silenciar a otros; el anfitrión puede silenciar para todos.
 // Servidor de llaves (Cloudflare Worker): entrega el token de Agora solo a jugadores con sesión
-const AGORA_TOKEN_URL = ""; // ej: "https://dripdash-voz.TUCUENTA.workers.dev"
+const AGORA_TOKEN_URL = "https://dripdash-voz.wilberclrs97.workers.dev";
 async function agoraToken(code) {
   if (!AGORA_TOKEN_URL) throw new Error("sin servidor de llaves");
   const id = await auth.currentUser.getIdToken();
