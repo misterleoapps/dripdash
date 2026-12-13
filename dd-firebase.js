@@ -1188,6 +1188,58 @@ function makeTappable(cv, pz) {
   cv.insertAdjacentElement("afterend", tip);
 }
 
+// ---------- Festejo al ganar un premio ----------
+const win = document.createElement("div");
+win.id = "ddWin";
+win.style.cssText = "position:fixed;inset:0;z-index:46;background:radial-gradient(circle at 50% 40%,rgba(255,213,74,.35),rgba(5,6,12,.96) 65%);display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-family:Barlow,system-ui,sans-serif;color:#fff;text-align:center;overflow:hidden";
+win.innerHTML = `<canvas id="ddWinFx" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+  <div id="ddWinRays" style="position:absolute;left:50%;top:40%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(rgba(255,213,74,.16) 0 10deg,transparent 10deg 20deg);border-radius:50%;pointer-events:none"></div>
+  <b style="position:relative;font:900 15px Barlow,sans-serif;letter-spacing:3px;color:#ffd54a">★ ★ ★ PREMIO MAYOR ★ ★ ★</b>
+  <b id="ddWinT" style="position:relative;font:28px Bungee,sans-serif;line-height:1.05;padding:0 14px;text-shadow:0 0 18px #ffd54a"></b>
+  <canvas id="ddWinCv" width="560" height="740" style="position:relative;width:min(70vw,300px);height:min(92vw,396px)"></canvas>
+  <small id="ddWinS" style="position:relative;color:#c3c7d1;font-weight:700;padding:0 20px"></small>
+  <div style="position:relative;display:flex;gap:8px;width:min(92vw,400px)">
+    <button id="ddWinWear" style="flex:1;border:0;border-radius:14px;min-height:52px;font:900 17px Barlow,sans-serif;color:#1d1400;background:linear-gradient(90deg,#b8860b,#ffd54a)">PONÉRMELO</button>
+    <button id="ddWinOk" style="flex:.7;border:0;border-radius:14px;min-height:52px;font:900 16px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.14)">CONTINUAR</button></div>`;
+document.body.appendChild(win);
+let winRaf = 0;
+function celebrate(e, pz) {
+  const X = window.DDX, cv = win.querySelector("#ddWinCv"), g = cv.getContext("2d"), fx = win.querySelector("#ddWinFx"), f = fx.getContext("2d"), rays = win.querySelector("#ddWinRays");
+  win.querySelector("#ddWinT").textContent = "¡" + pz.name.toUpperCase() + "!";
+  win.querySelector("#ddWinS").textContent = pz.look ? "Ya es tuyo. Lo encuentras en el Vestidor." : "Ya es tuyo. Lo encuentras en tu Perfil.";
+  const wear = win.querySelector("#ddWinWear");
+  wear.style.display = pz.look ? "" : "none";
+  wear.textContent = "PONÉRMELO";
+  wear.onclick = () => {
+    const sv = X.save;
+    if (e.kind === "suit") { const su = X.SUITS.find(x => x.id === e.ref); if (su) Object.assign(sv.look, X.suitLook(su)); }
+    else if (e.kind === "item") sv.look[X.catOf(e.ref)] = e.ref;
+    X.persist(); X.beep(1300, 0.12, "triangle"); wear.textContent = "✓ PUESTO";
+    try { X.avatar(document.getElementById("mAv"), X.myLook()); } catch (err) {}
+  };
+  win.querySelector("#ddWinOk").onclick = () => { win.style.display = "none"; cancelAnimationFrame(winRaf); };
+  win.style.display = "flex";
+  fx.width = innerWidth; fx.height = innerHeight;
+  const C = ["#ffd54a", "#ff2bd6", "#00f0ff", "#39ff88", "#ffffff", "#ff3b5c"], parts = [];
+  const burst = n => { for (let i = 0; i < n; i++) parts.push({ x: fx.width / 2, y: fx.height * 0.42, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 15 - 4, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.4, s: 6 + Math.random() * 8, c: C[i % C.length] }); };
+  burst(140); setTimeout(() => burst(90), 600); setTimeout(() => burst(70), 1300);
+  [880, 1100, 1320, 1760].forEach((fq, i) => setTimeout(() => X.beep(fq, 0.18, "triangle"), i * 130));
+  const t0 = performance.now();
+  const fr = now => {
+    winRaf = requestAnimationFrame(fr);
+    const t = (now - t0) / 1000;
+    rays.style.transform = "rotate(" + (t * 20) + "deg)";
+    f.clearRect(0, 0, fx.width, fx.height);
+    for (const p of parts) { p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr; if (p.y > fx.height + 20) continue; f.save(); f.translate(p.x, p.y); f.rotate(p.r); f.fillStyle = p.c; f.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); f.restore(); }
+    const sc = Math.min(1, t * 2.5), u = cv.height / 2.3 * (0.6 + 0.4 * (1 - Math.pow(1 - sc, 3)));
+    g.clearRect(0, 0, cv.width, cv.height);
+    if (pz.look) { try { if (X.init3D()) X.drawFront(g, cv.width / 2, cv.height - cv.height / 2.3 * 0.1, u, pz.look, t * 0.9, { idle: t }); else X.avatar(cv, pz.look); } catch (err) {} }
+    else if (pz.ban) { g.fillStyle = "#000"; }
+    else if (pz.pic) { try { X.drawIcon(g, cv.width, cv.width, pz.pic); } catch (err) {} }
+  };
+  cancelAnimationFrame(winRaf); winRaf = requestAnimationFrame(fr);
+}
+
 // ---------- Ruleta mágica ----------
 // 8 casillas. Cada premio que sale se quita de la ruleta, así el premio mayor sale como máximo en el tiro 8.
 const WHEEL = [
@@ -1289,7 +1341,7 @@ function openWheel(e, pz, card) {
       const seg = Math.floor(rot / a); if (seg !== lastSeg) { lastSeg = seg; X.beep(900, 0.02, "square"); }
       if (k < 1) return requestAnimationFrame(step);
       spinning = false;
-      if (pick === 0) { X.beep(1400, 0.3, "triangle"); res.style.color = "#ffd54a"; res.textContent = "★ ¡GANASTE " + pz.name.toUpperCase() + "! ★"; X.showBanner("🎰 ¡PREMIO MAYOR!"); }
+      if (pick === 0) { X.beep(1400, 0.3, "triangle"); res.style.color = "#ffd54a"; res.textContent = "★ ¡GANASTE " + pz.name.toUpperCase() + "! ★"; setTimeout(() => celebrate(e, pz), 500); }
       else { X.beep(1100, 0.12, "triangle"); res.style.color = "#fff"; res.textContent = "Ganaste " + wheelLabel(sl); }
       upd();
     };
