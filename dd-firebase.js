@@ -1101,7 +1101,7 @@ const evPop = document.createElement("div"); evPop.id = "ddEvPop"; evPop.classNa
 document.body.appendChild(evPop);
 evPop.addEventListener("click", e => { if (e.target === evPop) closeEv(); });
 let evRaf = 0;
-function closeEv() { evPop.classList.add("hide"); cancelAnimationFrame(evRaf); evRaf = 0; }
+function closeEv() { evPop.classList.add("hide"); cancelAnimationFrame(evRaf); evRaf = 0; if (typeof closeBig === "function") closeBig(); }
 function renderEventBar(onlyTime) {
   const menu = document.getElementById("menu"), anchor = document.getElementById("mEvent");
   if (!menu || !anchor) return;
@@ -1139,6 +1139,7 @@ function openEvent(id) {
       try { if (X.init3D()) X.drawFront(g, cv.width / 2, cv.height - u * 0.12, u, pz.look, t * 0.8, { idle: t }); else { cancelAnimationFrame(evRaf); X.avatar(cv, pz.look); } } catch (err) { cancelAnimationFrame(evRaf); } };
     evRaf = requestAnimationFrame(fr);
   }
+  makeTappable(cv, pz);
   card.querySelector("#ddEvClose").onclick = closeEv;
   const a2 = card.querySelector("#ddEvAdm2"); if (a2) a2.onclick = openEvAdmin;
   const buy = card.querySelector("#ddEvBuy");
@@ -1148,6 +1149,45 @@ function openEvent(id) {
     X.payGems(e.price | 0, pz.name, () => { evGrant(e); X.showBanner("🎟️ ¡" + pz.name.toUpperCase() + " ES TUYO!"); });
   };
 }
+// ---------- Ver el traje en grande (tocar la vista previa) ----------
+const big = document.createElement("div");
+big.id = "ddEvBig";
+big.style.cssText = "position:fixed;inset:0;z-index:45;background:rgba(5,6,12,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-family:Barlow,system-ui,sans-serif;color:#fff;touch-action:none";
+big.innerHTML = `<b id="ddBigN" style="font:20px Bungee,sans-serif;text-align:center;padding:0 12px"></b>
+  <canvas id="ddBigCv" width="640" height="860" style="width:min(92vw,400px);height:min(124vw,538px)"></canvas>
+  <small style="color:#c3c7d1;font-weight:700">👆 Desliza para girarlo</small>
+  <button id="ddBigX" style="border:0;border-radius:14px;min-height:48px;padding:0 40px;font:900 16px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.14)">CERRAR</button>`;
+document.body.appendChild(big);
+let bigRaf = 0;
+function openBig(pz) {
+  const X = window.DDX, cv = big.querySelector("#ddBigCv"), g = cv.getContext("2d");
+  big.querySelector("#ddBigN").textContent = pz.name;
+  big.style.display = "flex";
+  let ang = 0, drag = null, last = performance.now();
+  cv.onpointerdown = ev => { drag = ev.clientX; cv.setPointerCapture(ev.pointerId); };
+  cv.onpointermove = ev => { if (drag == null) return; ang += (ev.clientX - drag) * 0.012; drag = ev.clientX; };
+  cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+  const fr = now => {
+    bigRaf = requestAnimationFrame(fr);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (drag == null) ang += dt * 0.55;
+    const u = cv.height / 2.3; g.clearRect(0, 0, cv.width, cv.height);
+    try { if (X.init3D()) X.drawFront(g, cv.width / 2, cv.height - u * 0.1, u, pz.look, ang, { idle: now / 1000 }); else { cancelAnimationFrame(bigRaf); X.avatar(cv, pz.look); } } catch (err) { cancelAnimationFrame(bigRaf); }
+  };
+  cancelAnimationFrame(bigRaf); bigRaf = requestAnimationFrame(fr);
+}
+function closeBig() { big.style.display = "none"; cancelAnimationFrame(bigRaf); bigRaf = 0; }
+big.querySelector("#ddBigX").onclick = closeBig;
+function makeTappable(cv, pz) {
+  if (!cv || !pz.look) return;
+  cv.style.cursor = "pointer";
+  cv.onclick = () => openBig(pz);
+  const tip = document.createElement("small");
+  tip.textContent = "👆 Toca para verlo en grande";
+  tip.style.cssText = "display:block;color:#ffd54a;font-weight:800;font-size:11px";
+  cv.insertAdjacentElement("afterend", tip);
+}
+
 // ---------- Ruleta mágica ----------
 // 8 casillas. Cada premio que sale se quita de la ruleta, así el premio mayor sale como máximo en el tiro 8.
 const WHEEL = [
@@ -1205,6 +1245,7 @@ function openWheel(e, pz, card) {
       try { if (X.init3D()) X.drawFront(g, cv.width / 2, cv.height - u * 0.12, u, pz.look, t * 0.8, { idle: t }); else { cancelAnimationFrame(evRaf); X.avatar(cv, pz.look); } } catch (err) { cancelAnimationFrame(evRaf); } };
     evRaf = requestAnimationFrame(fr);
   }
+  if (cv) { const wrap = document.createElement("div"); cv.replaceWith(wrap); wrap.appendChild(cv); makeTappable(cv, pz); }
   const wc = card.querySelector("#ddWh"), go = card.querySelector("#ddWhGo"), res = card.querySelector("#ddWhRes"), info = card.querySelector("#ddWhInfo");
   const upd = () => {
     drawWheel(wc, won, rot, col);
