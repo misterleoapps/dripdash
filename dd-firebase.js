@@ -960,28 +960,30 @@ function muteForAll(fuid) {
 // Interfaz: botón de micrófono + panel de quién está hablando
 const vcss = document.createElement("style");
 vcss.textContent = `
-#ddVoice{position:fixed;left:12px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:9000;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-family:Barlow,system-ui,sans-serif}
+#ddVoice{position:fixed;left:10px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:9000;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-family:Barlow,system-ui,sans-serif}
 #ddVoice.hide,#ddVoice .hide{display:none!important}
 #ddVRow{display:flex;gap:8px}
-#ddVoice button{border:0;border-radius:26px;min-height:48px;padding:0 16px;font:800 15px Barlow,sans-serif;color:#fff;background:rgba(20,22,30,.85);box-shadow:0 0 0 2px rgba(255,255,255,.18) inset}
-#ddVMic.on{background:#1fbf6a;box-shadow:0 0 14px rgba(57,255,136,.7)}
-#ddVSpk{max-width:70vw;font:700 13px Barlow,sans-serif;color:#39ff88;background:rgba(10,12,18,.7);padding:4px 10px;border-radius:12px}
-#ddVPanel{background:rgba(14,16,24,.96);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px;min-width:240px;max-width:86vw;max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:6px;color:#fff}
+#ddVoice .vb{position:relative;width:44px;height:44px;border:0;border-radius:50%;padding:0;font-size:20px;line-height:44px;text-align:center;color:#fff;background:rgba(20,22,30,.85);box-shadow:0 0 0 2px rgba(255,255,255,.2) inset}
+#ddVMic.off{box-shadow:0 0 0 2px rgba(255,80,100,.8) inset}
+#ddVMic.off::after{content:"";position:absolute;left:9px;right:9px;top:50%;height:3px;background:#ff5064;border-radius:2px;transform:rotate(-45deg)}
+#ddVMic.on{background:#1fbf6a;box-shadow:0 0 12px rgba(57,255,136,.75)}
+#ddVMic.err{opacity:.45}
+#ddVSpk{max-width:60vw;font:800 12px Barlow,sans-serif;color:#39ff88;background:rgba(10,12,18,.75);padding:3px 8px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ddVPanel{background:rgba(14,16,24,.96);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px;min-width:230px;max-width:86vw;max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:6px;color:#fff}
 #ddVPanel .r{display:flex;align-items:center;gap:8px;font-weight:700}
 #ddVPanel .r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ddVPanel .r.talk span{color:#39ff88}
-#ddVPanel .r button{min-height:36px;padding:0 10px;font-size:12px}
+#ddVPanel .r button{border:0;border-radius:18px;min-height:34px;padding:0 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.1)}
 #ddVAuto{background:#ff7a1a!important}
-#ddVoice.top{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:auto;right:10px;align-items:flex-end;flex-direction:column-reverse}
-#ddVoice.top button{min-height:42px;padding:0 12px;font-size:13px}
-#ddVoice.top #ddVRow{flex-direction:row-reverse}`;
+#ddVoice.top{top:calc(104px + env(safe-area-inset-top));bottom:auto;left:auto;right:8px;align-items:flex-end;flex-direction:column-reverse}
+#ddVoice.top #ddVRow{flex-direction:column;gap:8px}`;
 document.head.appendChild(vcss);
 const vbox = document.createElement("div");
 vbox.id = "ddVoice"; vbox.className = "hide";
 vbox.innerHTML = `<div id="ddVPanel" class="hide"></div><div id="ddVSpk" class="hide"></div>
-  <div id="ddVRow"><button id="ddVMic">🎤 Mic apagado</button><button id="ddVList" aria-label="Jugadores y voz">👥</button><button id="ddVAuto" class="hide">🔊 Activar audio</button></div>`;
+  <div id="ddVRow"><button id="ddVMic" class="vb off" aria-label="Micrófono">🎤</button><button id="ddVList" class="vb" aria-label="Jugadores y voz">👥</button><button id="ddVAuto" class="vb hide" aria-label="Activar audio">🔊</button></div>`;
 document.body.appendChild(vbox);
-vbox.querySelector("#ddVMic").onclick = () => micSet(!V.mic);
+vbox.querySelector("#ddVMic").onclick = () => { if (V.err) { window.DDG.showBanner("🎤 " + V.err.toUpperCase()); return; } micSet(!V.mic).then(() => window.DDG.showBanner(V.mic ? "🎤 MICRÓFONO ENCENDIDO" : "🎤 MICRÓFONO APAGADO")); };
 vbox.querySelector("#ddVList").onclick = () => { vbox.querySelector("#ddVPanel").classList.toggle("hide"); renderVoice(); };
 vbox.querySelector("#ddVAuto").onclick = () => { for (const u of Object.values(V.users)) if (u.audioTrack && !V.mutedLocal.has(String(u.uid))) u.audioTrack.play(); vbox.querySelector("#ddVAuto").classList.add("hide"); };
 let lastSpk = "";
@@ -999,7 +1001,9 @@ function renderVoice(onlySpk) {
   placeVoice();
   const mic = vbox.querySelector("#ddVMic");
   mic.classList.toggle("on", !!V.mic);
-  mic.textContent = V.err ? "🎤 Sin voz" : V.mic ? "🎤 Mic encendido" : "🎤 Mic apagado";
+  mic.classList.toggle("off", !V.mic);
+  mic.classList.toggle("err", !!V.err);
+  mic.setAttribute("aria-label", V.err ? "Sin voz" : V.mic ? "Micrófono encendido" : "Micrófono apagado");
   const talk = (r.players || []).filter(p => p.au && V.speaking.has(String(p.au)) && !V.mutedLocal.has(String(p.au)));
   const st = talk.map(p => p.name).join(", ");
   if (st !== lastSpk) { lastSpk = st; const sp = vbox.querySelector("#ddVSpk"); sp.textContent = "🔊 " + st; sp.classList.toggle("hide", !st); }
