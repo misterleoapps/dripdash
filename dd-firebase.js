@@ -1,0 +1,103 @@
+// Drip Dash · Conexión con Firebase (Paso 1: inicio de sesión con Google)
+// Este archivo va en el repositorio "dripdash" junto a index.html.
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, GoogleAuthProvider, onAuthStateChanged,
+  signInWithPopup, signInWithRedirect, getRedirectResult, signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCiUjM4A3Ru9UTI4fVlMbCC8cXsjBbDyOU",
+  authDomain: "drip-dash-c0d28.firebaseapp.com",
+  projectId: "drip-dash-c0d28",
+  storageBucket: "drip-dash-c0d28.firebasestorage.app",
+  messagingSenderId: "686856256236",
+  appId: "1:686856256236:web:7ed64718289790921d03c9",
+  measurementId: "G-B4TMEPPC44"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+auth.languageCode = "es";
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
+
+// ---------- Pantalla de inicio de sesión ----------
+const css = document.createElement("style");
+css.textContent = `
+#ddLogin{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;
+ background:radial-gradient(circle at 50% 30%,#2a1240 0%,#0d0f14 70%);font-family:Barlow,system-ui,sans-serif;color:#f4f4f2}
+#ddLogin h1{margin:0;font:clamp(40px,12vw,64px)/1 Bungee,sans-serif;color:#fff;text-shadow:0 0 18px #ff2bd6,0 0 36px #ff7a1a}
+#ddLogin p{margin:0;max-width:320px;font-size:16px;opacity:.85}
+#ddGo{display:flex;align-items:center;gap:12px;border:0;border-radius:30px;padding:14px 26px;font:800 18px Barlow,sans-serif;background:#fff;color:#1f1f1f;box-shadow:0 0 22px rgba(255,122,26,.55)}
+#ddGo svg{width:24px;height:24px}
+#ddGo:disabled{opacity:.6}
+#ddErr{color:#ff6b81;font-weight:700;min-height:20px;max-width:320px}
+#ddLogin.hide{display:none}
+`;
+document.head.appendChild(css);
+
+const box = document.createElement("div");
+box.id = "ddLogin";
+box.innerHTML = `
+  <h1>DRIP DASH</h1>
+  <p>Entra con tu cuenta de Google para guardar tu progreso, tu ropa y tus premios.</p>
+  <button id="ddGo">
+    <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+    Entrar con Google
+  </button>
+  <div id="ddErr"></div>
+`;
+document.body.appendChild(box);
+
+const btn = box.querySelector("#ddGo");
+const err = box.querySelector("#ddErr");
+
+const MSG = {
+  "auth/popup-closed-by-user": "Cerraste la ventana de Google. Inténtalo otra vez.",
+  "auth/cancelled-popup-request": "",
+  "auth/network-request-failed": "Sin conexión a internet. Revisa tu señal.",
+  "auth/unauthorized-domain": "Este sitio no está autorizado en Firebase.",
+  "auth/too-many-requests": "Demasiados intentos. Espera un momento."
+};
+
+btn.onclick = async () => {
+  err.textContent = "";
+  btn.disabled = true;
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (e) {
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") {
+      await signInWithRedirect(auth, provider); // plan B si el celular bloquea la ventana
+      return;
+    }
+    err.textContent = MSG[e.code] ?? ("No se pudo entrar (" + (e.code || "error") + ")");
+  }
+  btn.disabled = false;
+};
+
+getRedirectResult(auth).catch(e => { err.textContent = MSG[e.code] ?? ("No se pudo entrar (" + e.code + ")"); });
+
+// ---------- Estado de la sesión ----------
+onAuthStateChanged(auth, user => {
+  if (user) {
+    window.DD_USER = {
+      uid: user.uid,
+      email: user.email,
+      name: user.displayName,
+      photo: user.photoURL
+    };
+    box.classList.add("hide");
+    window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
+  } else {
+    window.DD_USER = null;
+    box.classList.remove("hide");
+    btn.disabled = false;
+    window.dispatchEvent(new CustomEvent("dd-logout"));
+  }
+});
+
+// Para cerrar sesión desde el juego: ddLogout()
+window.ddLogout = () => signOut(auth);
+window.DD_AUTH = auth;
+window.DD_APP = app;
