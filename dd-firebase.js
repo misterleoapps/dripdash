@@ -39,11 +39,15 @@ css.textContent = `
 #ddGo:disabled{opacity:.6}
 #ddErr{color:#ff6b81;font-weight:700;min-height:20px;max-width:320px}
 #ddLogin.hide{display:none}
+#ddLogin.wait #ddGo,#ddLogin.wait p{visibility:hidden}
+#ddLogin.wait h1{animation:ddp 1s ease-in-out infinite alternate}
+@keyframes ddp{from{opacity:.55}to{opacity:1}}
 `;
 document.head.appendChild(css);
 
 const box = document.createElement("div");
 box.id = "ddLogin";
+box.className = "wait";
 box.innerHTML = `
   <h1>DRIP DASH</h1>
   <p>Entra con tu cuenta de Google para guardar tu progreso, tu ropa y tus premios.</p>
@@ -152,7 +156,13 @@ async function syncOnLogin(uid) {
     const cloud = snap.data().save;
     if (owner === uid && getFlag("dd_dirty")) { await pushNow(); return; } // cambios sin subir → gana el celular
     setFlag("dd_uid", uid);
-    if (cloud && cloud !== getFlag(KEY)) { rawSet(KEY, cloud); location.reload(); return true; } // gana la nube
+    // Gana la nube, pero solo recargamos UNA vez por sesión (al arrancar, el juego
+    // reacomoda su partida y el texto nunca queda idéntico → evitamos recargas en bucle)
+    let reloaded = null; try { reloaded = sessionStorage.getItem("dd_reloaded"); } catch (e) {}
+    if (cloud && cloud !== getFlag(KEY) && reloaded !== uid) {
+      try { sessionStorage.setItem("dd_reloaded", uid); } catch (e) {}
+      rawSet(KEY, cloud); location.reload(); return true;
+    }
   } else if (!owner || owner === uid) {
     // Cuenta nueva y la partida de este celular es suya → se sube tal cual
     setFlag("dd_uid", uid);
@@ -162,6 +172,7 @@ async function syncOnLogin(uid) {
     setFlag("dd_uid", uid);
     try { LS.removeItem(KEY); } catch (e) {}
     setFlag("dd_dirty", null);
+    try { sessionStorage.setItem("dd_reloaded", uid); } catch (e) {}
     location.reload();
     return true;
   }
@@ -347,6 +358,7 @@ onAuthStateChanged(auth, user => {
       name: user.displayName,
       photo: user.photoURL
     };
+    box.classList.remove("wait");
     box.classList.add("hide");
     adminReady = checkAdmin(user.uid);
     syncOnLogin(user.uid).then(async reloading => {
@@ -358,7 +370,7 @@ onAuthStateChanged(auth, user => {
   } else {
     curUid = null;
     window.DD_USER = null;
-    box.classList.remove("hide");
+    box.classList.remove("hide", "wait");
     btn.disabled = false;
     window.dispatchEvent(new CustomEvent("dd-logout"));
   }
