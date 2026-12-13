@@ -474,12 +474,13 @@ async function pushScore() {
   const w = window.DDWeek(), best = Math.floor(w.best || 0);
   if (!w.id || best <= 0) return;
   if (w.id === sentWeek && best <= sentBest) return;
+  await adminReady;
   const sv = window.DDG ? window.DDG.save : {};
   try {
     await setDoc(doc(db, "leaderboard", w.id, "scores", curUid), {
       score: best, name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
       f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
-      pid: String(sv.uid || ""), updatedAt: serverTimestamp()
+      pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, updatedAt: serverTimestamp()
     }, { merge: true });
     sentWeek = w.id; sentBest = best;
   } catch (e) { console.warn("[DripDash] ranking:", e.code || e); }
@@ -493,7 +494,7 @@ window.DDLoadRank = async () => {
     window.DDRANK = {
       list: q.docs.filter(d => d.id !== curUid).map(d => {
         const x = d.data();
-        return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: d.id === CREATOR_UID };
+        return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: !!x.cr || d.id === CREATOR_UID };
       })
     };
   } catch (e) { console.warn("[DripDash] leer ranking:", e.code || e); window.DDRANK = window.DDRANK || { list: [] }; }
