@@ -6,6 +6,9 @@ import {
   signInWithPopup, signInWithRedirect, getRedirectResult, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
+  getDatabase, ref as dref, set as dset, update as dupdate, get as dget, onValue, onDisconnect, remove as dremove, off as doff
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {
   getFirestore, doc, getDoc, setDoc, addDoc, getDocs, collection,
   query, where, orderBy, limit, serverTimestamp, runTransaction, updateDoc, deleteDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -17,13 +20,15 @@ const firebaseConfig = {
   storageBucket: "drip-dash-c0d28.firebasestorage.app",
   messagingSenderId: "686856256236",
   appId: "1:686856256236:web:7ed64718289790921d03c9",
-  measurementId: "G-B4TMEPPC44"
+  measurementId: "G-B4TMEPPC44",
+  databaseURL: "https://drip-dash-c0d28-default-rtdb.firebaseio.com"
 };
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 auth.languageCode = "es";
 const db = getFirestore(app);
+const rtdb = getDatabase(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
@@ -467,7 +472,7 @@ onAuthStateChanged(auth, user => {
       if (reloading) return;
       await ensureSetup(user.uid);
       await enforceFlags(user.uid);
-      pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState();
+      pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites();
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
@@ -671,6 +676,201 @@ window.DDInvHook = el => {
   el.insertBefore(box, el.children[1] || null);
 };
 function escH(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// ---------- Salas en vivo (hasta 10 jugadores) ----------
+// Realtime Database: rooms/{CODIGO} = { host, state: lobby|race, round, seed, startAt, players/{uid}, live/{uid} }
+let srvOffset = 0;
+onValue(dref(rtdb, ".info/serverTimeOffset"), s => { srvOffset = s.val() || 0; });
+const srvNow = () => Date.now() + srvOffset;
+const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {} };
+const CODE_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join("");
+
+function myCard() {
+  const G = window.DDG, D = window.DDR, sv = G.save, m = D.me();
+  return { pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20), look: m.look || sv.look || null,
+    founder: sv.founder || 0, tester: !!sv.tester, creator: !!window.DD_ADMIN, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow() };
+}
+function introMs(players) {
+  let t = 0;
+  for (const p of players) {
+    const L = p.look || {}, hasE = (L.emote && L.emote !== "e_none") || (L.trail && L.trail !== "t_none");
+    t += p.creator ? 3200 : (p.founder || hasE) ? 1800 : 1100;
+  }
+  return t;
+}
+async function joinRef(code) {
+  const me = curUid, base = "rooms/" + code;
+  await dset(dref(rtdb, base + "/players/" + me), myCard());
+  onDisconnect(dref(rtdb, base + "/players/" + me)).remove();
+  onDisconnect(dref(rtdb, base + "/live/" + me)).remove();
+}
+function detach() {
+  if (R.unsub) { R.unsub(); R.unsub = null; }
+  clearInterval(R.liveT); R.liveT = null;
+  R.code = null; R.phase = null; R.round = 0; R.last = "";
+}
+function attach(code) {
+  detach();
+  R.code = code;
+  const D = window.DDR;
+  D.room = { online: true, code, host: null, myUid: curUid, seed: "", players: [] };
+  document.getElementById("lCode").textContent = code;
+  D.show("lobby"); D.renderSlots();
+  R.unsub = onValue(dref(rtdb, "rooms/" + code), snap => onRoom(snap.val()));
+  R.liveT = setInterval(sendLive, 200);
+}
+function onRoom(data) {
+  const D = window.DDR, room = D.room;
+  if (!room || !room.online || room.code !== R.code) return;
+  if (!data || !data.players || !data.players[curUid]) {           // sala cerrada o me sacaron
+    detach(); D.toMenu(); window.DDG.showBanner("LA SALA SE CERRÓ"); return;
+  }
+  // jugadores (en orden de llegada), conservando su estado de carrera
+  const old = {}; for (const p of room.players) old[p.fuid] = p;
+  const list = Object.entries(data.players).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  room.players = list.slice(0, 10).map(([fuid, x]) => {
+    const o = old[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
+    Object.assign(o, { fuid, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: x.look || {}, founder: x.founder | 0,
+      tester: !!x.tester, creator: !!x.creator, verified: !!x.verified, xp: x.xp | 0, me: fuid === curUid });
+    if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
+    return o;
+  });
+  room.host = data.host;
+  // si el anfitrión se fue, el que llegó primero toma su lugar
+  if (!data.players[data.host] && list.length && list[0][0] === curUid) dset(dref(rtdb, "rooms/" + R.code + "/host"), curUid).catch(() => {});
+  const round = data.round | 0;
+  // datos en vivo de la carrera
+  const live = data.live || {};
+  for (const p of room.players) {
+    if (p.me) continue;
+    const l = live[p.fuid];
+    if (!l || (l.r | 0) !== round) continue;
+    p.td = l.d; p.lane = l.l | 0; p.y = l.y || 0;
+    if (Math.abs((p.dist || 0) - l.d) > 12) p.dist = l.d;
+    if (l.dead) { if (!p.dead && D.state === "play") window.DDG.showBanner(p.name + " quedó fuera"); p.dead = true; p.dist = l.d; }
+  }
+  // cambios de fase
+  if (data.state === "race" && round > R.round && data.startAt) {
+    R.round = round; R.phase = "race";
+    room.seed = String(data.seed || "") + ":" + round; room.round = round;
+    for (const p of room.players) { p.dist = 0; p.dead = false; p.td = null; }
+    D.startIntro();
+    const wait = data.startAt - srvNow() - 2400;
+    setTimeout(() => { if (D.room && D.room.online && R.round === round) D.countdown(); }, Math.max(0, wait));
+  } else if (data.state === "lobby" && R.phase !== "lobby") {
+    R.phase = "lobby"; R.round = round;
+    D.show("lobby");
+  }
+  const sig = room.players.map(p => p.fuid + (p.dead ? 1 : 0)).join(",") + "|" + room.host;
+  if (R.phase === "lobby" || sig !== R.last) { R.last = sig; try { D.renderSlots(); } catch (e) {} }
+  if (D.state === "rover") { try { D.roverList(); } catch (e) {} }
+}
+let lastLive = "";
+function sendLive() {
+  const D = window.DDR, room = D.room;
+  if (!room || !room.online || !R.code || D.state !== "play") return;
+  const r = D.run, v = { d: Math.round(r.dist * 10) / 10, l: r.lane, y: Math.round(r.y * 10) / 10, dead: false, r: R.round };
+  const k = JSON.stringify(v); if (k === lastLive) return; lastLive = k;
+  dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), v).catch(() => {});
+}
+window.DDRoom = {
+  async create() {
+    const G = window.DDG; if (!curUid) return;
+    if (R.code) { attach(R.code); return; }
+    for (let i = 0; i < 5; i++) {
+      const code = newCode();
+      try {
+        const ex = await dget(dref(rtdb, "rooms/" + code));
+        if (ex.exists()) continue;
+        await dset(dref(rtdb, "rooms/" + code), { host: curUid, state: "lobby", round: 0, created: srvNow(), players: { [curUid]: myCard() } });
+        onDisconnect(dref(rtdb, "rooms/" + code + "/players/" + curUid)).remove();
+        onDisconnect(dref(rtdb, "rooms/" + code + "/live/" + curUid)).remove();
+        attach(code); return;
+      } catch (e) { console.warn("[DripDash] crear sala:", e.code || e); }
+    }
+    G.showBanner("⚠️ NO SE PUDO CREAR LA SALA");
+  },
+  async join(code) {
+    const G = window.DDG; if (!curUid) return;
+    try {
+      const snap = await dget(dref(rtdb, "rooms/" + code)), d = snap.val();
+      if (!d || !d.players) { G.showBanner("❌ SALA NO ENCONTRADA"); return; }
+      if (d.players[curUid]) { if (R.code !== code) attach(code); return; }
+      if (d.state !== "lobby") { G.showBanner("⏳ ESA CARRERA YA EMPEZÓ"); return; }
+      if (Object.keys(d.players).length >= 10) { G.showBanner("🚫 SALA LLENA"); return; }
+      if (R.code && R.code !== code) await this.leave(true);
+      await joinRef(code);
+      attach(code);
+      G.beep(988, 0.1, "triangle");
+    } catch (e) { console.warn("[DripDash] unirse:", e.code || e); G.showBanner("⚠️ NO SE PUDO ENTRAR"); }
+  },
+  async leave(silent) {
+    const D = window.DDR, code = R.code, room = D.room;
+    if (code) {
+      try {
+        const others = (room && room.players || []).filter(p => !p.me);
+        if (!others.length) await dremove(dref(rtdb, "rooms/" + code));
+        else {
+          if (room.host === curUid) await dset(dref(rtdb, "rooms/" + code + "/host"), others[0].fuid);
+          await dremove(dref(rtdb, "rooms/" + code + "/live/" + curUid));
+          await dremove(dref(rtdb, "rooms/" + code + "/players/" + curUid));
+        }
+      } catch (e) {}
+    }
+    detach();
+    if (!silent) D.toMenu();
+  },
+  async start() {
+    const D = window.DDR, room = D.room, G = window.DDG;
+    if (!R.code || room.host !== curUid) return;
+    if (room.players.length < 2) { G.showBanner("NECESITAS AL MENOS 2 JUGADORES"); return; }
+    const round = (R.round | 0) + 1;
+    try {
+      await dupdate(dref(rtdb, "rooms/" + R.code), { state: "race", round, seed: Math.random().toString(36).slice(2, 10), startAt: srvNow() + introMs(room.players) + 3200, live: null });
+    } catch (e) { console.warn("[DripDash] iniciar:", e.code || e); G.showBanner("⚠️ NO SE PUDO INICIAR"); }
+  },
+  async rematch() {
+    const D = window.DDR, room = D.room, G = window.DDG;
+    if (!R.code || room.host !== curUid) return;
+    if (room.players.some(p => !p.dead)) { G.showBanner("ESPERA A QUE TERMINEN TODOS"); return; }
+    try { await dupdate(dref(rtdb, "rooms/" + R.code), { state: "lobby", live: null }); } catch (e) {}
+  },
+  myDeath(dist) {
+    if (!R.code) return;
+    lastLive = "";
+    dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), { d: Math.round(dist * 10) / 10, l: 0, y: 0, dead: true, r: R.round }).catch(() => {});
+  },
+  async invite(pid) {
+    const G = window.DDG;
+    const t = window.DDP[pid] || await window.DDFindPid(pid);
+    if (!t) { G.showBanner("❌ NO SE ENCONTRÓ"); return; }
+    if (!R.code) await this.create();
+    if (!R.code) return;
+    try {
+      await dset(dref(rtdb, "invites/" + t.fuid + "/" + curUid), { code: R.code, name: String(G.save.name || "Jugador"), at: srvNow() });
+      G.showBanner("📨 INVITASTE A " + String(t.name).toUpperCase());
+    } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); }
+  }
+};
+// Invitaciones que me llegan
+let invUnsub = null;
+function listenInvites() {
+  if (invUnsub) invUnsub();
+  const me = curUid;
+  invUnsub = onValue(dref(rtdb, "invites/" + me), snap => {
+    const all = snap.val() || {};
+    for (const [from, v] of Object.entries(all)) {
+      if (!v || srvNow() - (v.at || 0) > 120000) { dremove(dref(rtdb, "invites/" + me + "/" + from)).catch(() => {}); continue; }
+      const k = from + v.at; if (R.invShown[k]) continue; R.invShown[k] = 1;
+      dremove(dref(rtdb, "invites/" + me + "/" + from)).catch(() => {});
+      if (R.code === v.code) continue;
+      const nm = String(v.name).replace(/[&<>"']/g, "");
+      try { window.DDG.beep(1046, 0.15, "triangle"); } catch (e) {}
+      window.DDR.ask(`<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
+    }
+  });
+}
 
 // ---------- Botón "Cerrar sesión" (al final del Perfil) ----------
 function addLogoutButton() {
