@@ -523,7 +523,16 @@ window.addEventListener("dd-login", e => {
 });
 
 // Para cerrar sesión desde el juego: ddLogout()
-window.ddLogout = async () => { if (getFlag("dd_dirty")) await pushNow(); return signOut(auth); };
+window.ddLogout = async () => {
+  // Guardar lo pendiente, pero sin esperar más de 4 segundos
+  if (getFlag("dd_dirty") && synced) {
+    try { await Promise.race([pushNow(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
+  }
+  curUid = null; synced = false; clearTimeout(pushTimer);
+  try { await Promise.race([signOut(auth), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
+  try { sessionStorage.removeItem("dd_reloaded"); } catch (e) {}
+  location.reload();                                   // empezar limpio en la pantalla de inicio
+};
 window.DD_AUTH = auth;
 window.DD_APP = app;
 window.DD_DB = db;
