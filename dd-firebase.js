@@ -5,6 +5,9 @@ import {
   getAuth, GoogleAuthProvider, onAuthStateChanged,
   signInWithPopup, signInWithRedirect, getRedirectResult, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCiUjM4A3Ru9UTI4fVlMbCC8cXsjBbDyOU",
@@ -19,6 +22,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 auth.languageCode = "es";
+const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
@@ -78,6 +82,66 @@ btn.onclick = async () => {
 
 getRedirectResult(auth).catch(e => { err.textContent = MSG[e.code] ?? ("No se pudo entrar (" + e.code + ")"); });
 
+// ---------- Guardado en la nube (Paso 2) ----------
+// La partida del juego vive en localStorage "cu_save". Aquí la copiamos a
+// Firestore en players/{uid} cada vez que el juego guarda.
+const KEY = "cu_save";
+const LS = window.localStorage;
+const rawSet = LS.setItem.bind(LS);
+let curUid = null, pushTimer = null;
+
+function setFlag(k, v) { try { v == null ? LS.removeItem(k) : rawSet(k, v); } catch (e) {} }
+function getFlag(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+
+async function pushNow() {
+  if (!curUid) return;
+  const data = getFlag(KEY);
+  if (!data) return;
+  const u = auth.currentUser;
+  try {
+    await setDoc(doc(db, "players", curUid), {
+      save: data,
+      email: u?.email || null,
+      name: u?.displayName || null,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    setFlag("dd_dirty", null);
+  } catch (e) { console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e); }
+}
+function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1500); }
+
+// Cada vez que el juego guarda, marcamos "pendiente" y subimos a la nube
+LS.setItem = function (k, v) {
+  rawSet(k, v);
+  if (k === KEY) { setFlag("dd_dirty", "1"); schedulePush(); }
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) pushNow(); });
+
+async function syncOnLogin(uid) {
+  curUid = uid;
+  const owner = getFlag("dd_uid");       // de quién es la partida guardada en este celular
+  let snap;
+  try { snap = await getDoc(doc(db, "players", uid)); }
+  catch (e) { console.warn("[DripDash] No se pudo leer la nube:", e.code || e); return; }
+
+  if (snap.exists()) {
+    const cloud = snap.data().save;
+    if (owner === uid && getFlag("dd_dirty")) { await pushNow(); return; } // cambios sin subir → gana el celular
+    setFlag("dd_uid", uid);
+    if (cloud && cloud !== getFlag(KEY)) { rawSet(KEY, cloud); location.reload(); } // gana la nube
+  } else if (!owner || owner === uid) {
+    // Cuenta nueva y la partida de este celular es suya → se sube tal cual
+    setFlag("dd_uid", uid);
+    await pushNow();
+  } else {
+    // Cuenta nueva en un celular que tenía la partida de OTRA cuenta → empieza desde cero
+    setFlag("dd_uid", uid);
+    try { LS.removeItem(KEY); } catch (e) {}
+    setFlag("dd_dirty", null);
+    location.reload();
+  }
+}
+
 // ---------- Estado de la sesión ----------
 onAuthStateChanged(auth, user => {
   if (user) {
@@ -88,8 +152,10 @@ onAuthStateChanged(auth, user => {
       photo: user.photoURL
     };
     box.classList.add("hide");
+    syncOnLogin(user.uid);
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
+    curUid = null;
     window.DD_USER = null;
     box.classList.remove("hide");
     btn.disabled = false;
@@ -98,6 +164,7 @@ onAuthStateChanged(auth, user => {
 });
 
 // Para cerrar sesión desde el juego: ddLogout()
-window.ddLogout = () => signOut(auth);
+window.ddLogout = async () => { if (getFlag("dd_dirty")) await pushNow(); return signOut(auth); };
 window.DD_AUTH = auth;
 window.DD_APP = app;
+window.DD_DB = db;
