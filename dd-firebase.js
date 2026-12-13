@@ -1109,7 +1109,7 @@ function renderEventBar(onlyTime) {
   let box = document.getElementById("ddEvBars");
   if (!box) { box = document.createElement("div"); box.id = "ddEvBars"; anchor.insertAdjacentElement("afterend", box); }
   if (onlyTime) { box.querySelectorAll("[data-end]").forEach(el => el.textContent = "Termina en " + leftTxt(+el.dataset.end - Date.now())); return; }
-  let h = list.map(e => `<button class="ddEvBar" data-ev="${evEsc(e.id)}" style="background:linear-gradient(90deg,${evEsc(e.color || "#ff2bd6")},rgba(20,22,34,.9))"><span>🎟️ ${evEsc(e.title || "EVENTO")}</span><small data-end="${e.end}">Termina en ${leftTxt(e.end - Date.now())}</small></button>`).join("");
+  let h = list.map(e => `<button class="ddEvBar" data-ev="${evEsc(e.id)}" style="background:linear-gradient(90deg,${evEsc(e.color || "#ff2bd6")},rgba(20,22,34,.9))"><span>${e.type === "wheel" ? "🎰" : "🎟️"} ${evEsc(e.title || "EVENTO")}</span><small data-end="${e.end}">Termina en ${leftTxt(e.end - Date.now())}</small></button>`).join("");
   if (window.DD_ADMIN) h += `<button class="ddEvBar" id="ddEvAdm" style="background:rgba(255,213,74,.15);box-shadow:0 0 0 2px rgba(255,213,74,.5) inset;font-size:13px"><span>⚙️ PANEL DE EVENTOS</span><small>Solo el Creador</small></button>`;
   box.innerHTML = h;
   box.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => openEvent(b.dataset.ev));
@@ -1119,6 +1119,7 @@ function openEvent(id) {
   const X = window.DDX, e = (window.DDEV || []).find(x => x.id === id); if (!X || !e) return;
   const pz = evPrize(e), card = evPop.querySelector(".card"), owned = evOwned(e);
   if (!pz) { X.showBanner("EVENTO NO DISPONIBLE"); return; }
+  if (e.type === "wheel") return openWheel(e, pz, card);
   card.style.boxShadow = `0 0 0 2px ${e.color || "#ff2bd6"} inset, 0 0 24px ${e.color || "#ff2bd6"}55`;
   card.innerHTML = `<h2 style="color:${evEsc(e.color || "#ff2bd6")}">🎟️ ${evEsc(e.title || "EVENTO")}</h2>
     <small style="font-weight:800;color:#ffd54a">⏳ Termina en ${leftTxt(e.end - Date.now())}</small>
@@ -1147,6 +1148,114 @@ function openEvent(id) {
     X.payGems(e.price | 0, pz.name, () => { evGrant(e); X.showBanner("🎟️ ¡" + pz.name.toUpperCase() + " ES TUYO!"); });
   };
 }
+// ---------- Ruleta mágica ----------
+// 8 casillas. Cada premio que sale se quita de la ruleta, así el premio mayor sale como máximo en el tiro 8.
+const WHEEL = [
+  { k: "grand" },
+  { k: "coins", n: 500, w: 22 }, { k: "coins", n: 1000, w: 20 }, { k: "coins", n: 2000, w: 16 }, { k: "coins", n: 3000, w: 12 },
+  { k: "coins", n: 5000, w: 8 }, { k: "gems", n: 10, w: 10 }, { k: "gems", n: 25, w: 5 }
+];
+const GRAND_W = 6;
+const SEG_COL = ["#ffd54a", "#2a2f45", "#353b57", "#2a2f45", "#353b57", "#2a2f45", "#353b57", "#2a2f45"];
+function wheelState(e) { const sv = window.DDX.save; sv.wheel = sv.wheel || {}; return sv.wheel[e.id] = sv.wheel[e.id] || []; }
+function wheelLabel(sl) { return sl.k === "grand" ? "★" : sl.k === "coins" ? "🪙 " + sl.n : "💎 " + sl.n; }
+function drawWheel(cv, won, rot, accent) {
+  const g = cv.getContext("2d"), W = cv.width, R = W / 2 - 10, c = W / 2, n = WHEEL.length, a = Math.PI * 2 / n;
+  g.clearRect(0, 0, W, W);
+  g.save(); g.translate(c, c);
+  g.beginPath(); g.arc(0, 0, R + 8, 0, 7); g.fillStyle = accent; g.shadowColor = accent; g.shadowBlur = 22; g.fill(); g.shadowBlur = 0;
+  g.rotate(rot);
+  for (let i = 0; i < n; i++) {
+    const done = won.includes(i);
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, i * a - a / 2 - Math.PI / 2, i * a + a / 2 - Math.PI / 2); g.closePath();
+    g.fillStyle = done ? "#14161f" : SEG_COL[i]; g.fill(); g.strokeStyle = "#0b0c12"; g.lineWidth = 3; g.stroke();
+    g.save(); g.rotate(i * a); g.textAlign = "center"; g.textBaseline = "middle";
+    if (done) { g.fillStyle = "#39ff88"; g.font = "900 " + (W * 0.09 | 0) + "px Barlow,sans-serif"; g.fillText("✓", 0, -R * 0.66); }
+    else if (WHEEL[i].k === "grand") { g.fillStyle = "#1d1400"; g.font = "900 " + (W * 0.1 | 0) + "px Barlow,sans-serif"; g.fillText("★", 0, -R * 0.7); g.font = "900 " + (W * 0.04 | 0) + "px Barlow,sans-serif"; g.fillText("PREMIO", 0, -R * 0.48); }
+    else { const sl = WHEEL[i]; g.fillStyle = sl.k === "gems" ? "#ff4d6d" : "#ffd54a"; g.font = "900 " + (W * 0.055 | 0) + "px Barlow,sans-serif"; g.fillText(sl.k === "gems" ? "💎" : "🪙", 0, -R * 0.74); g.fillStyle = "#fff"; g.font = "900 " + (W * 0.05 | 0) + "px Barlow,sans-serif"; g.fillText(sl.n, 0, -R * 0.52); }
+    g.restore();
+  }
+  g.restore();
+  g.beginPath(); g.arc(c, c, R * 0.2, 0, 7); g.fillStyle = "#0b0c12"; g.fill(); g.lineWidth = 4; g.strokeStyle = accent; g.stroke();
+  g.fillStyle = "#fff"; g.font = "900 " + (W * 0.06 | 0) + "px Barlow,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🎰", c, c + 2);
+  g.beginPath(); g.moveTo(c - 16, 2); g.lineTo(c + 16, 2); g.lineTo(c, 34); g.closePath(); g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 8; g.fill(); g.shadowBlur = 0;
+}
+function openWheel(e, pz, card) {
+  const X = window.DDX, col = e.color || "#ff2bd6";
+  let won = wheelState(e), rot = 0, spinning = false;
+  const done = () => won.includes(0) || evOwned(e);
+  card.style.boxShadow = `0 0 0 2px ${col} inset, 0 0 24px ${col}55`;
+  card.innerHTML = `<h2 style="color:${evEsc(col)}">🎰 ${evEsc(e.title || "RULETA MÁGICA")}</h2>
+    <small style="font-weight:800;color:#ffd54a">⏳ Termina en ${leftTxt(e.end - Date.now())}</small>
+    <div style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,213,74,.08);border-radius:14px;padding:6px 10px">
+      ${pz.ban ? `<div style="width:90px;height:60px;border-radius:10px;background:${pz.ban.bn}"></div>` : `<canvas id="ddEvCv" width="180" height="230" style="width:90px;height:115px"></canvas>`}
+      <div style="text-align:left;flex:1"><small style="color:#ffd54a;font-weight:900">★ PREMIO MAYOR</small><br><b style="font-size:16px">${evEsc(pz.name)}</b><br><small style="color:#9aa0ad">Garantizado en máximo 8 tiros</small></div></div>
+    <canvas id="ddWh" width="600" height="600" style="width:min(78vw,300px);height:min(78vw,300px)"></canvas>
+    <b id="ddWhRes" style="min-height:22px;font-size:17px"></b>
+    <small id="ddWhInfo" style="color:#c3c7d1;font-weight:700"></small>
+    <div class="row"><button class="btn main" id="ddWhGo"></button><button class="btn" id="ddEvClose" style="flex:.6">CERRAR</button></div>
+    <p style="margin:0;font-size:12px;color:#9aa0ad">Cada premio que ganas sale de la ruleta. Exclusivo de este evento.</p>
+    ${window.DD_ADMIN ? `<button class="btn" id="ddEvAdm2" style="width:100%;flex:none">⚙️ Panel de eventos</button>` : ""}`;
+  evPop.classList.remove("hide");
+  const cv = card.querySelector("#ddEvCv");
+  if (cv && pz.pic) X.drawIcon(cv.getContext("2d"), cv.width, cv.height, pz.pic);
+  else if (cv && pz.look) {
+    const g = cv.getContext("2d"), t0 = performance.now();
+    const fr = now => { evRaf = requestAnimationFrame(fr); const t = (now - t0) / 1000, u = cv.height / 2.3; g.clearRect(0, 0, cv.width, cv.height);
+      try { if (X.init3D()) X.drawFront(g, cv.width / 2, cv.height - u * 0.12, u, pz.look, t * 0.8, { idle: t }); else { cancelAnimationFrame(evRaf); X.avatar(cv, pz.look); } } catch (err) { cancelAnimationFrame(evRaf); } };
+    evRaf = requestAnimationFrame(fr);
+  }
+  const wc = card.querySelector("#ddWh"), go = card.querySelector("#ddWhGo"), res = card.querySelector("#ddWhRes"), info = card.querySelector("#ddWhInfo");
+  const upd = () => {
+    drawWheel(wc, won, rot, col);
+    const left = 8 - won.length;
+    if (done()) { go.textContent = "✓ YA LO TIENES"; go.disabled = true; go.style.opacity = .6; info.textContent = "¡Completaste esta ruleta!"; }
+    else { go.innerHTML = `GIRAR · <i class="rg">💎</i> ${e.price | 0}`; go.disabled = false; go.style.opacity = 1; info.innerHTML = `Tiros: ${won.length}/8 · Tienes <i class="rg">💎</i> ${X.save.gems || 0}`; }
+  };
+  upd();
+  card.querySelector("#ddEvClose").onclick = () => { if (!spinning) closeEv(); };
+  const a2 = card.querySelector("#ddEvAdm2"); if (a2) a2.onclick = () => { if (!spinning) openEvAdmin(); };
+  go.onclick = () => {
+    if (spinning || done()) return;
+    if (e.end <= Date.now()) { X.showBanner("EL EVENTO YA TERMINÓ"); closeEv(); return; }
+    const sv = X.save, price = e.price | 0;
+    if ((sv.gems || 0) < price) { X.beep(150, 0.12); res.style.color = "#ff6b81"; res.innerHTML = `Te faltan <i class="rg">💎</i> ${price - (sv.gems || 0)} Gemas Rojas`; return; }
+    // elegir premio entre las casillas que quedan
+    const left = WHEEL.map((sl, i) => i).filter(i => !won.includes(i));
+    const wOf = i => i === 0 ? GRAND_W : WHEEL[i].w;
+    let r = Math.random() * left.reduce((t, i) => t + wOf(i), 0), pick = left[left.length - 1];
+    for (const i of left) { r -= wOf(i); if (r < 0) { pick = i; break; } }
+    // cobrar y guardar ANTES de girar (si cierra la app, igual queda el premio)
+    sv.gems = (sv.gems || 0) - price;
+    const sl = WHEEL[pick];
+    won.push(pick); sv.wheel[e.id] = won;
+    if (pick === 0) evGrant(e);
+    else if (sl.k === "coins") sv.coins = (sv.coins || 0) + sl.n;
+    else sv.gems += sl.n;
+    X.persist();
+    const mc = document.getElementById("mCoins"), mg = document.getElementById("mGems");
+    if (mc) mc.textContent = sv.coins || 0; if (mg) mg.textContent = sv.gems || 0;
+    // animación
+    spinning = true; res.textContent = ""; go.disabled = true;
+    const a = Math.PI * 2 / 8, from = rot, base = from - (from % (Math.PI * 2));
+    const target = base + Math.PI * 2 * 5 + (Math.PI * 2 - pick * a) + (Math.random() - 0.5) * a * 0.6;
+    const t0 = performance.now(), dur = 3600; let lastSeg = -1;
+    const shown = won.filter(i => i !== pick);
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), ease = 1 - Math.pow(1 - k, 4);
+      rot = from + (target - from) * ease;
+      drawWheel(wc, shown, rot, col);
+      const seg = Math.floor(rot / a); if (seg !== lastSeg) { lastSeg = seg; X.beep(900, 0.02, "square"); }
+      if (k < 1) return requestAnimationFrame(step);
+      spinning = false;
+      if (pick === 0) { X.beep(1400, 0.3, "triangle"); res.style.color = "#ffd54a"; res.textContent = "★ ¡GANASTE " + pz.name.toUpperCase() + "! ★"; X.showBanner("🎰 ¡PREMIO MAYOR!"); }
+      else { X.beep(1100, 0.12, "triangle"); res.style.color = "#fff"; res.textContent = "Ganaste " + wheelLabel(sl); }
+      upd();
+    };
+    requestAnimationFrame(step);
+  };
+}
+
 // Panel del Creador
 async function openEvAdmin() {
   const X = window.DDX; if (!window.DD_ADMIN || !X) return;
@@ -1161,9 +1270,9 @@ async function openEvAdmin() {
   card.innerHTML = `<h2 style="color:#ffd54a">⚙️ PANEL DE EVENTOS</h2>
     <p style="margin:0;color:#9aa0ad;font-size:13px">Crea un evento y aparece al instante en el menú de todos los jugadores.</p>
     <label>Nombre del evento</label><input id="evT" maxlength="28" placeholder="Ej: EVENTO FUGITIVO">
-    <label>Tipo</label><select id="evK">${opt("shop", "🛒 Tienda: compra directa con Gemas Rojas")}<option disabled>🎰 Ruleta (próximamente)</option><option disabled>🎟️ Fichas (próximamente)</option></select>
+    <label>Tipo</label><select id="evK">${opt("shop", "🛒 Tienda: compra directa con Gemas Rojas")}${opt("wheel", "🎰 Ruleta mágica: tiros con Gemas Rojas")}<option disabled>🎟️ Fichas (próximamente)</option></select>
     <label>Premio</label><select id="evP"><optgroup label="Trajes completos">${suits}</optgroup><optgroup label="Prendas especiales">${items}</optgroup><optgroup label="Banners">${bans}</optgroup><optgroup label="Imágenes de perfil">${pics}</optgroup></select>
-    <label>Precio (Gemas Rojas)</label><input id="evG" type="number" inputmode="numeric" min="1" max="100000" value="500">
+    <label id="evGL">Precio (Gemas Rojas)</label><input id="evG" type="number" inputmode="numeric" min="1" max="100000" value="500">
     <label>Duración</label><select id="evD">${[1, 3, 5, 7, 10, 14, 21, 30].map(d => `<option value="${d}"${d === 7 ? " selected" : ""}>${d} ${d === 1 ? "día" : "días"}</option>`).join("")}</select>
     <label>Color del evento</label><select id="evC">${EV_COLORS.map((c, i) => `<option value="${c}">${["Rosa neón", "Azul", "Naranja", "Verde", "Dorado", "Morado", "Rojo"][i]}</option>`).join("")}</select>
     <label>Descripción (opcional)</label><textarea id="evS" rows="2" maxlength="160" placeholder="Si lo dejas vacío, se usa la descripción del premio"></textarea>
@@ -1171,16 +1280,19 @@ async function openEvAdmin() {
     <p id="evMsg" style="margin:0;font-weight:800"></p>
     <b style="width:100%;text-align:left;margin-top:6px">Eventos activos y programados</b><div id="evList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
   evPop.classList.remove("hide");
+  const kSel = card.querySelector("#evK"), gIn = card.querySelector("#evG"), gL = card.querySelector("#evGL");
+  kSel.onchange = () => { const w = kSel.value === "wheel"; gL.textContent = w ? "Precio por tiro (Gemas Rojas) · máximo 8 tiros" : "Precio (Gemas Rojas)"; gIn.value = w ? 60 : 500; };
   card.querySelector("#evX").onclick = closeEv;
   card.querySelector("#evNew").onclick = async () => {
     const msg = card.querySelector("#evMsg"), t = card.querySelector("#evT").value.trim().toUpperCase(),
       [kind, ref] = card.querySelector("#evP").value.split(":"), price = Math.max(1, Math.min(100000, parseInt(card.querySelector("#evG").value, 10) || 0)),
+      type = card.querySelector("#evK").value === "wheel" ? "wheel" : "shop",
       days = parseInt(card.querySelector("#evD").value, 10) || 7, color = card.querySelector("#evC").value, desc = card.querySelector("#evS").value.trim();
     if (!t) { msg.style.color = "#ff6b81"; msg.textContent = "Ponle un nombre al evento."; return; }
     msg.style.color = "#c3c7d1"; msg.textContent = "⏳ Creando…";
     try {
       const now = Date.now();
-      await addDoc(collection(db, "events"), { title: t, type: "shop", kind, ref, price, desc, color, start: now, end: now + days * 864e5, by: curUid, createdAt: serverTimestamp() });
+      await addDoc(collection(db, "events"), { title: t, type, kind, ref, price, desc, color, start: now, end: now + days * 864e5, by: curUid, createdAt: serverTimestamp() });
       msg.style.color = "#39ff88"; msg.textContent = "✓ ¡Evento creado! Ya aparece en el menú.";
       await loadEvents(); listAdminEvents(card);
     } catch (e) { msg.style.color = "#ff6b81"; msg.textContent = "❌ No se pudo crear (" + (e.code || "error") + ")"; }
@@ -1193,7 +1305,7 @@ async function listAdminEvents(card) {
     const q = await getDocs(query(collection(db, "events"), where("end", ">", Date.now() - 7 * 864e5)));
     const L = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.end - a.end);
     box.innerHTML = L.length ? L.map(e => { const on = e.end > Date.now(), pz = evPrize(e);
-      return `<div class="ev"><span><b>${evEsc(e.title)}</b><br><small>${evEsc(pz ? pz.name : e.ref)} · 💎 ${e.price | 0} · ${on ? "termina en " + leftTxt(e.end - Date.now()) : "terminado"}</small></span>${on ? `<button data-end="${evEsc(e.id)}">Terminar</button>` : `<button data-del="${evEsc(e.id)}">Borrar</button>`}</div>`; }).join("")
+      return `<div class="ev"><span><b>${evEsc(e.title)}</b><br><small>${e.type === "wheel" ? "🎰 Ruleta" : "🛒 Tienda"} · ${evEsc(pz ? pz.name : e.ref)} · 💎 ${e.price | 0}${e.type === "wheel" ? "/tiro" : ""} · ${on ? "termina en " + leftTxt(e.end - Date.now()) : "terminado"}</small></span>${on ? `<button data-end="${evEsc(e.id)}">Terminar</button>` : `<button data-del="${evEsc(e.id)}">Borrar</button>`}</div>`; }).join("")
       : `<small style="color:#9aa0ad">No hay eventos todavía.</small>`;
     box.querySelectorAll("[data-end]").forEach(b => b.onclick = async () => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; } try { await updateDoc(doc(db, "events", b.dataset.end), { end: Date.now() }); } catch (e) {} await loadEvents(); listAdminEvents(card); });
     box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { try { await deleteDoc(doc(db, "events", b.dataset.del)); } catch (e) {} listAdminEvents(card); });
