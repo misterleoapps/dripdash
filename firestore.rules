@@ -99,6 +99,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qualified', 'qualAt']);
       allow delete: if isAdmin();
     }
+    // Eventos: todos los ven, solo el Creador los crea, termina o borra
+    match /events/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
     match /rooms/{roomId} {
       allow read, write: if signedIn();
     }

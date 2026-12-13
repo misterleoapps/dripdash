@@ -472,7 +472,7 @@ onAuthStateChanged(auth, user => {
       if (reloading) return;
       await ensureSetup(user.uid);
       await enforceFlags(user.uid);
-      pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites();
+      pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
@@ -1039,6 +1039,165 @@ function listenInvites() {
       window.DDR.ask(`<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
     }
   });
+}
+
+// ---------- Eventos (los crea el Creador desde su panel, sin tocar el código) ----------
+// Firestore events/{id} = { title, type:"shop", kind: suit|item|ban|pic, ref, price, desc, start, end, color }
+window.DDEV = [];
+const EV_COLORS = ["#ff2bd6", "#00c2ff", "#ff7a1a", "#39ff88", "#ffd54a", "#9b5cff", "#ff3b5c"];
+async function loadEvents() {
+  try {
+    const q = await getDocs(query(collection(db, "events"), where("end", ">", Date.now())));
+    const now = Date.now();
+    window.DDEV = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => (e.start || 0) <= now).sort((a, b) => a.end - b.end);
+  } catch (e) { console.warn("[DripDash] eventos:", e.code || e); }
+  renderEventBar();
+}
+setInterval(() => { if (curUid) loadEvents(); }, 300000);
+setInterval(() => renderEventBar(true), 30000);
+const evEsc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function leftTxt(ms) { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? d + " d " + h + " h" : h ? h + " h " + m + " min" : m + " min"; }
+function evPrize(e) {
+  const X = window.DDX; if (!X) return null;
+  if (e.kind === "suit") { const su = X.SUITS.find(x => x.id === e.ref); return su ? { name: "Traje " + su.n, look: Object.assign(X.myLook(), X.suitLook(su)), ids: su.items, desc: X.IDESC[su.items[0]] || "" } : null; }
+  if (e.kind === "item") { const it = X.byId(e.ref); return it ? { name: it.n, look: Object.assign(X.myLook(), { [X.catOf(it.id)]: it.id }), ids: [it.id], desc: X.IDESC[it.id] || "" } : null; }
+  if (e.kind === "ban") { const b = X.BANS.find(x => x.id === e.ref); return b ? { name: "Banner " + b.n, ban: b } : null; }
+  if (e.kind === "pic") { const pc = X.PICS.find(x => x.id === e.ref); return pc ? { name: "Imagen " + pc.n, pic: pc } : null; }
+  return null;
+}
+function evOwned(e) {
+  const sv = window.DDX.save;
+  if (e.kind === "suit" || e.kind === "item") { const pz = evPrize(e); return !!pz && pz.ids.every(id => (sv.owned || []).includes(id)); }
+  if (e.kind === "ban") return (sv.ownedBans || []).includes(e.ref);
+  if (e.kind === "pic") return (sv.ownedPics || []).includes(e.ref);
+  return false;
+}
+function evGrant(e) {
+  const X = window.DDX, sv = X.save;
+  if (e.kind === "suit" || e.kind === "item") { for (const id of evPrize(e).ids) X.grantThing({ k: "item", id }); }
+  else if (e.kind === "ban") { sv.ownedBans = sv.ownedBans || []; if (!sv.ownedBans.includes(e.ref)) sv.ownedBans.push(e.ref); }
+  else if (e.kind === "pic") X.grantThing({ k: "pic", id: e.ref });
+}
+const ecss = document.createElement("style");
+ecss.textContent = `
+.ddEvBar{display:flex;align-items:center;justify-content:space-between;gap:8px;width:calc(100% - 24px);max-width:520px;margin:6px auto 0;border:0;border-radius:16px;padding:12px 16px;color:#fff;font:900 15px Bungee,Barlow,sans-serif;text-align:left;box-shadow:0 0 16px rgba(0,0,0,.35)}
+.ddEvBar small{font:800 12px Barlow,sans-serif;opacity:.95;white-space:nowrap}
+#ddEvPop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px;font-family:Barlow,system-ui,sans-serif;color:#fff}
+#ddEvPop.hide{display:none}
+#ddEvPop .card{width:100%;max-width:440px;max-height:92vh;overflow:auto;background:#10121c;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
+#ddEvPop h2{margin:0;font:22px Bungee,sans-serif}
+#ddEvPop canvas{width:220px;height:280px}
+#ddEvPop .pr{font:900 22px Barlow,sans-serif}
+#ddEvPop .row{display:flex;gap:8px;width:100%}
+#ddEvPop .btn{flex:1;border:0;border-radius:14px;min-height:48px;font:900 16px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.12)}
+#ddEvPop .btn.main{background:linear-gradient(90deg,#9b0f2a,#ff3b5c)}
+#ddEvPop label{width:100%;text-align:left;font:800 13px Barlow,sans-serif;color:#c3c7d1;margin-top:4px}
+#ddEvPop input,#ddEvPop select,#ddEvPop textarea{width:100%;font:700 16px Barlow,sans-serif;padding:10px;border-radius:12px;border:2px solid rgba(255,255,255,.2);background:#171a22;color:#fff}
+#ddEvPop .ev{width:100%;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;text-align:left}
+#ddEvPop .ev span{flex:1}
+#ddEvPop .ev button{border:0;border-radius:10px;padding:8px 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,80,100,.6)}`;
+document.head.appendChild(ecss);
+const evPop = document.createElement("div"); evPop.id = "ddEvPop"; evPop.className = "hide"; evPop.innerHTML = `<div class="card"></div>`;
+document.body.appendChild(evPop);
+evPop.addEventListener("click", e => { if (e.target === evPop) closeEv(); });
+let evRaf = 0;
+function closeEv() { evPop.classList.add("hide"); cancelAnimationFrame(evRaf); evRaf = 0; }
+function renderEventBar(onlyTime) {
+  const menu = document.getElementById("menu"), anchor = document.getElementById("mEvent");
+  if (!menu || !anchor) return;
+  const list = (window.DDEV || []).filter(e => e.end > Date.now());
+  let box = document.getElementById("ddEvBars");
+  if (!box) { box = document.createElement("div"); box.id = "ddEvBars"; anchor.insertAdjacentElement("afterend", box); }
+  if (onlyTime) { box.querySelectorAll("[data-end]").forEach(el => el.textContent = "Termina en " + leftTxt(+el.dataset.end - Date.now())); return; }
+  let h = list.map(e => `<button class="ddEvBar" data-ev="${evEsc(e.id)}" style="background:linear-gradient(90deg,${evEsc(e.color || "#ff2bd6")},rgba(20,22,34,.9))"><span>🎟️ ${evEsc(e.title || "EVENTO")}</span><small data-end="${e.end}">Termina en ${leftTxt(e.end - Date.now())}</small></button>`).join("");
+  if (window.DD_ADMIN) h += `<button class="ddEvBar" id="ddEvAdm" style="background:rgba(255,213,74,.15);box-shadow:0 0 0 2px rgba(255,213,74,.5) inset;font-size:13px"><span>⚙️ PANEL DE EVENTOS</span><small>Solo el Creador</small></button>`;
+  box.innerHTML = h;
+  box.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => openEvent(b.dataset.ev));
+  const adm = box.querySelector("#ddEvAdm"); if (adm) adm.onclick = openEvAdmin;
+}
+function openEvent(id) {
+  const X = window.DDX, e = (window.DDEV || []).find(x => x.id === id); if (!X || !e) return;
+  const pz = evPrize(e), card = evPop.querySelector(".card"), owned = evOwned(e);
+  if (!pz) { X.showBanner("EVENTO NO DISPONIBLE"); return; }
+  card.style.boxShadow = `0 0 0 2px ${e.color || "#ff2bd6"} inset, 0 0 24px ${e.color || "#ff2bd6"}55`;
+  card.innerHTML = `<h2 style="color:${evEsc(e.color || "#ff2bd6")}">🎟️ ${evEsc(e.title || "EVENTO")}</h2>
+    <small style="font-weight:800;color:#ffd54a">⏳ Termina en ${leftTxt(e.end - Date.now())}</small>
+    ${pz.ban ? `<div style="width:100%;height:110px;border-radius:14px;background:${pz.ban.bn}"></div>` : pz.pic ? `<canvas id="ddEvCv" width="200" height="200" style="width:140px;height:140px;border-radius:50%"></canvas>` : `<canvas id="ddEvCv" width="440" height="560"></canvas>`}
+    <b style="font-size:18px">${evEsc(pz.name)}</b>
+    <p style="margin:0;color:#c3c7d1;font-weight:600">${evEsc(e.desc || pz.desc || "")}</p>
+    <p style="margin:0;font-size:12px;color:#9aa0ad">Exclusivo de este evento. Cuando termine, ya no se podrá conseguir.</p>
+    <div class="pr">${owned ? "✓ YA LO TIENES" : `<i class="rg">💎</i> ${e.price | 0} Gemas Rojas`}</div>
+    <div class="row">${owned ? "" : `<button class="btn main" id="ddEvBuy">COMPRAR</button>`}<button class="btn" id="ddEvClose">CERRAR</button></div>
+    ${window.DD_ADMIN ? `<button class="btn" id="ddEvAdm2" style="width:100%;flex:none">⚙️ Panel de eventos</button>` : ""}`;
+  evPop.classList.remove("hide");
+  const cv = card.querySelector("#ddEvCv");
+  if (cv && pz.pic) X.drawIcon(cv.getContext("2d"), cv.width, cv.height, pz.pic);
+  else if (cv && pz.look) {
+    const g = cv.getContext("2d"), t0 = performance.now();
+    const fr = now => { evRaf = requestAnimationFrame(fr); const t = (now - t0) / 1000, u = cv.height / 2.3; g.clearRect(0, 0, cv.width, cv.height);
+      try { if (X.init3D()) X.drawFront(g, cv.width / 2, cv.height - u * 0.12, u, pz.look, t * 0.8, { idle: t }); else { cancelAnimationFrame(evRaf); X.avatar(cv, pz.look); } } catch (err) { cancelAnimationFrame(evRaf); } };
+    evRaf = requestAnimationFrame(fr);
+  }
+  card.querySelector("#ddEvClose").onclick = closeEv;
+  const a2 = card.querySelector("#ddEvAdm2"); if (a2) a2.onclick = openEvAdmin;
+  const buy = card.querySelector("#ddEvBuy");
+  if (buy) buy.onclick = () => {
+    if (e.end <= Date.now()) { X.showBanner("EL EVENTO YA TERMINÓ"); closeEv(); return; }
+    closeEv();
+    X.payGems(e.price | 0, pz.name, () => { evGrant(e); X.showBanner("🎟️ ¡" + pz.name.toUpperCase() + " ES TUYO!"); });
+  };
+}
+// Panel del Creador
+async function openEvAdmin() {
+  const X = window.DDX; if (!window.DD_ADMIN || !X) return;
+  cancelAnimationFrame(evRaf);
+  const card = evPop.querySelector(".card");
+  card.style.boxShadow = "0 0 0 2px rgba(255,213,74,.6) inset";
+  const opt = (v, t) => `<option value="${evEsc(v)}">${evEsc(t)}</option>`;
+  const suits = X.SUITS.map(su => opt("suit:" + su.id, (su.e || "") + " Traje " + su.n)).join("");
+  const items = ["shirt", "pants", "shoes", "hat", "chain", "mask"].flatMap(k => X.ITEMS[k]).filter(it => it.p < 0 && it.p !== -6).map(it => opt("item:" + it.id, it.n)).join("");
+  const bans = X.BANS.filter(b => b.id !== "custom").map(b => opt("ban:" + b.id, "Banner " + b.n)).join("");
+  const pics = X.PICS.map(pc => opt("pic:" + pc.id, "Imagen " + pc.n)).join("");
+  card.innerHTML = `<h2 style="color:#ffd54a">⚙️ PANEL DE EVENTOS</h2>
+    <p style="margin:0;color:#9aa0ad;font-size:13px">Crea un evento y aparece al instante en el menú de todos los jugadores.</p>
+    <label>Nombre del evento</label><input id="evT" maxlength="28" placeholder="Ej: EVENTO FUGITIVO">
+    <label>Tipo</label><select id="evK">${opt("shop", "🛒 Tienda: compra directa con Gemas Rojas")}<option disabled>🎰 Ruleta (próximamente)</option><option disabled>🎟️ Fichas (próximamente)</option></select>
+    <label>Premio</label><select id="evP"><optgroup label="Trajes completos">${suits}</optgroup><optgroup label="Prendas especiales">${items}</optgroup><optgroup label="Banners">${bans}</optgroup><optgroup label="Imágenes de perfil">${pics}</optgroup></select>
+    <label>Precio (Gemas Rojas)</label><input id="evG" type="number" inputmode="numeric" min="1" max="100000" value="500">
+    <label>Duración</label><select id="evD">${[1, 3, 5, 7, 10, 14, 21, 30].map(d => `<option value="${d}"${d === 7 ? " selected" : ""}>${d} ${d === 1 ? "día" : "días"}</option>`).join("")}</select>
+    <label>Color del evento</label><select id="evC">${EV_COLORS.map((c, i) => `<option value="${c}">${["Rosa neón", "Azul", "Naranja", "Verde", "Dorado", "Morado", "Rojo"][i]}</option>`).join("")}</select>
+    <label>Descripción (opcional)</label><textarea id="evS" rows="2" maxlength="160" placeholder="Si lo dejas vacío, se usa la descripción del premio"></textarea>
+    <div class="row"><button class="btn main" id="evNew" style="background:linear-gradient(90deg,#b8860b,#ffd54a);color:#1d1400">CREAR EVENTO</button><button class="btn" id="evX">CERRAR</button></div>
+    <p id="evMsg" style="margin:0;font-weight:800"></p>
+    <b style="width:100%;text-align:left;margin-top:6px">Eventos activos y programados</b><div id="evList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
+  evPop.classList.remove("hide");
+  card.querySelector("#evX").onclick = closeEv;
+  card.querySelector("#evNew").onclick = async () => {
+    const msg = card.querySelector("#evMsg"), t = card.querySelector("#evT").value.trim().toUpperCase(),
+      [kind, ref] = card.querySelector("#evP").value.split(":"), price = Math.max(1, Math.min(100000, parseInt(card.querySelector("#evG").value, 10) || 0)),
+      days = parseInt(card.querySelector("#evD").value, 10) || 7, color = card.querySelector("#evC").value, desc = card.querySelector("#evS").value.trim();
+    if (!t) { msg.style.color = "#ff6b81"; msg.textContent = "Ponle un nombre al evento."; return; }
+    msg.style.color = "#c3c7d1"; msg.textContent = "⏳ Creando…";
+    try {
+      const now = Date.now();
+      await addDoc(collection(db, "events"), { title: t, type: "shop", kind, ref, price, desc, color, start: now, end: now + days * 864e5, by: curUid, createdAt: serverTimestamp() });
+      msg.style.color = "#39ff88"; msg.textContent = "✓ ¡Evento creado! Ya aparece en el menú.";
+      await loadEvents(); listAdminEvents(card);
+    } catch (e) { msg.style.color = "#ff6b81"; msg.textContent = "❌ No se pudo crear (" + (e.code || "error") + ")"; }
+  };
+  listAdminEvents(card);
+}
+async function listAdminEvents(card) {
+  const box = card.querySelector("#evList"); if (!box) return;
+  try {
+    const q = await getDocs(query(collection(db, "events"), where("end", ">", Date.now() - 7 * 864e5)));
+    const L = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.end - a.end);
+    box.innerHTML = L.length ? L.map(e => { const on = e.end > Date.now(), pz = evPrize(e);
+      return `<div class="ev"><span><b>${evEsc(e.title)}</b><br><small>${evEsc(pz ? pz.name : e.ref)} · 💎 ${e.price | 0} · ${on ? "termina en " + leftTxt(e.end - Date.now()) : "terminado"}</small></span>${on ? `<button data-end="${evEsc(e.id)}">Terminar</button>` : `<button data-del="${evEsc(e.id)}">Borrar</button>`}</div>`; }).join("")
+      : `<small style="color:#9aa0ad">No hay eventos todavía.</small>`;
+    box.querySelectorAll("[data-end]").forEach(b => b.onclick = async () => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; } try { await updateDoc(doc(db, "events", b.dataset.end), { end: Date.now() }); } catch (e) {} await loadEvents(); listAdminEvents(card); });
+    box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { try { await deleteDoc(doc(db, "events", b.dataset.del)); } catch (e) {} listAdminEvents(card); });
+  } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}). ¿Publicaste las reglas de eventos?</small>`; }
 }
 
 // ---------- Botón "Cerrar sesión" (al final del Perfil) ----------
