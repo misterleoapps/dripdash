@@ -301,7 +301,7 @@ async function nextFounderNumber() {
     });
   } catch (e) { console.warn("[DripDash] contador de Fundadores:", e.code || e); return -1; }
 }
-const pad4 = n => String(n).padStart(4, "0");
+const pad3 = n => String(n).padStart(3, "0");
 function teamMail(id, title, body, rewards) {
   return { id, from: "Equipo Drip Dash", title, body, rewards, date: new Date().toLocaleDateString("es", { day: "numeric", month: "short" }) };
 }
@@ -333,9 +333,9 @@ async function ensureSetup(uid) {
   const fno = await nextFounderNumber();
   if (fno === -1) return;                              // error de red: se intenta en la próxima entrada
   if (fno > 0) {
-    sv.mail.unshift(teamMail("auto:founder", "¡Eres Fundador #" + pad4(fno) + "! 👑",
+    sv.mail.unshift(teamMail("auto:founder", "¡Eres Fundador #" + pad3(fno) + "! 👑",
       "Eres uno de los primeros 100 jugadores de Drip Dash. Este título nunca se volverá a dar: llévate tu insignia de Fundador con tu número, el banner Fundador, la imagen de perfil Fundador y la Sudadera Fundador. Son tuyos para siempre.",
-      [{ t: "set", k: "founder", v: fno, lbl: "👑 Insignia Fundador #" + pad4(fno) }, { t: "ban", id: "oro" }, { t: "pic", id: "fund" }, { t: "item", id: "s_fund" }]));
+      [{ t: "set", k: "founder", v: fno, lbl: "👑 Insignia Fundador #" + pad3(fno) }, { t: "ban", id: "oro" }, { t: "pic", id: "fund" }, { t: "item", id: "s_fund" }]));
   }
   const pm = pioneerMonth();
   if (pm > 0) {
