@@ -1291,7 +1291,8 @@ const bp=add(new T.BoxGeometry(fem?0.25:0.28,0.32,0.09),mb,0,1.24,bz);{const k=f
   add(new T.SphereGeometry(0.016,14,10),M('#ff2a3a',{emissive:'#ff2a3a',emissiveIntensity:0.7,roughness:0.2}),0,-0.03,0.128,Hd);}
  else if(L.mask==='m_fugi'||L.mask==='m_fugiv'||L.mask==='m_fugib'){const lc=L.mask==='m_fugiv'?'#39ff6a':L.mask==='m_fugib'?'#ff2a3a':'#00e5ff',ft=tex3(1024,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#22252d');gr.addColorStop(1,'#0b0c10');g.fillStyle=gr;g.fillRect(0,0,w,h);const r=seeded('fmask');for(let i=0;i<1800;i++){g.fillStyle=r()<0.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.2)';g.fillRect(r()*w,r()*h,2,1);}fugiLed(g,w,h,false,lc);});
   const fe=tex3(1024,256,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);fugiLed(g,w,h,true,lc);});
-  add(new T.CylinderGeometry(0.14,0.122,0.215,48,1,true,-1.75,3.5),new T.MeshStandardMaterial({map:ft,emissive:0xffffff,emissiveMap:fe,emissiveIntensity:1.2,roughness:0.45,metalness:0.2,side:DS}),0,-0.042,0,Hd).scale.x=0.94;}
+  add(new T.CylinderGeometry(0.14,0.122,0.215,48,1,true,-1.75,3.5),new T.MeshStandardMaterial({map:ft,emissive:0xffffff,emissiveMap:fe,emissiveIntensity:1.2,roughness:0.45,metalness:0.2,side:DS}),0,-0.042,0,Hd).scale.x=0.94;
+  if(L.mask==='m_fugib'){const bc=add(new T.SphereGeometry(0.132,40,20,0,Math.PI*2,0,Math.PI*0.5),new T.MeshStandardMaterial({map:ft,roughness:0.6,metalness:0.1}),0,0.055,0,Hd);bc.scale.set(0.95,0.75,1.02);}}
  else if(L.mask==='m_graff'){const bt=tex3(1024,128,(g,w,h)=>{g.fillStyle='#16161c';g.fillRect(0,0,w,h);const r=seeded('bandana');g.lineWidth=2;for(let i=0;i<60;i++){const x=r()*w,y=r()*h,s=5+r()*6;g.strokeStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(x,y,s,0,Math.PI*1.4);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(x+s*0.3,y-s*0.2,1.5,0,7);g.fill();}g.fillStyle='rgba(255,255,255,.7)';g.fillRect(0,4,w,3);g.fillRect(0,h-8,w,3);const C=['#ff2bd6','#39ff88','#00f0ff'];for(let k=0;k<3;k++){g.fillStyle=C[k];g.beginPath();g.arc(w/2-60+k*60,h*0.42,11,0,7);g.fill();g.fillRect(w/2-62+k*60,h*0.42,4,30+k*8);g.beginPath();g.arc(w/2-60+k*60,h*0.42+30+k*8,3,0,7);g.fill();}});
   const bm=new T.MeshStandardMaterial({map:bt,roughness:0.9,side:DS});add(new T.CylinderGeometry(0.13,0.112,0.075,48,1,true,-Math.PI,Math.PI*2),bm,0,-0.078,0,Hd).scale.x=0.94;
   const fl=add(new T.ConeGeometry(0.055,0.07,3),bm,0,-0.145,0.088,Hd);fl.rotation.x=Math.PI;fl.scale.z=0.3;
@@ -2663,8 +2664,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=31;
+window.DD_VER=32;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=31"></script>
+<script type="module" src="dd-firebase.js?v=32"></script>
 </body></html>
