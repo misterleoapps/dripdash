@@ -707,6 +707,7 @@ async function joinRef(code) {
 }
 function detach() {
   if (R.unsub) { R.unsub(); R.unsub = null; }
+  voiceLeave();
   clearInterval(R.liveT); R.liveT = null;
   R.code = null; R.phase = null; R.round = 0; R.last = "";
 }
@@ -719,6 +720,7 @@ function attach(code) {
   D.show("lobby"); D.renderSlots();
   R.unsub = onValue(dref(rtdb, "rooms/" + code), snap => onRoom(snap.val()));
   R.liveT = setInterval(sendLive, 200);
+  voiceJoin(code);
 }
 function onRoom(data) {
   const D = window.DDR, room = D.room;
@@ -731,12 +733,15 @@ function onRoom(data) {
   const list = Object.entries(data.players).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   room.players = list.slice(0, 10).map(([fuid, x]) => {
     const o = old[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
-    Object.assign(o, { fuid, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: x.look || {}, founder: x.founder | 0,
+    Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: x.look || {}, founder: x.founder | 0,
       tester: !!x.tester, creator: !!x.creator, verified: !!x.verified, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
     return o;
   });
   room.host = data.host;
+  room.muted = data.muted || {};
+  if (room.muted[curUid] && V.mic) { micSet(false); window.DDG.showBanner("🔇 EL ANFITRIÓN TE SILENCIÓ"); }
+  renderVoice();
   // si el anfitrión se fue, el que llegó primero toma su lugar
   if (!data.players[data.host] && list.length && list[0][0] === curUid) dset(dref(rtdb, "rooms/" + R.code + "/host"), curUid).catch(() => {});
   const round = data.round | 0;
@@ -853,6 +858,145 @@ window.DDRoom = {
     } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); }
   }
 };
+// ---------- Chat de voz en la sala (Agora) ----------
+// Micrófono APAGADO al entrar. Cada uno puede silenciar a otros; el anfitrión puede silenciar para todos.
+const AGORA_APP_ID = "73bae5726f0e48b6a9fd12b6988ad215";
+const AGORA_SDK = "https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.10/AgoraRTC_N-production.js";
+const V = { client: null, mic: null, chan: null, au: null, joining: false, mutedLocal: new Set(), speaking: new Set(), users: {}, sdk: null, err: "" };
+function loadAgora() {
+  if (window.AgoraRTC) return Promise.resolve(window.AgoraRTC);
+  if (V.sdk) return V.sdk;
+  V.sdk = new Promise((ok, bad) => {
+    const sc = document.createElement("script"); sc.src = AGORA_SDK; sc.async = true;
+    sc.onload = () => { try { window.AgoraRTC.setLogLevel(3); } catch (e) {} ok(window.AgoraRTC); };
+    sc.onerror = () => { V.sdk = null; bad(new Error("sdk")); };
+    document.head.appendChild(sc);
+  });
+  return V.sdk;
+}
+function playerByAu(au) { const r = window.DDR.room; return r && r.players ? r.players.find(p => String(p.au) === String(au)) : null; }
+function hostMuted(fuid) { const r = window.DDR.room; return !!(r && r.muted && r.muted[fuid]); }
+async function voiceJoin(code) {
+  if (V.joining || V.chan === code) return;
+  V.joining = true;
+  try {
+    const A = await loadAgora();
+    if (V.chan) await voiceLeave();
+    A.onAutoplayFailed = () => { const b = document.getElementById("ddVAuto"); if (b) b.classList.remove("hide"); };
+    const c = A.createClient({ mode: "rtc", codec: "vp8" });
+    V.client = c; V.users = {}; V.speaking = new Set(); V.err = "";
+    c.on("user-published", async (user, type) => {
+      if (type !== "audio") return;
+      try { await c.subscribe(user, "audio"); } catch (e) { return; }
+      V.users[user.uid] = user;
+      if (!V.mutedLocal.has(String(user.uid))) user.audioTrack && user.audioTrack.play();
+      renderVoice();
+    });
+    c.on("user-unpublished", user => { delete V.users[user.uid]; V.speaking.delete(String(user.uid)); renderVoice(); });
+    c.on("user-left", user => { delete V.users[user.uid]; V.speaking.delete(String(user.uid)); renderVoice(); });
+    c.enableAudioVolumeIndicator();
+    c.on("volume-indicator", vols => {
+      const now = new Set();
+      for (const v of vols) if (v.level > 6) now.add(String(v.uid === 0 ? V.au : v.uid));
+      V.speaking = now; renderVoice(true);
+    });
+    const au = await c.join(AGORA_APP_ID, "dd_" + code, null, null);
+    V.au = au; V.chan = code;
+    if (R.code === code) dset(dref(rtdb, "rooms/" + code + "/players/" + curUid + "/au"), String(au)).catch(() => {});
+  } catch (e) {
+    console.warn("[DripDash] voz:", e && (e.code || e.message) || e);
+    V.err = "La voz no está disponible ahora";
+    V.client = null; V.chan = null;
+  } finally { V.joining = false; renderVoice(); }
+}
+async function micSet(on) {
+  const G = window.DDG;
+  if (on) {
+    if (!V.client || !V.chan) { G.showBanner("🎤 CONECTANDO LA VOZ…"); return; }
+    if (hostMuted(curUid)) { G.showBanner("🔇 EL ANFITRIÓN TE SILENCIÓ"); return; }
+    try {
+      const A = await loadAgora();
+      V.mic = await A.createMicrophoneAudioTrack({ AEC: true, ANS: true, AGC: true });
+      await V.client.publish([V.mic]);
+    } catch (e) {
+      console.warn("[DripDash] micrófono:", e && (e.code || e.message) || e);
+      if (V.mic) { try { V.mic.close(); } catch (x) {} V.mic = null; }
+      G.showBanner("⚠️ NO SE PUDO USAR EL MICRÓFONO");
+    }
+  } else if (V.mic) {
+    try { await V.client.unpublish([V.mic]); } catch (e) {}
+    try { V.mic.close(); } catch (e) {}
+    V.mic = null;
+  }
+  renderVoice();
+}
+async function voiceLeave() {
+  if (V.mic) { try { V.mic.close(); } catch (e) {} V.mic = null; }
+  if (V.client) { try { await V.client.leave(); } catch (e) {} }
+  V.client = null; V.chan = null; V.au = null; V.users = {}; V.speaking = new Set();
+  renderVoice();
+}
+function muteLocal(fuid) {
+  const p = (window.DDR.room.players || []).find(x => x.fuid === fuid); if (!p || !p.au) return;
+  const k = String(p.au), u = V.users[k];
+  if (V.mutedLocal.has(k)) { V.mutedLocal.delete(k); if (u && u.audioTrack) u.audioTrack.play(); }
+  else { V.mutedLocal.add(k); if (u && u.audioTrack) u.audioTrack.stop(); }
+  renderVoice();
+}
+function muteForAll(fuid) {
+  const r = window.DDR.room; if (!R.code || !r || r.host !== curUid) return;
+  dset(dref(rtdb, "rooms/" + R.code + "/muted/" + fuid), hostMuted(fuid) ? null : true).catch(() => window.DDG.showBanner("⚠️ NO SE PUDO"));
+}
+// Interfaz: botón de micrófono + panel de quién está hablando
+const vcss = document.createElement("style");
+vcss.textContent = `
+#ddVoice{position:fixed;left:12px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:9000;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-family:Barlow,system-ui,sans-serif}
+#ddVoice.hide,#ddVoice .hide{display:none!important}
+#ddVRow{display:flex;gap:8px}
+#ddVoice button{border:0;border-radius:26px;min-height:48px;padding:0 16px;font:800 15px Barlow,sans-serif;color:#fff;background:rgba(20,22,30,.85);box-shadow:0 0 0 2px rgba(255,255,255,.18) inset}
+#ddVMic.on{background:#1fbf6a;box-shadow:0 0 14px rgba(57,255,136,.7)}
+#ddVSpk{max-width:70vw;font:700 13px Barlow,sans-serif;color:#39ff88;background:rgba(10,12,18,.7);padding:4px 10px;border-radius:12px}
+#ddVPanel{background:rgba(14,16,24,.96);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px;min-width:240px;max-width:86vw;max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:6px;color:#fff}
+#ddVPanel .r{display:flex;align-items:center;gap:8px;font-weight:700}
+#ddVPanel .r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ddVPanel .r.talk span{color:#39ff88}
+#ddVPanel .r button{min-height:36px;padding:0 10px;font-size:12px}
+#ddVAuto{background:#ff7a1a!important}`;
+document.head.appendChild(vcss);
+const vbox = document.createElement("div");
+vbox.id = "ddVoice"; vbox.className = "hide";
+vbox.innerHTML = `<div id="ddVPanel" class="hide"></div><div id="ddVSpk" class="hide"></div>
+  <div id="ddVRow"><button id="ddVMic">🎤 Mic apagado</button><button id="ddVList" aria-label="Jugadores y voz">👥</button><button id="ddVAuto" class="hide">🔊 Activar audio</button></div>`;
+document.body.appendChild(vbox);
+vbox.querySelector("#ddVMic").onclick = () => micSet(!V.mic);
+vbox.querySelector("#ddVList").onclick = () => { vbox.querySelector("#ddVPanel").classList.toggle("hide"); renderVoice(); };
+vbox.querySelector("#ddVAuto").onclick = () => { for (const u of Object.values(V.users)) if (u.audioTrack && !V.mutedLocal.has(String(u.uid))) u.audioTrack.play(); vbox.querySelector("#ddVAuto").classList.add("hide"); };
+let lastSpk = "";
+function renderVoice(onlySpk) {
+  const r = window.DDR && window.DDR.room, inRoom = !!(r && r.online && R.code);
+  vbox.classList.toggle("hide", !inRoom);
+  if (!inRoom) return;
+  const mic = vbox.querySelector("#ddVMic");
+  mic.classList.toggle("on", !!V.mic);
+  mic.textContent = V.err ? "🎤 Sin voz" : V.mic ? "🎤 Mic encendido" : "🎤 Mic apagado";
+  const talk = (r.players || []).filter(p => p.au && V.speaking.has(String(p.au)) && !V.mutedLocal.has(String(p.au)));
+  const st = talk.map(p => p.name).join(", ");
+  if (st !== lastSpk) { lastSpk = st; const sp = vbox.querySelector("#ddVSpk"); sp.textContent = "🔊 " + st; sp.classList.toggle("hide", !st); }
+  const panel = vbox.querySelector("#ddVPanel");
+  if (onlySpk && panel.classList.contains("hide")) return;
+  const host = r.host === curUid;
+  panel.innerHTML = (V.err ? `<small style="color:#ff6b81">${V.err}</small>` : `<small style="color:#9aa0ad">Toca 🔇 para dejar de escuchar a alguien${host ? ". Como anfitrión puedes silenciarlo para todos." : "."}</small>`) +
+    (r.players || []).map(p => {
+      const k = String(p.au || ""), talking = p.au && V.speaking.has(k), lm = V.mutedLocal.has(k), hm = hostMuted(p.fuid);
+      const nm = String(p.name).replace(/[&<>"']/g, "");
+      return `<div class="r${talking ? " talk" : ""}"><span>${talking ? "🔊 " : ""}${p.creator ? "👑 " : ""}${nm}${p.me ? " (tú)" : ""}${hm ? " · 🔇 silenciado" : ""}</span>` +
+        (p.me ? "" : `<button data-lm="${p.fuid}">${lm ? "🔈 Escuchar" : "🔇"}</button>`) +
+        (host && !p.me ? `<button data-hm="${p.fuid}">${hm ? "Permitir" : "Silenciar a todos"}</button>` : "") + `</div>`;
+    }).join("");
+  panel.querySelectorAll("[data-lm]").forEach(b => b.onclick = () => muteLocal(b.dataset.lm));
+  panel.querySelectorAll("[data-hm]").forEach(b => b.onclick = () => muteForAll(b.dataset.hm));
+}
+
 // Invitaciones que me llegan
 let invUnsub = null;
 function listenInvites() {

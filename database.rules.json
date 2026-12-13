@@ -7,25 +7,41 @@
         "host": {
           ".write": "auth != null && data.parent().child('players').child(auth.uid).exists() && newData.parent().child('players').child(newData.val()).exists() && (data.val() === auth.uid || !data.parent().child('players').child(data.val()).exists())"
         },
-        "state": { ".write": "auth != null && data.parent().child('host').val() === auth.uid", ".validate": "newData.val() === 'lobby' || newData.val() === 'race'" },
-        "round": { ".write": "auth != null && data.parent().child('host').val() === auth.uid" },
-        "seed": { ".write": "auth != null && data.parent().child('host').val() === auth.uid" },
-        "startAt": { ".write": "auth != null && data.parent().child('host').val() === auth.uid" },
+        "state": {
+          ".write": "auth != null && data.parent().child('host').val() === auth.uid",
+          ".validate": "newData.val() === 'lobby' || newData.val() === 'race'"
+        },
+        "round": {
+          ".write": "auth != null && data.parent().child('host').val() === auth.uid"
+        },
+        "seed": {
+          ".write": "auth != null && data.parent().child('host').val() === auth.uid"
+        },
+        "startAt": {
+          ".write": "auth != null && data.parent().child('host').val() === auth.uid"
+        },
         "live": {
           ".write": "auth != null && data.parent().child('host').val() === auth.uid",
-          "$uid": { ".write": "auth != null && auth.uid === $uid" }
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
         },
         "players": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid"
           }
+        },
+        "muted": {
+          ".write": "auth != null && data.parent().child('host').val() === auth.uid"
         }
       }
     },
     "invites": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        "$from": { ".write": "auth != null && (auth.uid === $from || auth.uid === $uid)" }
+        "$from": {
+          ".write": "auth != null && (auth.uid === $from || auth.uid === $uid)"
+        }
       }
     }
   }
