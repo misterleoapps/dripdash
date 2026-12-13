@@ -810,7 +810,7 @@ window.DDRoom = {
     if (code) {
       try {
         const others = (room && room.players || []).filter(p => !p.me);
-        if (!others.length) await dremove(dref(rtdb, "rooms/" + code));
+        if (!others.length && room.host === curUid) await dremove(dref(rtdb, "rooms/" + code));
         else {
           if (room.host === curUid) await dset(dref(rtdb, "rooms/" + code + "/host"), others[0].fuid);
           await dremove(dref(rtdb, "rooms/" + code + "/live/" + curUid));
