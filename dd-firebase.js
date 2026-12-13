@@ -1059,7 +1059,7 @@ const evEsc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt
 function leftTxt(ms) { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? d + " d " + h + " h" : h ? h + " h " + m + " min" : m + " min"; }
 function evPrize(e) {
   const X = window.DDX; if (!X) return null;
-  if (e.kind === "suit") { const su = X.SUITS.find(x => x.id === e.ref); return su ? { name: "Traje " + su.n, look: Object.assign(X.myLook(), X.suitLook(su)), ids: su.items, desc: X.IDESC[su.items[0]] || "" } : null; }
+  if (e.kind === "suit") { const su = X.SUITS.find(x => x.id === e.ref); return su ? { name: "Traje " + su.n, look: Object.assign(X.myLook(), { chain: "c_none" }, X.suitLook(su)), ids: su.items, desc: X.IDESC[su.items[0]] || "" } : null; }
   if (e.kind === "item") { const it = X.byId(e.ref); return it ? { name: it.n, look: Object.assign(X.myLook(), { [X.catOf(it.id)]: it.id }), ids: [it.id], desc: X.IDESC[it.id] || "" } : null; }
   if (e.kind === "ban") { const b = X.BANS.find(x => x.id === e.ref); return b ? { name: "Banner " + b.n, ban: b } : null; }
   if (e.kind === "pic") { const pc = X.PICS.find(x => x.id === e.ref); return pc ? { name: "Imagen " + pc.n, pic: pc } : null; }

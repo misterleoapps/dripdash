@@ -1314,7 +1314,7 @@ const bp=add(new T.BoxGeometry(fem?0.25:0.28,0.32,0.09),mb,0,1.24,bz);{const k=f
  const fringe=()=>{for(let i=0;i<7;i++){const a=-0.75+i*0.25;add(new T.SphereGeometry(0.03,10,8),mHair,Math.sin(a)*0.115,0.072-Math.abs(a)*0.02,Math.cos(a)*0.104,Hd).scale.set(1.25,0.7,0.8);}};
  const burns=()=>{for(const s of[-1,1])add(new T.BoxGeometry(0.014,0.055,0.028),mHair,s*0.112,0.005,0.035,Hd);};
  const spikes=()=>{for(let i=0;i<14;i++){const ph=(i/14)*Math.PI*2,rr=0.04+(i%3)*0.025;const c=add(new T.ConeGeometry(0.03,0.075,6),mHair,Math.cos(ph)*rr*0.9,0.125-rr*0.35,Math.sin(ph)*rr+0.01,Hd);c.rotation.x=Math.sin(ph)*0.6-0.3;c.rotation.z=-Math.cos(ph)*0.6;}};
- if(S==='lobo'||S==='fugi'){fringe();}
+ if(S==='lobo'||(S==='fugi'&&!(sh.id==='s_fugib'&&L.mask==='m_fugib'))){fringe();}
  else if(hs==='rapado'){const c=cap(0.127,0.44);c.material=new T.MeshStandardMaterial({map:mHair.map,transparent:true,opacity:0.6,roughness:0.9});burns();}
  else if(hs==='rizado'){cap(0.13,0.45);for(let i=0;i<14;i++){const ph=i*Math.PI*2/14,th=0.35+(i%2)*0.35;add(new T.SphereGeometry(0.045,12,10),mHair,Math.sin(th)*Math.cos(ph)*0.13,0.02+Math.cos(th)*0.13,Math.sin(th)*Math.sin(ph)*0.13-0.02,Hd);}}
  else{cap(hs==='corto'?0.13:0.134,hs==='corto'?0.47:0.52);fringe();if(hs==='corto'){burns();if(!ht.cap)spikes();}
@@ -2663,8 +2663,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=30;
+window.DD_VER=31;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=30"></script>
+<script type="module" src="dd-firebase.js?v=31"></script>
 </body></html>
