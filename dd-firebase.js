@@ -404,7 +404,7 @@ onAuthStateChanged(auth, user => {
       if (reloading) return;
       await ensureSetup(user.uid);
       await enforceFlags(user.uid);
-      pushProfile(); checkMail();
+      pushProfile(); checkMail(); pushScore();
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {

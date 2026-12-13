@@ -651,7 +651,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <div class="prize">🏆 Premios al reiniciar: #1 → 1 000 monedas + marco de campeón · Top 10 → 300 monedas · Top 100 → 100 monedas</div>
   <p class="note" style="margin:0">👆 Toca a un jugador para ver su perfil y enviarle solicitud de amistad</p>
   <div class="list" id="rkList"></div>
-  <p class="note">Demo: los demás puntajes son simulados. En la versión real serán jugadores verificados con cuenta de Google.</p>
+  <p class="note" id="rkDemo">Demo: los demás puntajes son simulados. En la versión real serán jugadores verificados con cuenta de Google.</p>
   <button class="b alt" id="bBackR">VOLVER</button>
 </div>
 
@@ -2337,7 +2337,7 @@ function renderRank(){ensureWeek();const now=new Date(),next=weekStart();next.se
  for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV)return;const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?save.region:REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
 }
 $('rkReg').innerHTML=REGIONS.map(x=>`<option${x===save.region?' selected':''}>${esc(x)}</option>`).join('');
-$('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
+$('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
 for(const b of $('rkTabs').querySelectorAll('button'))b.onclick=()=>{rkTab=b.dataset.r;for(const x of $('rkTabs').querySelectorAll('button'))x.classList.toggle('on',x===b);renderRank()};
 $('bRank').onclick=()=>{renderRank();show('rank');if(window.DDLoadRank)window.DDLoadRank().then(()=>{if(!$('rank').classList.contains('hidden'))renderRank();});};$('bBackR').onclick=()=>show('menu');
 
@@ -2576,5 +2576,5 @@ window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,m
 show('menu');
 }
 </script>
-<script type="module" src="dd-firebase.js?v=10"></script>
+<script type="module" src="dd-firebase.js?v=11"></script>
 </body></html>
