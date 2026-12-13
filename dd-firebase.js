@@ -84,7 +84,7 @@ getRedirectResult(auth).catch(e => { err.textContent = MSG[e.code] ?? ("No se pu
 
 // ---------- Guardado en la nube (Paso 2) ----------
 // La partida del juego vive en localStorage "cu_save". Aquí la copiamos a
-// Firestore en players/{uid} cada vez que el juego guarda.
+// Firestore en users/{uid} cada vez que el juego guarda.
 const KEY = "cu_save";
 const LS = window.localStorage;
 const rawSet = LS.setItem.bind(LS);
@@ -99,7 +99,7 @@ async function pushNow() {
   if (!data) return;
   const u = auth.currentUser;
   try {
-    await setDoc(doc(db, "players", curUid), {
+    await setDoc(doc(db, "users", curUid), {
       save: data,
       email: u?.email || null,
       name: u?.displayName || null,
@@ -121,7 +121,7 @@ async function syncOnLogin(uid) {
   curUid = uid;
   const owner = getFlag("dd_uid");       // de quién es la partida guardada en este celular
   let snap;
-  try { snap = await getDoc(doc(db, "players", uid)); }
+  try { snap = await getDoc(doc(db, "users", uid)); }
   catch (e) { console.warn("[DripDash] No se pudo leer la nube:", e.code || e); return; }
 
   if (snap.exists()) {
