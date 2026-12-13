@@ -1291,8 +1291,7 @@ const bp=add(new T.BoxGeometry(fem?0.25:0.28,0.32,0.09),mb,0,1.24,bz);{const k=f
   add(new T.SphereGeometry(0.016,14,10),M('#ff2a3a',{emissive:'#ff2a3a',emissiveIntensity:0.7,roughness:0.2}),0,-0.03,0.128,Hd);}
  else if(L.mask==='m_fugi'||L.mask==='m_fugiv'||L.mask==='m_fugib'){const lc=L.mask==='m_fugiv'?'#39ff6a':L.mask==='m_fugib'?'#ff2a3a':'#00e5ff',ft=tex3(1024,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#22252d');gr.addColorStop(1,'#0b0c10');g.fillStyle=gr;g.fillRect(0,0,w,h);const r=seeded('fmask');for(let i=0;i<1800;i++){g.fillStyle=r()<0.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.2)';g.fillRect(r()*w,r()*h,2,1);}fugiLed(g,w,h,false,lc);});
   const fe=tex3(1024,256,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);fugiLed(g,w,h,true,lc);});
-  add(new T.CylinderGeometry(0.14,0.122,0.215,48,1,true,-1.75,3.5),new T.MeshStandardMaterial({map:ft,emissive:0xffffff,emissiveMap:fe,emissiveIntensity:1.2,roughness:0.45,metalness:0.2,side:DS}),0,-0.042,0,Hd).scale.x=0.94;
-  if(L.mask==='m_fugib'){const bc=add(new T.SphereGeometry(0.132,40,20,0,Math.PI*2,0,Math.PI*0.5),new T.MeshStandardMaterial({map:ft,roughness:0.6,metalness:0.1}),0,0.055,0,Hd);bc.scale.set(0.95,0.75,1.02);}}
+  add(new T.CylinderGeometry(0.14,0.122,0.215,48,1,true,-1.75,3.5),new T.MeshStandardMaterial({map:ft,emissive:0xffffff,emissiveMap:fe,emissiveIntensity:1.2,roughness:0.45,metalness:0.2,side:DS}),0,-0.042,0,Hd).scale.x=0.94;}
  else if(L.mask==='m_graff'){const bt=tex3(1024,128,(g,w,h)=>{g.fillStyle='#16161c';g.fillRect(0,0,w,h);const r=seeded('bandana');g.lineWidth=2;for(let i=0;i<60;i++){const x=r()*w,y=r()*h,s=5+r()*6;g.strokeStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(x,y,s,0,Math.PI*1.4);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(x+s*0.3,y-s*0.2,1.5,0,7);g.fill();}g.fillStyle='rgba(255,255,255,.7)';g.fillRect(0,4,w,3);g.fillRect(0,h-8,w,3);const C=['#ff2bd6','#39ff88','#00f0ff'];for(let k=0;k<3;k++){g.fillStyle=C[k];g.beginPath();g.arc(w/2-60+k*60,h*0.42,11,0,7);g.fill();g.fillRect(w/2-62+k*60,h*0.42,4,30+k*8);g.beginPath();g.arc(w/2-60+k*60,h*0.42+30+k*8,3,0,7);g.fill();}});
   const bm=new T.MeshStandardMaterial({map:bt,roughness:0.9,side:DS});add(new T.CylinderGeometry(0.13,0.112,0.075,48,1,true,-Math.PI,Math.PI*2),bm,0,-0.078,0,Hd).scale.x=0.94;
   const fl=add(new T.ConeGeometry(0.055,0.07,3),bm,0,-0.145,0.088,Hd);fl.rotation.x=Math.PI;fl.scale.z=0.3;
@@ -1305,17 +1304,29 @@ const bp=add(new T.BoxGeometry(fem?0.25:0.28,0.32,0.09),mb,0,1.24,bz);{const k=f
   const mk=new T.MeshStandardMaterial({map:kt,roughness:1});const sc=add(new T.TorusGeometry(0.074,0.034,12,32),mk,0,-0.155,0.005,Hd);sc.rotation.x=Math.PI/2;
   const tl=add(new T.BoxGeometry(0.052,0.15,0.022),mk,0.045,-0.24,0.075,Hd);tl.rotation.z=0.12;tl.rotation.x=-0.15;
   for(let i=0;i<5;i++)add(new T.BoxGeometry(0.005,0.025,0.005),M('#e9f2ff'),0.028+i*0.009,-0.325,0.088,Hd);}
- if(S==='lobo'||S==='fugi'){const mh=M(S==='fugi'?shade(sh.c,0.92):'#eef1f6',{roughness:0.85,side:DS}),R=0.141,o=0.95,t0=0.32*Math.PI,t1=0.76*Math.PI,sy=1.09,sz=1.04,oy=0.01,oz=-0.01;
+ if(S==='lobo'||S==='fugi'){const mh=M(S==='fugi'?shade(sh.c,0.92):'#eef1f6',{roughness:0.85,side:DS}),R=0.141,o=0.95,t0=(S==='fugi'?0.39:0.32)*Math.PI,t1=0.76*Math.PI,sy=1.09,sz=1.04,oy=0.01,oz=-0.01;
   {const base=new T.SphereGeometry(R,48,28,0,Math.PI*2,0,t1).toNonIndexed(),pa=base.attributes.position.array,na=base.attributes.normal.array,kp=[],kn=[],yc=R*Math.cos(t0);
    for(let i=0;i<pa.length;i+=9){const cx=(pa[i]+pa[i+3]+pa[i+6])/3,cy=(pa[i+1]+pa[i+4]+pa[i+7])/3,cz=(pa[i+2]+pa[i+5]+pa[i+8])/3;if(cz>0&&Math.abs(Math.atan2(cx,cz))<o&&cy<yc)continue;for(let k=0;k<9;k++){kp.push(pa[i+k]);kn.push(na[i+k]);}}
    const hg=new T.BufferGeometry();hg.setAttribute('position',new T.Float32BufferAttribute(kp,3));hg.setAttribute('normal',new T.Float32BufferAttribute(kn,3));add(hg,mh,0,oy,oz,Hd).scale.set(1,sy,sz);}
   const mf=M('#ffffff',{roughness:1}),r=seeded('hoodfur'),P=(th,ph)=>[-R*Math.cos(ph)*Math.sin(th),oy+R*sy*Math.cos(th),oz+R*sz*Math.sin(ph)*Math.sin(th)];
+  if(S==='fugi'){const Q=(th,al,k=1.03)=>{const ph=Math.PI/2+al;return new T.Vector3(-R*k*Math.cos(ph)*Math.sin(th),oy+R*k*sy*Math.cos(th),oz+R*k*sz*Math.sin(ph)*Math.sin(th));};
+   const mr=M(shade(sh.c,0.8),{roughness:0.8}),pts=[];
+   for(let i=0;i<=6;i++)pts.push(Q(t1-(t1-t0)*i/6,-o*0.98));
+   for(let i=1;i<=16;i++)pts.push(Q(t0-0.02*Math.sin(Math.PI*i/16),-o*0.98+1.96*o*i/16));
+   for(let i=1;i<=6;i++)pts.push(Q(t0+(t1-t0)*i/6,o*0.98));
+   add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),60,0.0075,8,false),mr,0,0,0,Hd);
+   const seam=[];for(let i=0;i<=24;i++){const a=i/24,th=a<0.5?t0*(1-a*2):(a-0.5)*2*t1;seam.push(a<0.5?Q(th,0,1.012):Q(th,Math.PI,1.012));}
+   add(new T.TubeGeometry(new T.CatmullRomCurve3(seam),48,0.0028,6,false),M(shade(sh.c,0.7),{roughness:0.9}),0,0,0,Hd);
+   const cd=M('#e9ecf1',{roughness:0.7}),ag=M('#1a1b20',{metalness:0.5,roughness:0.4});
+   for(const sd of[-1,1]){const c=add(new T.CylinderGeometry(0.0035,0.0035,0.085,6),cd,sd*0.045,-0.2,0.128,Hd);c.rotation.z=sd*0.06;c.rotation.x=-0.12;add(new T.CylinderGeometry(0.006,0.005,0.018,8),ag,sd*0.047,-0.25,0.134,Hd);}
+  }
 }
  const cap=(r,tl)=>{const c=add(new T.SphereGeometry(r,32,16,0,Math.PI*2,0,Math.PI*tl),mHair,0,0.01,-0.005,Hd);c.rotation.x=-0.3;c.scale.set(0.97,1.1,1.03);return c};
  const fringe=()=>{for(let i=0;i<7;i++){const a=-0.75+i*0.25;add(new T.SphereGeometry(0.03,10,8),mHair,Math.sin(a)*0.115,0.072-Math.abs(a)*0.02,Math.cos(a)*0.104,Hd).scale.set(1.25,0.7,0.8);}};
  const burns=()=>{for(const s of[-1,1])add(new T.BoxGeometry(0.014,0.055,0.028),mHair,s*0.112,0.005,0.035,Hd);};
  const spikes=()=>{for(let i=0;i<14;i++){const ph=(i/14)*Math.PI*2,rr=0.04+(i%3)*0.025;const c=add(new T.ConeGeometry(0.03,0.075,6),mHair,Math.cos(ph)*rr*0.9,0.125-rr*0.35,Math.sin(ph)*rr+0.01,Hd);c.rotation.x=Math.sin(ph)*0.6-0.3;c.rotation.z=-Math.cos(ph)*0.6;}};
- if(S==='lobo'||(S==='fugi'&&!(sh.id==='s_fugib'&&L.mask==='m_fugib'))){fringe();}
+ if(S==='fugi'){}
+ else if(S==='lobo'){fringe();}
  else if(hs==='rapado'){const c=cap(0.127,0.44);c.material=new T.MeshStandardMaterial({map:mHair.map,transparent:true,opacity:0.6,roughness:0.9});burns();}
  else if(hs==='rizado'){cap(0.13,0.45);for(let i=0;i<14;i++){const ph=i*Math.PI*2/14,th=0.35+(i%2)*0.35;add(new T.SphereGeometry(0.045,12,10),mHair,Math.sin(th)*Math.cos(ph)*0.13,0.02+Math.cos(th)*0.13,Math.sin(th)*Math.sin(ph)*0.13-0.02,Hd);}}
  else{cap(hs==='corto'?0.13:0.134,hs==='corto'?0.47:0.52);fringe();if(hs==='corto'){burns();if(!ht.cap)spikes();}
@@ -2664,8 +2675,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=32;
+window.DD_VER=33;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=32"></script>
+<script type="module" src="dd-firebase.js?v=33"></script>
 </body></html>
