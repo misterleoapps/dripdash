@@ -169,6 +169,7 @@ async function pushNow() {
   cloudToast("☁️ Guardado en la nube");
   pushProfile(data);
   pushScore();
+  qualifyRef();
 }
 function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1500); }
 
@@ -466,7 +467,7 @@ onAuthStateChanged(auth, user => {
       if (reloading) return;
       await ensureSetup(user.uid);
       await enforceFlags(user.uid);
-      pushProfile(); checkMail(); pushScore(); window.DDFrSync();
+      pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState();
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
@@ -591,6 +592,85 @@ window.DDFr = async (action, pid) => {
   }
   await window.DDFrSync();
 };
+
+// ---------- Invitaciones (código = ID de 9 dígitos) ----------
+// El amigo nuevo escribe tu código (o entra con tu link ?ref=ID) en sus primeros 7 días.
+// Cuenta como invitado tuyo cuando corre 1,000 m en una carrera.
+const REF_DAYS = 7, REF_DIST = 1000;
+let myRef = null, refEligible = false, refBusy = false;
+async function loadRefState() {
+  if (!curUid) return;
+  const r = await tryGet(doc(db, "referrals", curUid));
+  myRef = r ? r.data() : null;
+  refEligible = false;
+  if (!myRef && !window.DD_ADMIN) {
+    const u = await tryGet(doc(db, "users", curUid));
+    const at = u && u.data().setup && u.data().setup.at;
+    const t = at && at.toDate ? at.toDate().getTime() : 0;
+    refEligible = !!t && (Date.now() - t) < REF_DAYS * 864e5;
+  }
+  if (myRef && myRef.byPid && !window.DDP[myRef.byPid]) await loadProfile(myRef.by);
+  // ¿llegó con un link de invitación?
+  const q = new URLSearchParams(location.search).get("ref");
+  if (q && /^\d{6,12}$/.test(q) && refEligible) await applyRef(q, true);
+  await qualifyRef();
+}
+async function applyRef(pid, auto) {
+  const G = window.DDG; if (!G || refBusy) return;
+  const sv = G.save;
+  if (!refEligible || myRef) { if (!auto) G.showBanner("⚠️ YA NO PUEDES USAR UN CÓDIGO"); return; }
+  if (String(pid) === String(sv.uid)) { if (!auto) G.showBanner("⚠️ ESE ES TU PROPIO CÓDIGO"); return; }
+  refBusy = true;
+  try {
+    const t = window.DDP[pid] || await window.DDFindPid(pid);
+    if (!t) { G.showBanner("❌ CÓDIGO NO ENCONTRADO"); return; }
+    await setDoc(doc(db, "referrals", curUid), { by: t.fuid, byPid: String(pid), qualified: false, at: serverTimestamp() });
+    myRef = { by: t.fuid, byPid: String(pid), qualified: false };
+    refEligible = false;
+    G.showBanner("🤝 ¡TE INVITÓ " + String(t.name).toUpperCase() + "!"); G.beep(1318, 0.2, "triangle");
+    try { await window.DDFr("send", String(pid)); } catch (e) {}
+    await qualifyRef();
+  } catch (e) {
+    console.warn("[DripDash] invitación:", e.code || e);
+    G.showBanner("⚠️ NO SE PUDO USAR EL CÓDIGO");
+  } finally { refBusy = false; try { G.renderInv(); } catch (e) {} }
+}
+async function qualifyRef() {
+  const G = window.DDG;
+  if (!curUid || !G || !myRef || myRef.qualified) return;
+  if ((G.save.best || 0) < REF_DIST) return;
+  try { await updateDoc(doc(db, "referrals", curUid), { qualified: true, qualAt: serverTimestamp() }); myRef.qualified = true; }
+  catch (e) { console.warn("[DripDash] invitación (1,000 m):", e.code || e); }
+}
+window.DDRefCount = async () => {
+  const G = window.DDG; if (!curUid || !G) return;
+  try {
+    const q = await getDocs(query(collection(db, "referrals"), where("by", "==", curUid), where("qualified", "==", true)));
+    const n = q.size, I = G.save.inv = G.save.inv || { n: 0, cl: [] };
+    if (I.n !== n) { I.n = n; G.persist(); }
+  } catch (e) { console.warn("[DripDash] contar invitados:", e.code || e); }
+};
+window.DDInvHook = el => {
+  const G = window.DDG; if (!G || !el) return;
+  const box = document.createElement("div");
+  box.style.cssText = "border-radius:16px;padding:12px;background:rgba(255,255,255,.05);border:1px solid rgba(0,240,255,.45);text-align:left;display:flex;flex-direction:column;gap:8px";
+  if (myRef) {
+    const who = (window.DDP[myRef.byPid] || {}).name || ("ID " + myRef.byPid);
+    box.innerHTML = myRef.qualified
+      ? `<b style="color:#39ff88">✓ Contaste como invitado de ${escH(who)}</b>`
+      : `<b>🤝 Te invitó ${escH(who)}</b><small style="color:#c3c7d1;font-weight:700">Corre 1,000 m en una carrera para que cuente como su invitado.</small>`;
+  } else if (refEligible) {
+    box.innerHTML = `<b style="color:#00f0ff">¿Te invitó un amigo?</b><small style="color:#c3c7d1;font-weight:700">Escribe su código (su ID de 9 números). Solo se puede en tus primeros 7 días.</small>
+      <div style="display:flex;gap:8px"><input id="ddRefIn" inputmode="numeric" maxlength="12" placeholder="Código" style="flex:1;font:700 16px Barlow,sans-serif;padding:10px;border-radius:12px;border:2px solid rgba(255,255,255,.2);background:#171a22;color:#fff">
+      <button id="ddRefGo" class="b" style="min-width:0;width:auto;min-height:44px;padding:8px 14px;font-size:14px">USAR</button></div>`;
+    setTimeout(() => {
+      const b = box.querySelector("#ddRefGo"), i = box.querySelector("#ddRefIn");
+      if (b) b.onclick = () => { const v = (i.value || "").replace(/\D/g, ""); if (v.length < 6) { G.showBanner("ESCRIBE EL CÓDIGO COMPLETO"); return; } applyRef(v, false); };
+    }, 0);
+  } else return;
+  el.insertBefore(box, el.children[1] || null);
+};
+function escH(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
 // ---------- Botón "Cerrar sesión" (al final del Perfil) ----------
 function addLogoutButton() {

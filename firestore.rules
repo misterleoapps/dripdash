@@ -76,10 +76,28 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isAdmin();
     }
+    // Solicitudes de amistad: se envían "pendientes" y SOLO quien la recibe puede aceptarla
     match /friendRequests/{reqId} {
       allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.from == request.auth.uid;
-      allow update, delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && reqId == request.auth.uid + '_' + request.resource.data.to;
+      allow update: if signedIn() && resource.data.to == request.auth.uid
+        && resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
+    // Invitaciones: una sola por cuenta, solo en sus primeros 7 días, y no a uno mismo
+    match /referrals/{uid} {
+      allow read: if signedIn();
+      allow create: if isMe(uid) && request.resource.data.by is string && request.resource.data.by != uid
+        && request.resource.data.qualified == false
+        && get(/databases/$(database)/documents/users/$(uid)).data.setup.at > request.time - duration.value(7, 'd');
+      allow update: if isMe(uid) && resource.data.qualified == false && request.resource.data.qualified == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qualified', 'qualAt']);
+      allow delete: if isAdmin();
     }
     match /rooms/{roomId} {
       allow read, write: if signedIn();
