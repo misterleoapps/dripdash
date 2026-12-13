@@ -115,25 +115,33 @@ function getFlag(k) { try { return LS.getItem(k); } catch (e) { return null; } }
 // Cada guardado en la nube lleva un número de versión ("rev"). El celular recuerda
 // cuál fue la última versión que vio. Si la nube tiene una versión distinta, es que
 // otro celular/pestaña guardó después: entonces gana la nube y NUNCA se pisa.
-let dirtySeq = 0;
+let dirtySeq = 0, frozen = false;   // frozen: ya decidimos recargar → el juego NO puede escribir su partida vieja
 const localRev = () => parseInt(getFlag("dd_rev") || "0", 10) || 0;
 
-function adoptCloud(uid, cloudSave, cloudRev, why) {
-  setFlag("dd_uid", uid);
-  setFlag("dd_rev", String(cloudRev));
-  setFlag("dd_dirty", null);
-  if (cloudSave) rawSet(KEY, cloudSave);
-  let reloaded = null; try { reloaded = sessionStorage.getItem("dd_reloaded"); } catch (e) {}
-  const tag = uid + ":" + cloudRev;
-  if (reloaded === tag) return false;                  // ya recargamos con esta versión: no repetir
-  try { sessionStorage.setItem("dd_reloaded", tag); } catch (e) {}
+function safeReload(why) {
+  // Evita recargas infinitas: máximo 3 recargas por minuto
+  let n = 0, t0 = 0;
+  try { [n, t0] = JSON.parse(sessionStorage.getItem("dd_rl") || "[0,0]"); } catch (e) {}
+  const now = Date.now();
+  if (now - t0 > 60000) { n = 0; t0 = now; }
+  if (n >= 3) { synced = false; cloudToast("⚠️ Problema al cargar tu partida. Cierra y vuelve a abrir el juego.", true); return false; }
+  try { sessionStorage.setItem("dd_rl", JSON.stringify([n + 1, t0])); } catch (e) {}
   if (why) cloudToast(why);
   location.reload();
   return true;
 }
+function adoptCloud(uid, cloudSave, cloudRev, why) {
+  frozen = true; synced = false; clearTimeout(pushTimer);
+  setFlag("dd_uid", uid);
+  setFlag("dd_rev", String(cloudRev));
+  setFlag("dd_dirty", null);
+  if (cloudSave) rawSet(KEY, cloudSave);
+  if (safeReload(why)) return true;
+  return true;                                         // aunque no recargue, NO seguimos con datos mezclados
+}
 
 async function pushNow() {
-  if (!curUid || !synced) return;                      // nunca subir antes de leer la nube
+  if (!curUid || !synced || frozen) return;            // nunca subir antes de leer la nube ni mientras recarga
   const data = getFlag(KEY);
   if (!data) return;
   const uid = curUid, seq = dirtySeq, mine = localRev();
@@ -153,7 +161,6 @@ async function pushNow() {
   }
   if (uid !== curUid) return;                          // cambió la sesión mientras tanto
   if (conflict) {                                      // otro dispositivo guardó después → gana la nube
-    synced = false;
     adoptCloud(uid, conflict.save, conflict.rev, "☁️ Cargando tu partida más reciente…");
     return;
   }
@@ -167,9 +174,11 @@ function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNo
 
 // Cada vez que el juego guarda, marcamos "pendiente" y subimos a la nube
 LS.setItem = function (k, v) {
+  if (k === KEY && frozen) return;                     // recargando: ignorar la partida vieja en memoria
   rawSet(k, v);
   if (k === KEY) { dirtySeq++; setFlag("dd_dirty", "1"); schedulePush(); }
 };
+const rawRemove = LS.removeItem.bind(LS);
 document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) pushNow(); });
 
 async function syncOnLoginInner(uid) {
@@ -197,11 +206,11 @@ async function syncOnLoginInner(uid) {
     return false;
   }
   // Cuenta nueva en un celular que tenía la partida de OTRA cuenta → empieza desde cero
+  frozen = true; synced = false; clearTimeout(pushTimer);
   setFlag("dd_uid", uid); setFlag("dd_rev", "0");
   try { LS.removeItem(KEY); } catch (e) {}
   setFlag("dd_dirty", null);
-  try { sessionStorage.setItem("dd_reloaded", uid + ":new"); } catch (e) {}
-  location.reload();
+  safeReload();
   return true;
 }
 async function syncOnLogin(uid) {
@@ -529,9 +538,8 @@ window.ddLogout = async () => {
   if (getFlag("dd_dirty") && synced) {
     try { await Promise.race([pushNow(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
   }
-  curUid = null; synced = false; clearTimeout(pushTimer);
+  curUid = null; synced = false; clearTimeout(pushTimer); frozen = true;
   try { await Promise.race([signOut(auth), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
-  try { sessionStorage.removeItem("dd_reloaded"); } catch (e) {}
   location.reload();                                   // empezar limpio en la pantalla de inicio
 };
 window.DD_AUTH = auth;
