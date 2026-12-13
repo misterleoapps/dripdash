@@ -1146,7 +1146,7 @@ function openEvent(id) {
   if (buy) buy.onclick = () => {
     if (e.end <= Date.now()) { X.showBanner("EL EVENTO YA TERMINÓ"); closeEv(); return; }
     closeEv();
-    X.payGems(e.price | 0, pz.name, () => { evGrant(e); X.showBanner("🎟️ ¡" + pz.name.toUpperCase() + " ES TUYO!"); });
+    X.payGems(e.price | 0, pz.name, () => { evGrant(e); setTimeout(() => celebrate(e, pz), 300); });
   };
 }
 // ---------- Ver el traje en grande (tocar la vista previa) ----------
@@ -1275,7 +1275,7 @@ function drawWheel(cv, won, rot, accent) {
 function openWheel(e, pz, card) {
   const X = window.DDX, col = e.color || "#ff2bd6";
   let won = wheelState(e), rot = 0, spinning = false;
-  const done = () => won.includes(0) || evOwned(e);
+  const done = () => won.includes(0) || (!window.DD_ADMIN && evOwned(e));
   card.style.boxShadow = `0 0 0 2px ${col} inset, 0 0 24px ${col}55`;
   card.innerHTML = `<h2 style="color:${evEsc(col)}">🎰 ${evEsc(e.title || "RULETA MÁGICA")}</h2>
     <small style="font-weight:800;color:#ffd54a">⏳ Termina en ${leftTxt(e.end - Date.now())}</small>
@@ -1287,7 +1287,7 @@ function openWheel(e, pz, card) {
     <small id="ddWhInfo" style="color:#c3c7d1;font-weight:700"></small>
     <div class="row"><button class="btn main" id="ddWhGo"></button><button class="btn" id="ddEvClose" style="flex:.6">CERRAR</button></div>
     <p style="margin:0;font-size:12px;color:#9aa0ad">Cada premio que ganas sale de la ruleta. Exclusivo de este evento.</p>
-    ${window.DD_ADMIN ? `<button class="btn" id="ddEvAdm2" style="width:100%;flex:none">⚙️ Panel de eventos</button>` : ""}`;
+    ${window.DD_ADMIN ? `<button class="btn" id="ddEvAdm2" style="width:100%;flex:none">⚙️ Panel de eventos</button><button class="btn" id="ddWhReset" style="width:100%;flex:none;font-size:13px">🔄 Reiniciar mi ruleta (prueba del Creador)</button>` : ""}`;
   evPop.classList.remove("hide");
   const cv = card.querySelector("#ddEvCv");
   if (cv && pz.pic) X.drawIcon(cv.getContext("2d"), cv.width, cv.height, pz.pic);
@@ -1308,6 +1308,7 @@ function openWheel(e, pz, card) {
   upd();
   card.querySelector("#ddEvClose").onclick = () => { if (!spinning) closeEv(); };
   const a2 = card.querySelector("#ddEvAdm2"); if (a2) a2.onclick = () => { if (!spinning) openEvAdmin(); };
+  const rs = card.querySelector("#ddWhReset"); if (rs) rs.onclick = () => { if (spinning) return; won = []; X.save.wheel[e.id] = won; X.persist(); res.textContent = ""; upd(); };
   go.onclick = () => {
     if (spinning || done()) return;
     if (e.end <= Date.now()) { X.showBanner("EL EVENTO YA TERMINÓ"); closeEv(); return; }
