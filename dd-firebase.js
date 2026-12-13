@@ -860,7 +860,15 @@ window.DDRoom = {
 };
 // ---------- Chat de voz en la sala (Agora) ----------
 // Micrófono APAGADO al entrar. Cada uno puede silenciar a otros; el anfitrión puede silenciar para todos.
-const AGORA_APP_ID = "73bae5726f0e48b6a9fd12b6988ad215";
+// Servidor de llaves (Cloudflare Worker): entrega el token de Agora solo a jugadores con sesión
+const AGORA_TOKEN_URL = ""; // ej: "https://dripdash-voz.TUCUENTA.workers.dev"
+async function agoraToken(code) {
+  if (!AGORA_TOKEN_URL) throw new Error("sin servidor de llaves");
+  const id = await auth.currentUser.getIdToken();
+  const r = await fetch(AGORA_TOKEN_URL + "/?ch=dd_" + code, { headers: { Authorization: "Bearer " + id } });
+  if (!r.ok) throw new Error("llave " + r.status);
+  return r.json();
+}
 const AGORA_SDK = "https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.10/AgoraRTC_N-production.js";
 const V = { client: null, mic: null, chan: null, au: null, joining: false, mutedLocal: new Set(), speaking: new Set(), users: {}, sdk: null, err: "" };
 function loadAgora() {
@@ -900,7 +908,9 @@ async function voiceJoin(code) {
       for (const v of vols) if (v.level > 6) now.add(String(v.uid === 0 ? V.au : v.uid));
       V.speaking = now; renderVoice(true);
     });
-    const au = await c.join(AGORA_APP_ID, "dd_" + code, null, null);
+    const tk = await agoraToken(code);
+    c.on("token-privilege-will-expire", async () => { try { const n = await agoraToken(code); await c.renewToken(n.token); } catch (e) {} });
+    const au = await c.join(tk.appId, "dd_" + code, tk.token, null);
     V.au = au; V.chan = code;
     if (R.code === code) dset(dref(rtdb, "rooms/" + code + "/players/" + curUid + "/au"), String(au)).catch(() => {});
   } catch (e) {
