@@ -7,7 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, getDocs, collection,
-  query, where, orderBy, limit, serverTimestamp
+  query, where, orderBy, limit, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -152,7 +152,7 @@ async function syncOnLogin(uid) {
     const cloud = snap.data().save;
     if (owner === uid && getFlag("dd_dirty")) { await pushNow(); return; } // cambios sin subir → gana el celular
     setFlag("dd_uid", uid);
-    if (cloud && cloud !== getFlag(KEY)) { rawSet(KEY, cloud); location.reload(); } // gana la nube
+    if (cloud && cloud !== getFlag(KEY)) { rawSet(KEY, cloud); location.reload(); return true; } // gana la nube
   } else if (!owner || owner === uid) {
     // Cuenta nueva y la partida de este celular es suya → se sube tal cual
     setFlag("dd_uid", uid);
@@ -163,7 +163,9 @@ async function syncOnLogin(uid) {
     try { LS.removeItem(KEY); } catch (e) {}
     setFlag("dd_dirty", null);
     location.reload();
+    return true;
   }
+  return false;
 }
 
 // ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
@@ -192,6 +194,7 @@ function cleanRewards(rw) {
     if (r.v != null) o.v = Math.max(0, Math.min(100000, parseInt(r.v, 10) || 0));
     if (r.id != null) o.id = String(r.id);
     if (r.k != null) o.k = String(r.k);
+    if (r.lbl != null) o.lbl = String(r.lbl).slice(0, 60);
     return o;
   });
 }
@@ -243,6 +246,7 @@ document.addEventListener("click", e => { if (e.target.closest && e.target.close
 
 // ---------- Enviar regalos (solo el Creador / admins) ----------
 window.DD_ADMIN = false;
+let adminReady = Promise.resolve();
 async function checkAdmin(uid) {
   try { window.DD_ADMIN = (await getDoc(doc(db, "admins", uid))).exists(); }
   catch (e) { window.DD_ADMIN = false; }
@@ -263,6 +267,77 @@ window.DDSend = async ({ to, pid, from, title, body, rewards }) => {
   return { name: "todos" };
 };
 
+// ---------- Reglas automáticas (Paso 4) ----------
+// LAUNCH: fecha del lanzamiento oficial. Antes de esa fecha todos cuentan como Pionero del mes 1.
+const LAUNCH = null; // ej: new Date("2027-02-01T00:00:00-08:00")
+const MAX_FOUNDERS = 100, FIRST_PUBLIC_FOUNDER = 13; // #0001–#0012 reservados para los 12 Tester Beta
+
+function pioneerMonth(now = new Date()) {
+  if (!LAUNCH || now < LAUNCH) return 1;
+  const m = (now.getFullYear() - LAUNCH.getFullYear()) * 12 + (now.getMonth() - LAUNCH.getMonth()) + (now.getDate() >= LAUNCH.getDate() ? 1 : 0);
+  return m >= 1 && m <= 6 ? m : 0;
+}
+async function nextFounderNumber() {
+  const ref = doc(db, "meta", "counters");
+  try {
+    return await runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      const cur = snap.exists() ? (snap.data().founders || FIRST_PUBLIC_FOUNDER - 1) : FIRST_PUBLIC_FOUNDER - 1;
+      if (cur >= MAX_FOUNDERS) return 0;                 // ya se entregaron los 100
+      const next = cur + 1;
+      if (snap.exists()) tx.update(ref, { founders: next }); else tx.set(ref, { founders: next });
+      return next;
+    });
+  } catch (e) { console.warn("[DripDash] contador de Fundadores:", e.code || e); return -1; }
+}
+const pad4 = n => String(n).padStart(4, "0");
+function teamMail(id, title, body, rewards) {
+  return { id, from: "Equipo Drip Dash", title, body, rewards, date: new Date().toLocaleDateString("es", { day: "numeric", month: "short" }) };
+}
+
+async function ensureSetup(uid) {
+  const G = window.DDG; if (!G) return;
+  const ref = doc(db, "users", uid);
+  let data = {};
+  try { const sn = await getDoc(ref); data = sn.exists() ? sn.data() : {}; } catch (e) { return; }
+  if (data.setup) return;                              // esta cuenta ya se configuró antes
+  await adminReady;
+  const sv = G.save;
+
+  if (window.DD_ADMIN) {                               // tu cuenta: Creador
+    sv.creator = true;
+    G.persist();
+    await setDoc(ref, { setup: { role: "creador", at: serverTimestamp() } }, { merge: true });
+    return;
+  }
+
+  // Jugador normal: nada de Creador
+  sv.creator = false;
+  if (sv.banner === "ml") sv.banner = "neon";
+  if (sv.pic === "ml") sv.pic = "char";
+  const gname = (auth.currentUser?.displayName || "").split(" ")[0].replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 12);
+  if (gname && (sv.name === "Jugador" || sv.name === "MisterLeo")) sv.name = gname;
+
+  sv.mail = sv.mail || [];
+  const fno = await nextFounderNumber();
+  if (fno === -1) return;                              // error de red: se intenta en la próxima entrada
+  if (fno > 0) {
+    sv.mail.unshift(teamMail("auto:founder", "¡Eres Fundador #" + pad4(fno) + "! 👑",
+      "Eres uno de los primeros 100 jugadores de Drip Dash. Este título nunca se volverá a dar: llévate tu insignia de Fundador con tu número, el banner Fundador, la imagen de perfil Fundador y la Sudadera Fundador. Son tuyos para siempre.",
+      [{ t: "set", k: "founder", v: fno, lbl: "👑 Insignia Fundador #" + pad4(fno) }, { t: "ban", id: "oro" }, { t: "pic", id: "fund" }, { t: "item", id: "s_fund" }]));
+  }
+  const pm = pioneerMonth();
+  if (pm > 0) {
+    sv.mail.unshift(teamMail("auto:pioneer", "Eres Pionero del mes " + pm + " 🌸",
+      "Llegaste en los primeros 6 meses de Drip Dash. Te llevas la Camisa Pionero Sakura con el número " + pm + ", el banner Sakura y la imagen Pionero. Son tuyos para siempre.",
+      [{ t: "set", k: "pioMonths", v: pm, lbl: "🌸 Camisa Pionero Sakura #" + pm }, { t: "ban", id: "sakura" }, { t: "pic", id: "sakura" }]));
+  }
+  G.persist();
+  try { G.updDots(); if (G.mailOpen()) G.renderMail(); } catch (e) {}
+  if (fno > 0 || pm > 0) { try { G.showBanner("📬 ¡TIENES PREMIOS EN TU BUZÓN!"); } catch (e) {} }
+  await setDoc(ref, { setup: { role: "jugador", founderNo: fno, pioMonth: pm, at: serverTimestamp() } }, { merge: true });
+}
+
 // ---------- Estado de la sesión ----------
 onAuthStateChanged(auth, user => {
   if (user) {
@@ -273,8 +348,12 @@ onAuthStateChanged(auth, user => {
       photo: user.photoURL
     };
     box.classList.add("hide");
-    syncOnLogin(user.uid).then(() => { pushProfile(); checkMail(); });
-    checkAdmin(user.uid);
+    adminReady = checkAdmin(user.uid);
+    syncOnLogin(user.uid).then(async reloading => {
+      if (reloading) return;
+      await ensureSetup(user.uid);
+      pushProfile(); checkMail();
+    });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
     curUid = null;

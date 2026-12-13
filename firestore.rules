@@ -35,6 +35,11 @@ service cloud.firestore {
     match /rooms/{roomId} {
       allow read, write: if signedIn();
     }
+    match /meta/counters {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.founders == 13;
+      allow update: if signedIn() && request.resource.data.founders == resource.data.founders + 1 && request.resource.data.founders <= 100;
+    }
     match /admins/{uid} {
       allow read: if isMe(uid);
       allow write: if false;

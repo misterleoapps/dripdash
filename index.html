@@ -713,7 +713,8 @@ const ZONES=[
 const CARS=['#c0392b','#2e86de','#f5f6fa','#27ae60','#f39c12','#2d3436','#8e44ad'];
 const NEON=['#ff2bd6','#00f0ff','#39ff88','#ffd54a'];
 
-let save={coins:300,gems:0,best:0,xp:0,games:0,wins:0,name:'MisterLeo',founder:1,tester:true,board:1,owned:['s_blanca','p_jeans','z_blancos'],look:{g:'m',skin:1,hair:'corto',hc:0,shirt:'s_fund',pants:'p_jeans',shoes:'z_fund'}};
+const SRV=/\.github\.io$/.test(location.hostname);
+let save=SRV?{coins:300,gems:0,best:0,xp:0,games:0,wins:0,name:'Jugador',founder:0,tester:false,creator:false,board:1,owned:['s_blanca','p_jeans','z_blancos'],look:{g:'m',skin:1,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos'},v2:1,v3:1,v4:1,v6:1,evMail:1,mail:[],banner:'neon',pic:'char'}:{coins:300,gems:0,best:0,xp:0,games:0,wins:0,name:'MisterLeo',founder:1,tester:true,board:1,owned:['s_blanca','p_jeans','z_blancos'],look:{g:'m',skin:1,hair:'corto',hc:0,shirt:'s_fund',pants:'p_jeans',shoes:'z_fund'}};
 try{const s=JSON.parse(localStorage.getItem('cu_save'));if(s){save=Object.assign(save,s);save.look=Object.assign({},save.look)}}catch(e){}
 function persist(){try{localStorage.setItem('cu_save',JSON.stringify(save))}catch(e){}}
 const owns=it=>it.p===-1?!!save.founder:it.p===-3?!!save.tester:it.p===-4?(save.pioMonths>=1&&save.pioMonths<=6):(it.p===-7||it.p===-8||it.p===-9)?save.owned.includes(it.id):it.p===-6?!!save.creator:it.p===-5?false:(it.p===0||save.owned.includes(it.id));
@@ -2340,7 +2341,7 @@ function grantR(r){const K={i:'owned',e:'ownedEmotes',t:'ownedTrails',b:'ownedBa
 function syncPass(){ensurePass();for(const l of save.pass.cf)grantR(FREE[l]);for(const l of save.pass.ce)grantR(ELITE[l]);persist();}
 syncPass();
 /* ---------- buzón ---------- */
-function rwChip(r){const nm={item:()=>({shirt:'👕',pants:'👖',shoes:'👟',hat:'🧢',chain:'📿',mask:'🎭'}[catOf(r.id)]||'👕')+' '+((byId(r.id)||{}).n||r.id),pic:()=>'🖼️ Imagen: '+((PICS.find(x=>x.id===r.id)||{}).n||r.id),ban:()=>'🏙️ Banner: '+((BANS.find(x=>x.id===r.id)||{}).n||r.id),emote:()=>'💃 '+((EMOTES.find(x=>x.id===r.id)||{}).n||r.id),trail:()=>'✨ '+((TRAILS.find(x=>x.id===r.id)||{}).n||r.id),coins:()=>'🪙 '+r.v,gifts:()=>'🎁 '+r.v,gems:()=>'💎 '+Number(r.v).toLocaleString('es')+' Gemas Rojas',flag:()=>r.k==='tester'?'🎭 Insignia y Máscara Beta':'⭐ '+r.k};const pv=['item','pic','ban','emote','trail'].includes(r.t);return`<span class="rwc"${pv?` data-rt="${r.t}" data-rid="${esc(r.id)}"`:''}>${esc((nm[r.t]||(()=>r.t))()).replace('💎','<i class="rg">💎</i>')}${pv?' 🔍':''}</span>`}
+function rwChip(r){const nm={item:()=>({shirt:'👕',pants:'👖',shoes:'👟',hat:'🧢',chain:'📿',mask:'🎭'}[catOf(r.id)]||'👕')+' '+((byId(r.id)||{}).n||r.id),pic:()=>'🖼️ Imagen: '+((PICS.find(x=>x.id===r.id)||{}).n||r.id),ban:()=>'🏙️ Banner: '+((BANS.find(x=>x.id===r.id)||{}).n||r.id),emote:()=>'💃 '+((EMOTES.find(x=>x.id===r.id)||{}).n||r.id),trail:()=>'✨ '+((TRAILS.find(x=>x.id===r.id)||{}).n||r.id),coins:()=>'🪙 '+r.v,gifts:()=>'🎁 '+r.v,gems:()=>'💎 '+Number(r.v).toLocaleString('es')+' Gemas Rojas',flag:()=>r.k==='tester'?'🎭 Insignia y Máscara Beta':'⭐ '+r.k,set:()=>r.lbl||('⭐ '+r.k)};const pv=['item','pic','ban','emote','trail'].includes(r.t);return`<span class="rwc"${pv?` data-rt="${r.t}" data-rid="${esc(r.id)}"`:''}>${esc((nm[r.t]||(()=>r.t))()).replace('💎','<i class="rg">💎</i>')}${pv?' 🔍':''}</span>`}
 let rPopS=null;
 function rewardPop(t,id){const cv=$('rPopCv'),bn=$('rPopBan');rPopS=null;let name='',d=['Común',''];
  bn.classList.toggle('hidden',t!=='ban');cv.classList.toggle('hidden',t==='ban');
@@ -2356,7 +2357,7 @@ function rewardPop(t,id){const cv=$('rPopCv'),bn=$('rPopBan');rPopS=null;let nam
  if(rPopS.emote==='e_fuego')fireFx(g,u,cx,by,t,false);};requestAnimationFrame(rl);}
 $('rPopNo').onclick=()=>{$('rPop').classList.add('hidden');rPopS=null;};$('rPop').addEventListener('click',e=>{if(e.target.id==='rPop'){$('rPop').classList.add('hidden');rPopS=null;}});
 function claimMail(m){if(m.claimed||!m.rewards.length)return;const K={item:'owned',pic:'ownedPics',ban:'ownedBans',emote:'ownedEmotes',trail:'ownedTrails'};
- for(const r of m.rewards){if(r.t==='coins')save.coins+=r.v;else if(r.t==='gems')save.gems=(save.gems||0)+r.v;else if(r.t==='flag')save[r.k]=true;else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}
+ for(const r of m.rewards){if(r.t==='coins')save.coins+=r.v;else if(r.t==='gems')save.gems=(save.gems||0)+r.v;else if(r.t==='flag')save[r.k]=true;else if(r.t==='set')save[r.k]=r.v;else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}
  m.claimed=true;persist();beep(1200,0.15,'triangle');setTimeout(()=>beep(1568,0.2,'triangle'),120);}
 function renderMail(){const L=save.mail||[];
  $('mailList').innerHTML=L.length?L.map((m,i)=>`<div class="mailc${(!m.read||(!m.claimed&&m.rewards.length))?' new':''}"><div class="mh"><span class="${m.from.includes('Creador')?'gname':''}">${esc(m.from)}</span><span>${esc(m.date||'')}</span></div><b>${esc(m.title)}</b><p>${esc(m.body)}</p>${m.rewards.length?`<div class="rws">${m.rewards.map(rwChip).join('')}</div>`+(m.claimed?'<span class="tag">✓ RECLAMADO</span>':`<button class="b" data-i="${i}">🎁 RECLAMAR</button>`):''}</div>`).join(''):'<p class="sub">No tienes mensajes.</p>';
@@ -2571,5 +2572,5 @@ window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,m
 show('menu');
 }
 </script>
-<script type="module" src="dd-firebase.js?v=4"></script>
+<script type="module" src="dd-firebase.js?v=5"></script>
 </body></html>
