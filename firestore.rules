@@ -4,14 +4,63 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function counters() { return /databases/$(database)/documents/meta/counters; }
+    function badName(n) { return n.lower().matches('.*(mister ?leo|misterleo|creador|drip ?dash|admin|moderador).*'); }
 
-    match /users/{uid} {
-      allow read, write: if isMe(uid) || isAdmin();
+    // Cuenta del jugador. El "setup" (número de Fundador y mes de Pionero)
+    // se escribe UNA sola vez y después nadie lo puede cambiar.
+    function newSetupOk() {
+      let st = request.resource.data.setup;
+      return st.role == 'jugador' && st.founderNo is int && st.pioMonth is int
+        && st.pioMonth >= 0 && st.pioMonth <= 6
+        && (st.founderNo == 0 || (st.founderNo >= 13 && st.founderNo <= 100
+            && getAfter(counters()).data.founders == st.founderNo));
     }
+    match /users/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isAdmin() || (isMe(uid) && (!('setup' in request.resource.data) || newSetupOk()));
+      allow update: if isAdmin() || (isMe(uid) && (
+        ('setup' in resource.data)
+          ? request.resource.data.setup == resource.data.setup
+          : (!('setup' in request.resource.data) || newSetupOk())));
+      allow delete: if isAdmin();
+    }
+
+    // Contador de Fundadores: solo sube de 1 en 1, hasta 100, y solo si en la
+    // misma operación esa cuenta guarda su setup por primera vez.
+    match /meta/counters {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.founders == 13
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.setup.founderNo == 13;
+      allow update: if signedIn()
+        && request.resource.data.founders == resource.data.founders + 1
+        && request.resource.data.founders <= 100
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.setup.founderNo == request.resource.data.founders;
+      allow delete: if isAdmin();
+    }
+
+    // Títulos especiales (Tester, Influencer...): solo los da el Creador
+    match /grants/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ID de 9 dígitos: cada ID es de una sola cuenta, para siempre
+    match /pids/{pid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Perfil público: nadie puede usar nombres del Creador ni un ID ajeno
     match /profiles/{uid} {
       allow read: if signedIn();
-      allow write: if isMe(uid) || isAdmin();
+      allow write: if isAdmin() || (isMe(uid)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && !badName(request.resource.data.name)
+        && get(/databases/$(database)/documents/pids/$(request.resource.data.pid)).data.uid == request.auth.uid);
     }
+
     match /leaderboard/{week}/scores/{uid} {
       allow read: if signedIn();
       allow create: if isMe(uid) && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score < 100000;
@@ -34,11 +83,6 @@ service cloud.firestore {
     }
     match /rooms/{roomId} {
       allow read, write: if signedIn();
-    }
-    match /meta/counters {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.founders == 13;
-      allow update: if signedIn() && request.resource.data.founders == resource.data.founders + 1 && request.resource.data.founders <= 100;
     }
     match /admins/{uid} {
       allow read: if isMe(uid);

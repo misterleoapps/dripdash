@@ -188,6 +188,12 @@ async function pushProfile(raw) {
   const prof = { pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "" };
   const key = JSON.stringify(prof);
   if (key === lastProfile) return;
+  if (!window.DD_ADMIN && BAD_NAME.test(prof.name)) return;
+  try {
+    const pref = doc(db, "pids", prof.pid), ps = await getDoc(pref);
+    if (!ps.exists()) await setDoc(pref, { uid: curUid });
+    else if (ps.data().uid !== curUid) { console.warn("[DripDash] ese ID ya es de otro jugador"); return; }
+  } catch (e) { console.warn("[DripDash] ID:", e.code || e); return; }
   try { await setDoc(doc(db, "profiles", curUid), { ...prof, updatedAt: serverTimestamp() }, { merge: true }); lastProfile = key; }
   catch (e) { console.warn("[DripDash] perfil:", e.code || e); }
 }
@@ -288,18 +294,20 @@ function pioneerMonth(now = new Date()) {
   const m = (now.getFullYear() - LAUNCH.getFullYear()) * 12 + (now.getMonth() - LAUNCH.getMonth()) + (now.getDate() >= LAUNCH.getDate() ? 1 : 0);
   return m >= 1 && m <= 6 ? m : 0;
 }
-async function nextFounderNumber() {
-  const ref = doc(db, "meta", "counters");
+async function claimSetup(uid, pm) {
+  // Reserva el número de Fundador y guarda el "setup" de la cuenta en la misma
+  // operación. Las reglas solo permiten esto UNA vez por cuenta.
+  const cref = doc(db, "meta", "counters"), uref = doc(db, "users", uid);
   try {
     return await runTransaction(db, async tx => {
-      const snap = await tx.get(ref);
+      const snap = await tx.get(cref);
       const cur = snap.exists() ? (snap.data().founders || FIRST_PUBLIC_FOUNDER - 1) : FIRST_PUBLIC_FOUNDER - 1;
-      if (cur >= MAX_FOUNDERS) return 0;                 // ya se entregaron los 100
-      const next = cur + 1;
-      if (snap.exists()) tx.update(ref, { founders: next }); else tx.set(ref, { founders: next });
+      const next = cur >= MAX_FOUNDERS ? 0 : cur + 1;   // 0 = ya se entregaron los 100
+      if (next) { if (snap.exists()) tx.update(cref, { founders: next }); else tx.set(cref, { founders: next }); }
+      tx.set(uref, { setup: { role: "jugador", founderNo: next, pioMonth: pm, at: serverTimestamp() } }, { merge: true });
       return next;
     });
-  } catch (e) { console.warn("[DripDash] contador de Fundadores:", e.code || e); return -1; }
+  } catch (e) { console.warn("[DripDash] setup de la cuenta:", e.code || e); return -1; }
 }
 const pad3 = n => String(n).padStart(3, "0");
 function teamMail(id, title, body, rewards) {
@@ -330,15 +338,16 @@ async function ensureSetup(uid) {
   if (gname && (sv.name === "Jugador" || sv.name === "MisterLeo")) sv.name = gname;
 
   sv.mail = sv.mail || [];
-  const fno = await nextFounderNumber();
+  const pm = pioneerMonth();
+  const fno = await claimSetup(uid, pm);
   if (fno === -1) return;                              // error de red: se intenta en la próxima entrada
-  if (fno > 0) {
+  const has = id => sv.mail.some(m => m.id === id);
+  if (fno > 0 && !has("auto:founder")) {
     sv.mail.unshift(teamMail("auto:founder", "¡Eres Fundador #" + pad3(fno) + "! 👑",
       "Eres uno de los primeros 100 jugadores de Drip Dash. Este título nunca se volverá a dar: llévate tu insignia de Fundador con tu número, el banner Fundador, la imagen de perfil Fundador y la Sudadera Fundador. Son tuyos para siempre.",
       [{ t: "set", k: "founder", v: fno, lbl: "👑 Insignia Fundador #" + pad3(fno) }, { t: "ban", id: "oro" }, { t: "pic", id: "fund" }, { t: "item", id: "s_fund" }]));
   }
-  const pm = pioneerMonth();
-  if (pm > 0) {
+  if (pm > 0 && !has("auto:pioneer")) {
     sv.mail.unshift(teamMail("auto:pioneer", "Eres Pionero del mes " + pm + " 🌸",
       "Llegaste en los primeros 6 meses de Drip Dash. Te llevas la Camisa Pionero Sakura con el número " + pm + ", el banner Sakura y la imagen Pionero. Son tuyos para siempre.",
       [{ t: "set", k: "pioMonths", v: pm, lbl: "🌸 Camisa Pionero Sakura #" + pm }, { t: "ban", id: "sakura" }, { t: "pic", id: "sakura" }]));
@@ -346,8 +355,37 @@ async function ensureSetup(uid) {
   G.persist();
   try { G.updDots(); if (G.mailOpen()) G.renderMail(); } catch (e) {}
   if (fno > 0 || pm > 0) { try { G.showBanner("📬 ¡TIENES PREMIOS EN TU BUZÓN!"); } catch (e) {} }
-  await setDoc(ref, { setup: { role: "jugador", founderNo: fno, pioMonth: pm, at: serverTimestamp() } }, { merge: true });
 }
+
+// ---------- Seguridad (Paso 6) ----------
+// Cada vez que entras, el juego revisa contra el servidor qué títulos te tocan
+// de verdad. Si alguien se los puso a mano en su celular, se le quitan.
+const BAD_NAME = /(mister\s*leo|misterleo|creador|drip\s*dash|admin|moderador)/i;
+async function enforceFlags(uid) {
+  const G = window.DDG; if (!G) return;
+  await adminReady;
+  if (window.DD_ADMIN) return;                         // el Creador no se toca
+  let setup = {}, grant = {};
+  try {
+    const [u, g] = await Promise.all([getDoc(doc(db, "users", uid)), getDoc(doc(db, "grants", uid))]);
+    setup = (u.exists() && u.data().setup) || {};
+    grant = g.exists() ? g.data() : {};
+  } catch (e) { return; }
+  const sv = G.save; let fixed = false;
+  const fix = (k, v) => { if (sv[k] !== v) { sv[k] = v; fixed = true; } };
+  if (sv.creator) fix("creator", false);
+  if (sv.influencer && !grant.influencer) fix("influencer", false);
+  if (sv.tester && !grant.tester) fix("tester", false);
+  const okFounder = grant.founder || (setup.founderNo > 0 ? setup.founderNo : 0);
+  if (sv.founder && sv.founder !== okFounder) fix("founder", okFounder);
+  const okPio = grant.pioMonth || setup.pioMonth || 0;
+  if (sv.pioMonths && sv.pioMonths !== okPio) fix("pioMonths", okPio);
+  if (["ml", "estrella"].includes(sv.banner) && !grant.influencer) fix("banner", "neon");
+  if (["ml", "estrella"].includes(sv.pic) && !grant.influencer) fix("pic", "char");
+  if (BAD_NAME.test(sv.name || "")) fix("name", "Jugador" + Math.floor(100 + Math.random() * 900));
+  if (fixed) { G.persist(); try { G.updDots(); } catch (e) {} }
+}
+
 
 // ---------- Estado de la sesión ----------
 onAuthStateChanged(auth, user => {
@@ -364,6 +402,7 @@ onAuthStateChanged(auth, user => {
     syncOnLogin(user.uid).then(async reloading => {
       if (reloading) return;
       await ensureSetup(user.uid);
+      await enforceFlags(user.uid);
       pushProfile(); checkMail();
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
