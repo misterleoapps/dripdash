@@ -376,6 +376,29 @@ onAuthStateChanged(auth, user => {
   }
 });
 
+// ---------- Botón "Cerrar sesión" (al final del Perfil) ----------
+function addLogoutButton() {
+  const prof = document.getElementById("prof");
+  if (!prof || document.getElementById("ddOut")) return;
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "width:100%;max-width:520px;margin:18px auto 30px;text-align:center";
+  wrap.innerHTML = `<p id="ddWho" style="margin:0 0 8px;font:600 13px Barlow,sans-serif;color:#9aa0ad"></p>
+    <button id="ddOut" style="border:2px solid rgba(255,107,129,.6);background:transparent;color:#ff6b81;border-radius:24px;padding:10px 22px;font:800 15px Barlow,sans-serif">⏻ Cerrar sesión</button>`;
+  prof.appendChild(wrap);
+  const b = wrap.querySelector("#ddOut");
+  let armed = false, t;
+  b.onclick = async () => {
+    if (!armed) { armed = true; b.textContent = "Toca otra vez para confirmar"; t = setTimeout(() => { armed = false; b.textContent = "⏻ Cerrar sesión"; }, 3000); return; }
+    clearTimeout(t); b.disabled = true; b.textContent = "Cerrando…";
+    await window.ddLogout();
+  };
+}
+window.addEventListener("dd-login", e => {
+  addLogoutButton();
+  const w = document.getElementById("ddWho");
+  if (w) w.textContent = "Conectado como " + (e.detail.email || "");
+});
+
 // Para cerrar sesión desde el juego: ddLogout()
 window.ddLogout = async () => { if (getFlag("dd_dirty")) await pushNow(); return signOut(auth); };
 window.DD_AUTH = auth;
