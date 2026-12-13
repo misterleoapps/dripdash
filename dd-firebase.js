@@ -971,7 +971,10 @@ vcss.textContent = `
 #ddVPanel .r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ddVPanel .r.talk span{color:#39ff88}
 #ddVPanel .r button{min-height:36px;padding:0 10px;font-size:12px}
-#ddVAuto{background:#ff7a1a!important}`;
+#ddVAuto{background:#ff7a1a!important}
+#ddVoice.top{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:auto;right:10px;align-items:flex-end;flex-direction:column-reverse}
+#ddVoice.top button{min-height:42px;padding:0 12px;font-size:13px}
+#ddVoice.top #ddVRow{flex-direction:row-reverse}`;
 document.head.appendChild(vcss);
 const vbox = document.createElement("div");
 vbox.id = "ddVoice"; vbox.className = "hide";
@@ -982,10 +985,18 @@ vbox.querySelector("#ddVMic").onclick = () => micSet(!V.mic);
 vbox.querySelector("#ddVList").onclick = () => { vbox.querySelector("#ddVPanel").classList.toggle("hide"); renderVoice(); };
 vbox.querySelector("#ddVAuto").onclick = () => { for (const u of Object.values(V.users)) if (u.audioTrack && !V.mutedLocal.has(String(u.uid))) u.audioTrack.play(); vbox.querySelector("#ddVAuto").classList.add("hide"); };
 let lastSpk = "";
+function placeVoice() {
+  // En la carrera: abajo a la izquierda (libre). En la sala y resultados: arriba a la derecha,
+  // para no tapar los botones "Iniciar carrera", "Salir" y "Revancha".
+  const st = window.DDR ? window.DDR.state : "";
+  vbox.classList.toggle("top", !(st === "play" || st === "count"));
+}
+setInterval(placeVoice, 400);
 function renderVoice(onlySpk) {
   const r = window.DDR && window.DDR.room, inRoom = !!(r && r.online && R.code);
   vbox.classList.toggle("hide", !inRoom);
   if (!inRoom) return;
+  placeVoice();
   const mic = vbox.querySelector("#ddVMic");
   mic.classList.toggle("on", !!V.mic);
   mic.textContent = V.err ? "🎤 Sin voz" : V.mic ? "🎤 Mic encendido" : "🎤 Mic apagado";
