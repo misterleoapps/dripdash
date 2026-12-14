@@ -1372,7 +1372,7 @@ const bp=add(new T.BoxGeometry(fem?0.25:0.28,0.32,0.09),mb,0,1.24,bz);{const k=f
   const fe=tex3(1024,256,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);fugiLed(g,w,h,true,lc);});
   add(new T.CylinderGeometry(0.14,0.122,0.215,48,1,true,-1.75,3.5),new T.MeshStandardMaterial({map:ft,emissive:0xffffff,emissiveMap:fe,emissiveIntensity:1.2,roughness:0.45,metalness:0.2,side:DS}),0,-0.042,0,Hd).scale.x=0.94;
   if(L.mask==='m_fugir')eyeFire(G,T,Hd);}
- else if(L.mask==='m_comedia'||L.mask==='m_tragedia'){const hap=L.mask==='m_comedia',W=1024,H=1272,cx=W/2,PW=0.29,PH=0.36,PY=-0.01;
+ else if(L.mask==='m_comedia'||L.mask==='m_tragedia'){const hap=L.mask==='m_comedia',W=1024,H=1272,cx=W/2,PW=0.256,PH=0.318,PY=-0.012;
   const outline=g=>{g.beginPath();g.moveTo(cx,70);g.quadraticCurveTo(cx+250,40,cx+400,36);g.quadraticCurveTo(cx+492,34,cx+494,150);g.bezierCurveTo(cx+500,560,cx+440,880,cx+330,1060);g.bezierCurveTo(cx+250,1190,cx+130,1250,cx,1252);g.bezierCurveTo(cx-130,1250,cx-250,1190,cx-330,1060);g.bezierCurveTo(cx-440,880,cx-500,560,cx-494,150);g.quadraticCurveTo(cx-492,34,cx-400,36);g.quadraticCurveTo(cx-250,40,cx,70);g.closePath();};
   const mt=tex3(W,H,(g,w,h)=>{g.save();outline(g);g.clip();
     if(hap){const gr=g.createLinearGradient(0,0,w*0.35,h);gr.addColorStop(0,'#9be0ff');gr.addColorStop(0.45,'#4aa8f0');gr.addColorStop(1,'#2a6fd6');g.fillStyle=gr;g.fillRect(0,0,w,h);}
@@ -2819,7 +2819,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=84;
+window.DD_VER=85;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>
