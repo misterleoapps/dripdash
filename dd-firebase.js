@@ -1653,8 +1653,6 @@ function addLogoutButton() {
     <button id="ddOut" style="border:2px solid rgba(255,107,129,.6);background:transparent;color:#ff6b81;border-radius:24px;padding:10px 22px;font:800 15px Barlow,sans-serif">⏻ Cerrar sesión</button>`;
   prof.appendChild(wrap);
   wrap.querySelector("#ddBug").onclick = openBugReport;
-  // Solo durante la beta: al poner la fecha LAUNCH (lanzamiento) el botón desaparece solo
-  if (LAUNCH && Date.now() >= LAUNCH.getTime()) wrap.querySelector("#ddBug").style.display = "none";
   const b = wrap.querySelector("#ddOut");
   let armed = false, t;
   b.onclick = async () => {
