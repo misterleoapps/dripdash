@@ -1153,7 +1153,25 @@ function listenInvites() {
 
 // ---------- Escuadra: tú + 2 amigos (uno a cada lado) en el lobby ----------
 // Realtime Database squads/{ID} = { leader, created, go:{room,at}, members/{uid}: tarjeta }
-const SQ = { id: null, data: null, unsub: null, goAt: 0, card: "" };
+const SQ = { id: null, data: null, unsub: null, goAt: 0, card: "", connAt: 0, leaving: false, myAt: 0 };
+// si el celular pierde la conexión un momento (pantalla apagada, cambio de app), al volver se reconecta solo a su escuadra
+onValue(dref(rtdb, ".info/connected"), s => {
+  if (s.val() !== true) return;
+  SQ.connAt = Date.now();
+  if (SQ.id && curUid) { try { onDisconnect(dref(rtdb, "squads/" + SQ.id + "/members/" + curUid)).remove(); } catch (e) {} sqRejoin(SQ.data); }
+});
+async function sqRejoin(d) {
+  const id = SQ.id; if (!id || !curUid || SQ.leaving) return false;
+  try {
+    const cur = (await dget(dref(rtdb, "squads/" + id))).val();
+    if (cur && cur.members && cur.members[curUid]) return true;
+    const c = Object.assign(sqCard(), { at: SQ.myAt || srvNow() });
+    if (!cur || !cur.members) await dset(dref(rtdb, "squads/" + id), { leader: curUid, created: srvNow(), members: { [curUid]: c } });
+    else if (Object.keys(cur.members).length < SQMAX) await dset(dref(rtdb, "squads/" + id + "/members/" + curUid), c);
+    else return false;
+    return true;
+  } catch (e) { console.warn("[DripDash] volver a la escuadra:", e.code || e); return false; }
+}
 const SQMAX = 3;
 window.DDSQV = { others: [], lead: false };
 function sqCard() { const c = myCard(), sv = window.DDG.save; c.hide = (sv.hideTags || []).slice(0, 20); return c; }
@@ -1165,15 +1183,19 @@ function sqDetach() {
   if (was && V.chan === was) voiceLeave();
 }
 function sqAttach(id) {
-  sqDetach(); SQ.id = id; SQ.goAt = srvNow();
+  sqDetach(); SQ.id = id; SQ.goAt = srvNow(); SQ.leaving = false; SQ.myAt = 0;
   onDisconnect(dref(rtdb, "squads/" + id + "/members/" + curUid)).remove();
   SQ.unsub = onValue(dref(rtdb, "squads/" + id), snap => onSquad(snap.val()));
 }
 function onSquad(d) {
   const G = window.DDG;
   if (!SQ.id) return;
-  if (!d || !d.members || !d.members[curUid]) { sqDetach(); G.showBanner("👋 SALISTE DE LA ESCUADRA"); return; }
-  SQ.data = d;
+  if (!d || !d.members || !d.members[curUid]) {
+    // me sacó la desconexión (no el líder): vuelvo a entrar solo
+    if (!SQ.leaving && Date.now() - SQ.connAt < 20000) { const id = SQ.id; sqRejoin(d).then(ok => { if (!ok && SQ.id === id) { sqDetach(); G.showBanner("👋 SALISTE DE LA ESCUADRA"); } }); return; }
+    sqDetach(); G.showBanner("👋 SALISTE DE LA ESCUADRA"); return;
+  }
+  SQ.data = d; if (d.members[curUid].at) SQ.myAt = d.members[curUid].at;
   const list = Object.entries(d.members).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   if (!d.members[d.leader] && list[0][0] === curUid) dset(dref(rtdb, "squads/" + SQ.id + "/leader"), curUid).catch(() => {});
   const others = list.filter(([f]) => f !== curUid).map(([fuid, x]) => {
@@ -1225,7 +1247,7 @@ window.DDSq = {
     const G = window.DDG; if (!curUid || SQ.id === id) return;
     try {
       const d = (await dget(dref(rtdb, "squads/" + id))).val();
-      if (!d || !d.members) { G.showBanner("❌ ESA ESCUADRA YA NO EXISTE"); return; }
+      if (!d || !d.members) { G.showBanner("❌ ESA ESCUADRA YA NO EXISTE · PÍDELE QUE TE INVITE OTRA VEZ"); return; }
       if (Object.keys(d.members).length >= SQMAX) { G.showBanner("🚫 LA ESCUADRA ESTÁ LLENA (3)"); return; }
       if (SQ.id) await this.leave(true);
       await dset(dref(rtdb, "squads/" + id + "/members/" + curUid), sqCard());
@@ -1235,6 +1257,7 @@ window.DDSq = {
   },
   async leave(silent) {
     const id = SQ.id, d = SQ.data; if (!id) return;
+    SQ.leaving = true;
     try {
       const others = d && d.members ? Object.keys(d.members).filter(f => f !== curUid) : [];
       if (!others.length) await dremove(dref(rtdb, "squads/" + id));
