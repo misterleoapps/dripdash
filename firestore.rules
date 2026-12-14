@@ -5,6 +5,27 @@ service cloud.firestore {
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function counters() { return /databases/$(database)/documents/meta/counters; }
+    function grantsOf(uid) { return /databases/$(database)/documents/grants/$(uid); }
+    function hasGrant(uid, k) { return exists(grantsOf(uid)) && get(grantsOf(uid)).data.get(k, false) == true; }
+    // Número de Fundador real: el de su cuenta (setup) o el que le dio el Creador (grants)
+    function founderOk(uid, f) {
+      return f == 0
+        || (exists(grantsOf(uid)) && get(grantsOf(uid)).data.get('founder', 0) == f)
+        || get(/databases/$(database)/documents/users/$(uid)).data.setup.founderNo == f;
+    }
+    // Nadie puede ponerse la corona de Creador, la ✔ de influencer ni un número de Fundador falso
+    function profFieldsOk(uid) {
+      let d = request.resource.data;
+      return d.get('cr', false) == false
+        && (d.get('verified', false) == false || hasGrant(uid, 'influencer'))
+        && founderOk(uid, d.get('founder', 0))
+        && d.get('pic', '') != 'ml' && d.get('ban', '') != 'ml'
+        && ((d.get('pic', '') != 'estrella' && d.get('ban', '') != 'estrella') || hasGrant(uid, 'influencer'));
+    }
+    function lbFieldsOk(uid) {
+      let d = request.resource.data;
+      return d.get('cr', false) == false && founderOk(uid, d.get('f', 0));
+    }
     function badName(n) { return n.lower().matches('.*(mister ?leo|misterleo|creador|drip ?dash|admin|moderador).*'); }
 
     // Cuenta del jugador. El "setup" (número de Fundador y mes de Pionero)
@@ -57,14 +78,25 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isAdmin() || (isMe(uid)
         && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && profFieldsOk(uid)
         && !badName(request.resource.data.name)
         && get(/databases/$(database)/documents/pids/$(request.resource.data.pid)).data.uid == request.auth.uid);
     }
 
+    // Ranking semanal: al empezar cada carrera se marca runAt (hora del servidor).
+    // Un récord solo se acepta si pasó el tiempo para correrlo (máx. 25 m/s → 40 ms por metro).
     match /leaderboard/{week}/scores/{uid} {
       allow read: if signedIn();
-      allow create: if isMe(uid) && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score < 100000;
-      allow update: if isMe(uid) && request.resource.data.score is int && request.resource.data.score >= resource.data.score && request.resource.data.score < 100000;
+      allow create: if isAdmin() || (isMe(uid) && request.resource.data.score == 0
+        && request.resource.data.runAt == request.time && lbFieldsOk(uid));
+      allow update: if isAdmin() || (isMe(uid) && lbFieldsOk(uid) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['runAt'])
+          && request.resource.data.runAt == request.time)
+        || (request.resource.data.score is int
+          && request.resource.data.score >= resource.data.score
+          && request.resource.data.score < 100000
+          && ('runAt' in resource.data) && request.resource.data.runAt == resource.data.runAt
+          && request.time.toMillis() - resource.data.runAt.toMillis() >= request.resource.data.score * 40)));
       allow delete: if isAdmin();
     }
     match /mail/{uid}/items/{msgId} {

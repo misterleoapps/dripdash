@@ -504,7 +504,25 @@ onAuthStateChanged(auth, user => {
 // ---------- Ranking semanal real (Paso 7) ----------
 // Cada jugador sube su MEJOR carrera de la semana. El ranking muestra los 200 mejores.
 const CREATOR_UID = "2lRS8iVYUUeUSFwHvZOT4bisaYn2";
-let sentWeek = "", sentBest = 0;
+let sentWeek = "", sentBest = 0, runWeek = "";
+// Al empezar cada carrera se marca la hora en el servidor (runAt). Las reglas solo aceptan
+// un récord si pasó el tiempo suficiente para correrlo (máximo 25 m por segundo).
+window.DDRunStart = async () => {
+  if (!curUid || !window.DDWeek || window.DD_ADMIN) return;
+  const w = window.DDWeek(); if (!w.id) return;
+  const ref = doc(db, "leaderboard", w.id, "scores", curUid);
+  try { await updateDoc(ref, { runAt: serverTimestamp() }); runWeek = w.id; }
+  catch (e) {
+    if (e.code !== "not-found") { console.warn("[DripDash] inicio de carrera:", e.code || e); return; }
+    const sv = window.DDG ? window.DDG.save : {};
+    try {
+      await setDoc(ref, { score: 0, name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
+        f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
+        pid: String(sv.uid || ""), cr: false, runAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      runWeek = w.id; if (sentWeek !== w.id) { sentWeek = w.id; sentBest = 0; }
+    } catch (e2) { console.warn("[DripDash] inicio de carrera:", e2.code || e2); }
+  }
+};
 async function pushScore() {
   if (!curUid || !window.DDWeek) return;
   const w = window.DDWeek(), best = Math.floor(w.best || 0);
@@ -760,6 +778,17 @@ function attach(code) {
   R.liveT = setInterval(sendLive, 200);
   voiceJoin(code);
 }
+const VPROF = {};
+function verProf(fuid) {
+  if (fuid in VPROF) return VPROF[fuid];
+  VPROF[fuid] = null;
+  loadProfile(fuid).then(p => {
+    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified } : { founder: 0, verified: false };
+    const D = window.DDR, rp = D && D.room && D.room.players && D.room.players.find(q => q.fuid === fuid);
+    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; try { D.renderSlots(); } catch (e) {} }
+  });
+  return null;
+}
 function onRoom(data) {
   const D = window.DDR, room = D.room;
   if (!room || !room.online || room.code !== R.code) return;
@@ -771,8 +800,12 @@ function onRoom(data) {
   const list = Object.entries(data.players).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   room.players = list.slice(0, 10).map(([fuid, x]) => {
     const o = old[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
-    Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: x.look || {}, founder: x.founder | 0,
-      tester: !!x.tester, creator: !!x.creator, verified: !!x.verified, xp: x.xp | 0, me: fuid === curUid });
+    // Corona, ✔ y Fundador NO se creen de la tarjeta de la sala: se toman del perfil verificado por el servidor
+    const vp = fuid === curUid ? null : verProf(fuid);
+    Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: x.look || {},
+      founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
+      tester: !!x.tester, creator: fuid === CREATOR_UID, verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified),
+      xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
     return o;
   });

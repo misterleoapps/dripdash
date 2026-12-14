@@ -1668,7 +1668,7 @@ function tagList(p){
  return a;
 }
 function tags(p){let a=tagList(p);if(p.me)a=a.filter(x=>!hid(x[0]));return a.map(x=>x[1]).join('');}
-function startSolo(){mode='solo';newRun();state='play';show(null);showBanner('ZONA: CENTRO');}
+function startSolo(){mode='solo';newRun();state='play';try{window.DDRunStart&&window.DDRunStart()}catch(e){}show(null);showBanner('ZONA: CENTRO');}
 $('bPlay').onclick=startSolo;
 {const t0=performance.now();const ml=now=>{requestAnimationFrame(ml);const cv=$('mAv');if(state!=='menu'||$('menu').classList.contains('hidden')||cv._raf||!R3)return;const g=cv.getContext('2d'),u=cv.height/2.15;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.1,u,myLook(),0,{idle:(now-t0)/1000});};requestAnimationFrame(ml);}
 $('mAv').onclick=()=>{const L=myLook();if(L.emote==='e_none'&&L.trail==='t_none')return;animAvatar($('mAv'),L,{emote:L.emote,trail:L.trail},3);};
@@ -1727,7 +1727,7 @@ function countdown(){
   const r=Math.random();p.death=120+Math.pow(r,1.6)*2600+rnd(120);}}
  show(null);$('ability').classList.add('hidden');
  let n=3;const c=$('count');c.classList.remove('hidden');c.textContent=n;beep(440,0.15);
- const iv=setInterval(()=>{n--;if(n>0){c.textContent=n;beep(440,0.15)}else{clearInterval(iv);c.textContent='¡YA!';beep(880,0.3,'triangle');state='play';show(null);setTimeout(()=>c.classList.add('hidden'),600);}},800);
+ const iv=setInterval(()=>{n--;if(n>0){c.textContent=n;beep(440,0.15)}else{clearInterval(iv);c.textContent='¡YA!';beep(880,0.3,'triangle');state='play';try{window.DDRunStart&&window.DDRunStart()}catch(e){}show(null);setTimeout(()=>c.classList.add('hidden'),600);}},800);
 }
 function finishRoom(){
  state='rover';
@@ -2700,8 +2700,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=42;
+window.DD_VER=43;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=42"></script>
+<script type="module" src="dd-firebase.js?v=43"></script>
 </body></html>
