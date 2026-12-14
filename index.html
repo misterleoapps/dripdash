@@ -2608,7 +2608,7 @@ const BUNDLES=[{n:'Set Urbano',items:['s_sudadera','p_cargo','z_negros','h_negra
 const PACKS=[{c:110,usd:'0.99'},{c:220,usd:'1.99'},{c:520,usd:'4.99',b:'MÁS POPULAR'},{c:1110,usd:'9.99'},{c:2200,usd:'19.99',b:'MEJOR VALOR'}];
 function ask(html,ok,fn){$('shPopB').innerHTML=html;$('shPopOk').textContent=ok;$('shPopNo').classList.toggle('hidden',!fn);$('shPopOk').onclick=()=>{$('shPop').classList.add('hidden');if(fn)fn()};$('shPopNo').onclick=()=>$('shPop').classList.add('hidden');$('shPop').classList.remove('hidden');}
 function payCoins(price,name,fn){ask(`<b>¿Comprar ${esc(name)}?</b><p>Precio: 🪙 ${price}</p>`,'COMPRAR',()=>{if(save.coins<price){beep(150,0.12);ask(`<b>Te faltan 🪙 ${price-save.coins}</b><p>Consigue más jugando, en las misiones o en la sección de monedas.</p>`,'ENTENDIDO',null);return}save.coins-=price;fn();persist();beep(1200,0.15,'triangle');showBanner('¡COMPRADO!');renderShop();});}
-function payReal(usd,name,desc,fn){if(!DEMO_OK()){ask(`<b>${esc(name)}</b><p>${esc(desc)}</p><p class="note">💳 Los pagos con dinero real ($${usd}) llegarán con Google Play cuando se lance el juego. ¡Muy pronto!</p>`,'ENTENDIDO',()=>{});return;}ask(`<b>${esc(name)}</b><p>${esc(desc)}</p><p class="note">${SRV?'Prueba del Creador: tu cuenta lo recibe gratis.':'Demo: en la app final se pagan $'+usd+' con Google Play. Aquí es gratis para probar.'}</p>`,SRV?`RECIBIR GRATIS (PRUEBA)`:`PAGAR $${usd} (DEMO)`,()=>{fn();persist();beep(1320,0.25,'triangle');renderShop();});}
+function payReal(usd,name,desc,fn){if(!DEMO_OK()){ask(`<b>${esc(name)}</b><p>${esc(desc)}</p><p class="note">💳 Los pagos con dinero real ($${usd}) llegarán con Google Play cuando se lance el juego. ¡Muy pronto!</p>`,'ENTENDIDO',null);return;}ask(`<b>${esc(name)}</b><p>${esc(desc)}</p><p class="note">${SRV?'Prueba del Creador: tu cuenta lo recibe gratis.':'Demo: en la app final se pagan $'+usd+' con Google Play. Aquí es gratis para probar.'}</p>`,SRV?`RECIBIR GRATIS (PRUEBA)`:`PAGAR $${usd} (DEMO)`,()=>{fn();persist();beep(1320,0.25,'triangle');renderShop();});}
 function payGems(price,name,fn){const gm=save.gems||0;ask(`<b>¿Comprar ${esc(name)}?</b><p>Precio: <i class="rg">💎</i> ${price} Gemas Rojas</p><p class="note">Tienes <i class="rg">💎</i> ${gm}</p>`,'COMPRAR',()=>{if(gm<price){beep(150,0.12);ask(`<b>Te faltan <i class="rg">💎</i> ${price-gm} Gemas Rojas</b><p>Consíguelas en la sección Gemas Rojas de la tienda.</p>`,'VER GEMAS',()=>{shopTab('gem')});return}save.gems=gm-price;fn();persist();beep(1200,0.15,'triangle');showBanner('¡COMPRADO!');renderShop();});}
 function bundlePrev(i){const bu=BUNDLES[i],its=bu.items.map(byId).filter(Boolean),miss=its.filter(it=>!owns(it)),pr=Math.round(miss.reduce((s,it)=>s+it.p,0)*0.7/10)*10,L=myLook();for(const it of its)L[catOf(it.id)]=it.id;const cv=$('rPopCv');$('rPopBan').classList.add('hidden');cv.classList.remove('hidden');rPopS={L};
  $('rPopB').innerHTML=descHtml(bu.n,['Especial',its.map(it=>it.n).join(' · ')+'. Paquete con 30% de descuento.'],!miss.length,false)+(miss.length?`<button class="b" id="rPopBuy" style="width:100%;min-width:0;margin-top:10px">COMPRAR SET · 🪙 ${pr}</button>`:'');
@@ -2703,8 +2703,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=53;
+window.DD_VER=54;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=53"></script>
+<script type="module" src="dd-firebase.js?v=54"></script>
 </body></html>
