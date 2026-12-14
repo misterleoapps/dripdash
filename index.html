@@ -2143,7 +2143,7 @@ function preregBan(){try{const c=document.createElement('canvas');c.width=480;c.
  g.textAlign='left';g.fillStyle='#9fd4ff';g.font='900 22px Barlow,sans-serif';g.fillText('PRE-REGISTRO',208,62,250);
  g.shadowColor='#3aa0ff';g.shadowBlur=14;g.fillStyle='#fff';g.font='900 32px Bungee,Barlow,sans-serif';g.fillText('LOS PRIMEROS',206,110,256);
  const tg=g.createLinearGradient(212,0,460,0);tg.addColorStop(0,'#7fd0ff');tg.addColorStop(1,'#2f6bff');g.fillStyle=tg;g.font='900 48px Bungee,Barlow,sans-serif';g.fillText('EN DD',206,164,256);g.shadowBlur=0;
- g.fillStyle='rgba(160,210,255,.85)';g.font='800 13px Barlow,sans-serif';g.fillText('EXCLUSIVO · NADIE MÁS LO TENDRÁ',208,194,256);
+ g.fillStyle='rgba(160,210,255,.85)';g.font='800 13px Barlow,sans-serif';g.fillText('EXCLUSIVO · YO SOY UNO DE LOS PRIMEROS',208,194,262);
  return`url(${c.toDataURL('image/jpeg',0.9)}) center/cover no-repeat`}catch(e){return null}}
 BANS.push({id:'prereg',n:'Los Primeros en DD',bn:preregBan()||'linear-gradient(135deg,#1d6bff,#020a2a)',req:'own',ev:'Exclusivo de pre-registro',pre:1});
 BANS.push({id:'nevada',n:'Nevada de Diciembre',bn:nevadaBan()||'linear-gradient(180deg,#0b1640,#cfe3ff)',req:'own',g:300});
@@ -2350,7 +2350,7 @@ PICS.push({id:'prereg',n:'Estrella Pre-registro',ev:'Exclusivo de pre-registro',
  const t=(performance.now()%2600)/2600,x=-w*0.6+t*w*2.2;g.save();g.globalCompositeOperation='lighter';
  const sh=g.createLinearGradient(x-w*0.25,0,x+w*0.25,h*0.4);sh.addColorStop(0,'rgba(255,255,255,0)');sh.addColorStop(0.5,'rgba(200,235,255,.55)');sh.addColorStop(1,'rgba(255,255,255,0)');
  g.fillStyle=sh;g.beginPath();g.moveTo(x-w*0.3,0);g.lineTo(x+w*0.05,0);g.lineTo(x+w*0.3,h);g.lineTo(x-w*0.05,h);g.closePath();g.fill();g.restore();}});
-BDESC.prereg=['Legendaria','Una estrella azul brillando sobre el espacio con LOS PRIMEROS EN DD y un destello que la recorre. Exclusivo de pre-registro: solo para quienes se pre-registraron en Google Play antes del lanzamiento. Nadie más lo tendrá.'];
+BDESC.prereg=['Legendaria','Una estrella azul brillando sobre el espacio con LOS PRIMEROS EN DD, YO SOY UNO DE LOS PRIMEROS y un destello que la recorre. Exclusivo de pre-registro: solo para quienes se pre-registraron en Google Play antes del lanzamiento. Nadie más lo tendrá.'];
 PDESC.prereg=['Legendaria','Una estrella azul con una onda brillante que la recorre de lado a lado. Exclusiva de pre-registro: solo para quienes se pre-registraron en Google Play antes del lanzamiento. Nadie más la tendrá.'];
 PICS.push({id:'escuadra',n:'Escuadra',e:'🤝',bg:['#39ff88','#0b3a2a'],inv:5});
 PICS.push({id:'valentin',n:'San Valentín',e:'💘',bg:['#ff6b9a','#3a0718'],ev:'Evento San Valentín',soon:'Febrero'});
@@ -2852,7 +2852,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=95;
+window.DD_VER=96;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>
