@@ -1,4 +1,9 @@
-// Drip Dash · Premios semanales del ranking (Cloudflare Worker, gratis)
+// Drip Dash · Servidor (Cloudflare Worker, gratis)
+// 1) Premios semanales del ranking (cada lunes, automático)
+// 2) 💎 Banco de Gemas Rojas (ruta /eco): el saldo de gemas y todo lo que se compra con gemas
+//    vive en wallets/{uid} y SOLO este servidor lo puede cambiar. Nadie puede darse gemas falsas.
+//
+// ---- Premios semanales del ranking ----
 // Cada lunes entrega al buzón del Top 1, 2 y 3 del ranking GLOBAL de la semana que terminó:
 //   🥇 #1 → Banner "Campeón" por 7 días + 20 Gemas Rojas
 //   🥈 #2 → Banner "Subcampeón" por 7 días + 15 Gemas Rojas
@@ -33,7 +38,7 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
       "Access-Control-Allow-Headers": "Authorization, Content-Type",
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Vary": "Origin"
     };
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -43,6 +48,12 @@ export default {
       const user = await verifyFirebaseToken(auth.startsWith("Bearer ") ? auth.slice(7) : "");
       if (!user) return json({ error: "sin sesión (cierra sesión y vuelve a entrar)" }, 401);
       if (!env.FIREBASE_SA) return json({ error: "falta FIREBASE_SA" }, 500);
+      if (new URL(req.url).pathname === "/eco") {
+        if (req.method !== "POST") return json({ error: "usa POST" }, 405);
+        let body = {}; try { body = await req.json(); } catch (e) {}
+        try { return json(await eco(env, user.sub, body)); }
+        catch (e) { return json({ error: String(e.message || e) }, e instanceof UErr ? 400 : 500); }
+      }
       // Creador o admin (documento admins/{uid} en Firestore)
       if (user.sub !== CREATOR_UID && !(await isAdmin(env, user.sub)))
         return json({ error: "esta cuenta no es Creador (UID " + user.sub.slice(0, 6) + "…)" }, 403);
@@ -148,7 +159,7 @@ function val(v) {
   return null;
 }
 async function runQuery(tok, parent, structuredQuery) {
-  const r = await fetch(`${FS}/${parent}:runQuery`, {
+  const r = await fetch(parent ? `${FS}/${parent}:runQuery` : `${FS}:runQuery`, {
     method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
     body: JSON.stringify({ structuredQuery })
   });
@@ -220,4 +231,189 @@ async function verifyFirebaseToken(tok) {
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
   return ok ? payload : null;
+}
+
+
+// =====================================================================
+// 💎 BANCO DE GEMAS ROJAS
+// wallets/{uid} = { gems, items: ["i:prenda","b:banner","p:imagen"], claims: ["m:id","b:id","inv:0"], wheel: {evento:[casillas]} }
+// Los precios salen de precios.json (en tu GitHub). Cada compra se cobra aquí, nunca en el celular.
+// =====================================================================
+const CATALOG_URL = "https://misterleoapps.github.io/dripdash/precios.json";
+const CREATOR_START = 20000;            // gemas con las que arranca la cuenta del Creador
+const WHEEL = [
+  { k: "grand", w: 6 },
+  { k: "coins", n: 500, w: 22 }, { k: "coins", n: 1000, w: 20 }, { k: "coins", n: 2000, w: 16 }, { k: "coins", n: 3000, w: 12 },
+  { k: "coins", n: 5000, w: 8 }, { k: "gems", n: 10, w: 10 }, { k: "gems", n: 25, w: 5 }
+];
+class UErr extends Error {}
+const fail = m => { throw new UErr(m); };
+let cat = null, catAt = 0;
+async function catalog() {
+  if (cat && Date.now() - catAt < 120e3) return cat;
+  const r = await fetch(CATALOG_URL + "?t=" + Math.floor(Date.now() / 120e3));
+  if (!r.ok) { if (cat) return cat; throw new Error("catálogo " + r.status); }
+  cat = await r.json(); catAt = Date.now(); return cat;
+}
+function dec(v) {
+  if (!v) return null;
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(dec);
+  if ("mapValue" in v) { const o = {}; for (const [k, x] of Object.entries(v.mapValue.fields || {})) o[k] = dec(x); return o; }
+  if ("nullValue" in v) return null;
+  return val(v);
+}
+function enc(x) {
+  if (x === null || x === undefined) return { nullValue: null };
+  if (Array.isArray(x)) return { arrayValue: { values: x.map(enc) } };
+  if (typeof x === "number") return Number.isInteger(x) ? { integerValue: String(x) } : { doubleValue: x };
+  if (typeof x === "boolean") return { booleanValue: x };
+  if (typeof x === "object") { const f = {}; for (const [k, v] of Object.entries(x)) f[k] = enc(v); return { mapValue: { fields: f } }; }
+  return { stringValue: String(x) };
+}
+const fieldsOf = d => { const o = {}; for (const [k, v] of Object.entries(d.fields || {})) o[k] = dec(v); return o; };
+async function readDoc(tok, path) {
+  const r = await fetch(`${FS}/${path}`, { headers: { Authorization: "Bearer " + tok } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("leer " + r.status);
+  return r.json();
+}
+// Lee la billetera, aplica el cambio y la guarda SOLO si nadie la cambió mientras tanto (si no, reintenta)
+async function walletTx(env, uid, mutate) {
+  const tok = await googleToken(env);
+  for (let n = 0; n < 6; n++) {
+    const raw = await readDoc(tok, `wallets/${uid}`);
+    const w = raw ? fieldsOf(raw) : { gems: uid === CREATOR_UID ? CREATOR_START : 0 };
+    w.gems = Math.max(0, Math.floor(Number(w.gems) || 0)); w.items = w.items || []; w.claims = w.claims || []; w.wheel = w.wheel || {};
+    const res = (await mutate(w, tok)) || {};
+    if (raw && res.noWrite) return { w, res };
+    const body = { fields: { gems: enc(w.gems), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), updatedAt: { timestampValue: new Date().toISOString() } } };
+    const pre = raw ? "currentDocument.updateTime=" + encodeURIComponent(raw.updateTime) : "currentDocument.exists=false";
+    const r = await fetch(`${FS}/wallets/${uid}?${pre}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (r.ok) return { w, res };
+    const t = await r.text();
+    if (/FAILED_PRECONDITION|ALREADY_EXISTS/.test(t)) { await new Promise(z => setTimeout(z, 80 + Math.random() * 200)); continue; }
+    throw new Error("guardar billetera " + r.status);
+  }
+  throw new Error("El servidor está ocupado, intenta otra vez");
+}
+const has = (w, k) => w.items.includes(k);
+const addKeys = (w, keys) => { for (const k of keys) if (!has(w, k)) w.items.push(k); };
+function pay(w, price) {
+  price = Math.floor(Number(price) || 0);
+  if (price <= 0) fail("Precio inválido");
+  if (w.gems < price) fail(`Te faltan 💎 ${price - w.gems} Gemas Rojas`);
+  w.gems -= price;
+}
+const rwKeys = rewards => (rewards || []).flatMap(r => r && (r.t === "item" ? ["i:" + r.id] : r.t === "ban" ? ["b:" + r.id] : r.t === "pic" ? ["p:" + r.id] : []));
+const rwGems = rewards => (rewards || []).reduce((s, r) => s + (r && r.t === "gems" ? Math.max(0, Math.min(1e6, Math.floor(Number(r.v) || 0))) : 0), 0);
+function prizeKeys(e, C) {
+  if (e.kind === "suit") { const it = C.suits[e.ref]; if (!it) fail("Ese traje no existe"); return it.map(x => "i:" + x); }
+  if (e.kind === "item") { if (!C.allItems.includes(e.ref)) fail("Esa prenda no existe"); return ["i:" + e.ref]; }
+  if (e.kind === "ban") return ["b:" + e.ref];
+  if (e.kind === "pic") return ["p:" + e.ref];
+  fail("Premio inválido");
+}
+async function loadEvent(tok, id) {
+  if (!/^[A-Za-z0-9_-]{1,60}$/.test(id || "")) fail("Evento inválido");
+  const d = await readDoc(tok, `events/${id}`);
+  if (!d) fail("Ese evento ya no existe");
+  const e = fieldsOf(d), now = Date.now();
+  if (!(Number(e.end) > now)) fail("El evento ya terminó");
+  if (Number(e.start) > now + 60e3) fail("El evento todavía no empieza");
+  return e;
+}
+const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, items: w.items, wheel: w.wheel, claims: w.claims.slice(-300) }, extra || {});
+
+async function eco(env, uid, b) {
+  const op = String(b.op || ""), id = String(b.id || "").slice(0, 80), C = await catalog();
+  if (op === "wallet") { const { w } = await walletTx(env, uid, () => ({ noWrite: true })); return out(w); }
+
+  if (op === "buy") {
+    const k = String(b.k || "");
+    const { w, res } = await walletTx(env, uid, async (w, tok) => {
+      if (k === "item") {
+        const g = C.items[id]; if (!g) fail("Esa prenda no se vende suelta con Gemas Rojas");
+        if (has(w, "i:" + id)) fail("Ya la tienes"); pay(w, g); addKeys(w, ["i:" + id]);
+      } else if (k === "conj") {
+        const c = C.conj[id]; if (!c || c.soon) fail("Ese conjunto todavía no está a la venta");
+        const miss = c.items.filter(x => !has(w, "i:" + x)); if (!miss.length) fail("Ya tienes este conjunto");
+        const price = miss.length === c.items.length ? c.price : Math.round(miss.reduce((s, x) => s + (C.pieces[x] || 0), 0) * 0.75 / 10) * 10;
+        pay(w, price); addKeys(w, miss.map(x => "i:" + x));
+      } else if (k === "ban") {
+        const g = C.bans[id]; if (!g) fail("Ese banner no se vende"); if (has(w, "b:" + id)) fail("Ya lo tienes"); pay(w, g); addKeys(w, ["b:" + id]);
+      } else if (k === "pic") {
+        const g = C.pics[id]; if (!g) fail("Esa imagen no se vende"); if (has(w, "p:" + id)) fail("Ya la tienes"); pay(w, g); addKeys(w, ["p:" + id]);
+      } else if (k === "exc") {
+        const g = C.exc[id]; if (!g) fail("Ese set no se vende"); if (has(w, "b:" + id) && has(w, "p:" + id)) fail("Ya lo tienes"); pay(w, g); addKeys(w, ["b:" + id, "p:" + id]);
+      } else if (k === "ev") {
+        const e = await loadEvent(tok, id); if (e.type === "wheel") fail("Esa es una ruleta");
+        const keys = prizeKeys(e, C); if (keys.every(x => has(w, x))) fail("Ya lo tienes");
+        pay(w, e.price); addKeys(w, keys);
+      } else fail("Compra inválida");
+    });
+    return out(w, res);
+  }
+
+  if (op === "spin") {
+    const { w, res } = await walletTx(env, uid, async (w, tok) => {
+      const e = await loadEvent(tok, id); if (e.type !== "wheel") fail("Ese evento no es ruleta");
+      const won = (w.wheel[id] || []).map(Number);
+      if (won.includes(0) || won.length >= WHEEL.length) fail("¡Ya completaste esta ruleta!");
+      const keys = prizeKeys(e, C);
+      if (uid !== CREATOR_UID && keys.every(x => has(w, x))) fail("Ya tienes el premio mayor");
+      pay(w, e.price);
+      const left = WHEEL.map((s, i) => i).filter(i => !won.includes(i));
+      let r = Math.random() * left.reduce((t, i) => t + WHEEL[i].w, 0), pick = left[left.length - 1];
+      for (const i of left) { r -= WHEEL[i].w; if (r < 0) { pick = i; break; } }
+      won.push(pick); w.wheel[id] = won;
+      const sl = WHEEL[pick]; let coins = 0;
+      if (pick === 0) addKeys(w, keys); else if (sl.k === "gems") w.gems += sl.n; else coins = sl.n;
+      return { pick, coins };
+    });
+    return out(w, res);
+  }
+  if (op === "wheelReset") {                       // solo el Creador: reiniciar su ruleta de prueba
+    if (uid !== CREATOR_UID) fail("Solo el Creador");
+    const { w } = await walletTx(env, uid, w => { delete w.wheel[id]; });
+    return out(w);
+  }
+
+  if (op === "claim") {                            // reclamar un mensaje del buzón
+    const box = b.box === "b" ? "b" : "m", key = box + ":" + id;
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) fail("Mensaje inválido");
+    const { w, res } = await walletTx(env, uid, async (w, tok) => {
+      if (w.claims.includes(key)) return { noWrite: true, already: true };
+      const d = await readDoc(tok, box === "b" ? `broadcast/${id}` : `mail/${uid}/items/${id}`);
+      if (!d) fail("Ese mensaje ya no existe");
+      const m = fieldsOf(d), gems = rwGems(m.rewards);
+      w.gems += gems; addKeys(w, rwKeys(m.rewards)); w.claims.push(key);
+      if (w.claims.length > 2000) w.claims = w.claims.slice(-2000);
+      return { got: gems };
+    });
+    return out(w, res);
+  }
+
+  if (op === "invite") {                           // premios por invitar amigos
+    const i = Math.floor(Number(b.tier)), t = C.inv[i]; if (!t) fail("Premio inválido");
+    const key = "inv:" + i;
+    const { w, res } = await walletTx(env, uid, async (w, tok) => {
+      if (w.claims.includes(key)) return { noWrite: true, already: true };
+      const rows = await runQuery(tok, "", { from: [{ collectionId: "referrals" }], where: { compositeFilter: { op: "AND", filters: [
+        { fieldFilter: { field: { fieldPath: "by" }, op: "EQUAL", value: { stringValue: uid } } },
+        { fieldFilter: { field: { fieldPath: "qualified" }, op: "EQUAL", value: { booleanValue: true } } }] } }, limit: 50 });
+      const n = rows.filter(r => r.document).length;
+      if (n < t.n) fail(`Te faltan ${t.n - n} amigos invitados`);
+      w.gems += rwGems(t.r); addKeys(w, rwKeys(t.r)); w.claims.push(key);
+    });
+    return out(w, res);
+  }
+
+  if (op === "demo") {                             // pagos de prueba: solo el Creador mientras no hay Google Play
+    if (uid !== CREATOR_UID) fail("Los pagos con dinero real llegarán con Google Play");
+    const c = b.k === "starter" ? 110 : Math.floor(Number(b.c) || 0);
+    if (b.k !== "starter" && !C.packs.includes(c)) fail("Paquete inválido");
+    const { w } = await walletTx(env, uid, w => { w.gems += c; });
+    return out(w);
+  }
+  fail("Operación inválida");
 }

@@ -170,6 +170,11 @@ service cloud.firestore {
       allow create: if inflOk(uid);
       allow update: if isAdmin() || (resource.data.status == 'rechazado' && inflOk(uid));
     }
+    // 💎 Billetera de Gemas Rojas: el jugador solo la puede VER. Solo el servidor (Worker) la cambia.
+    match /wallets/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if false;
+    }
     // Anuncios: todos los leen, solo el Creador los publica o los quita
     match /news/{id} {
       allow read: if signedIn();

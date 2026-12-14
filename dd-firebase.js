@@ -516,6 +516,7 @@ onAuthStateChanged(auth, user => {
       await enforceFlags(user.uid);
       pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
       makeBackup(user.uid);
+      ecoLoad();
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
@@ -1472,7 +1473,7 @@ function openEvent(id) {
   if (buy) buy.onclick = () => {
     if (e.end <= Date.now()) { X.showBanner("EL EVENTO YA TERMINÓ"); closeEv(); return; }
     closeEv();
-    X.payGems(e.price | 0, pz.name, () => { evGrant(e); setTimeout(() => celebrate(e, pz), 300); });
+    X.payGems(e.price | 0, pz.name, () => { evGrant(e); setTimeout(() => celebrate(e, pz), 300); }, { k: "ev", id: e.id });
   };
 }
 // ---------- Ver el traje en grande (tocar la vista previa) ----------
@@ -1634,24 +1635,21 @@ function openWheel(e, pz, card) {
   upd();
   card.querySelector("#ddEvClose").onclick = () => { if (!spinning) closeEv(); };
   const a2 = card.querySelector("#ddEvAdm2"); if (a2) a2.onclick = () => { if (!spinning) openEvAdmin(); };
-  const rs = card.querySelector("#ddWhReset"); if (rs) rs.onclick = () => { if (spinning) return; won = []; X.save.wheel[e.id] = won; X.persist(); res.textContent = ""; upd(); };
-  go.onclick = () => {
+  const rs = card.querySelector("#ddWhReset"); if (rs) rs.onclick = async () => { if (spinning) return; try { await window.DDEco.call({ op: "wheelReset", id: e.id }); } catch (er) {} won = []; X.save.wheel[e.id] = won; X.persist(); res.textContent = ""; upd(); };
+  go.onclick = async () => {
     if (spinning || done()) return;
     if (e.end <= Date.now()) { X.showBanner("EL EVENTO YA TERMINÓ"); closeEv(); return; }
     const sv = X.save, price = e.price | 0;
     if ((sv.gems || 0) < price) { X.beep(150, 0.12); res.style.color = "#ff6b81"; res.innerHTML = `Te faltan <i class="rg">💎</i> ${price - (sv.gems || 0)} Gemas Rojas`; return; }
-    // elegir premio entre las casillas que quedan
-    const left = WHEEL.map((sl, i) => i).filter(i => !won.includes(i));
-    const wOf = i => i === 0 ? GRAND_W : WHEEL[i].w;
-    let r = Math.random() * left.reduce((t, i) => t + wOf(i), 0), pick = left[left.length - 1];
-    for (const i of left) { r -= wOf(i); if (r < 0) { pick = i; break; } }
-    // cobrar y guardar ANTES de girar (si cierra la app, igual queda el premio)
-    sv.gems = (sv.gems || 0) - price;
-    const sl = WHEEL[pick];
-    won.push(pick); sv.wheel[e.id] = won;
+    // el servidor cobra y elige el premio (nadie puede escoger su premio ni girar gratis)
+    spinning = true; go.disabled = true; res.style.color = "#c3c7d1"; res.textContent = "⏳ Girando…";
+    let rr;
+    try { rr = await window.DDEco.call({ op: "spin", id: e.id }); }
+    catch (er) { spinning = false; go.disabled = false; X.beep(150, 0.12); res.style.color = "#ff6b81"; res.textContent = er.message || "Error"; return; }
+    const pick = rr.pick, sl = WHEEL[pick];
+    won = (sv.wheel && sv.wheel[e.id]) || won.concat(pick);
     if (pick === 0) evGrant(e);
-    else if (sl.k === "coins") sv.coins = (sv.coins || 0) + sl.n;
-    else sv.gems += sl.n;
+    else if (sl.k === "coins") sv.coins = (sv.coins || 0) + (rr.coins | 0);
     X.persist();
     const mc = document.getElementById("mCoins"), mg = document.getElementById("mGems");
     if (mc) mc.textContent = sv.coins || 0; if (mg) mg.textContent = sv.gems || 0;
@@ -2179,3 +2177,58 @@ function setupNewsAdmin(card) {
   list();
 }
 { const nb = document.getElementById("mNews"); if (nb) nb.onclick = openNews; }
+
+
+// ---------- 💎 Banco de Gemas Rojas (lo controla el servidor) ----------
+// El saldo de gemas y lo que se compra con gemas vive en wallets/{uid}. Solo el Worker lo cambia.
+const ECO_URL = PRIZE_URL + "/eco";
+let ecoCat = null, ecoBusy = null;
+async function ecoCatalog() {
+  if (ecoCat) return ecoCat;
+  try { const r = await fetch("precios.json?t=" + Math.floor(Date.now() / 60000)); if (r.ok) ecoCat = await r.json(); } catch (e) {}
+  return ecoCat;
+}
+async function applyWallet(w) {
+  const X = window.DDX; if (!X || !w || typeof w.gems !== "number") return;
+  const sv = X.save, K = { i: "owned", b: "ownedBans", p: "ownedPics" }, mine = { i: new Set(), b: new Set(), p: new Set() };
+  sv.gems = Math.max(0, w.gems | 0);
+  for (const k of w.items || []) {
+    const t = k[0], id = k.slice(2); if (!K[t] || !id) continue;
+    mine[t].add(id); const a = sv[K[t]] = sv[K[t]] || []; if (!a.includes(id)) a.push(id);
+  }
+  // Lo que solo se consigue con gemas (o por el servidor) y no está registrado → se quita (trampas)
+  const C = await ecoCatalog();
+  if (C && C.protect && !window.DD_ADMIN && !sv.creator) {
+    const P = { i: C.protect.items, b: C.protect.bans, p: C.protect.pics };
+    for (const t of ["i", "b", "p"]) {
+      const bad = new Set(P[t] || []), a = sv[K[t]] || [], keep = a.filter(id => !bad.has(id) || mine[t].has(id));
+      if (keep.length !== a.length) sv[K[t]] = keep;
+    }
+    if (sv.banner && P.b.includes(sv.banner) && !mine.b.has(sv.banner)) sv.banner = "neon";
+    if (sv.pic && P.p.includes(sv.pic) && !mine.p.has(sv.pic)) sv.pic = "char";
+    const DEF = { shirt: "s_blanca", pants: "p_jeans", shoes: "z_blancos", hat: "h_none", mask: "m_none", chain: "c_none" };
+    if (sv.look) for (const [cat, id] of Object.entries(sv.look)) if (P.i.includes(id) && !mine.i.has(id)) { if (DEF[cat]) sv.look[cat] = DEF[cat]; else delete sv.look[cat]; }
+  }
+  if (w.wheel) sv.wheel = Object.assign({}, w.wheel);
+  X.persist();
+  try { X.ecoRefresh(); } catch (e) {}
+}
+async function ecoCall(body) {
+  if (!auth.currentUser) throw new Error("Inicia sesión con Google para usar Gemas Rojas");
+  if (!synced) throw new Error("Tu partida todavía se está cargando, espera un momento");
+  const tok = await auth.currentUser.getIdToken();
+  let r, j = {};
+  try { r = await fetch(ECO_URL, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error("Sin conexión con el servidor. Revisa tu internet."); }
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error) throw new Error(j.error || ("Error del servidor " + r.status));
+  await applyWallet(j);
+  return j;
+}
+// Una operación a la vez (evita doble toque)
+window.DDEco = {
+  call: body => { const p = (ecoBusy || Promise.resolve()).catch(() => {}).then(() => ecoCall(body)); ecoBusy = p; return p; },
+  load: () => ecoLoad()
+};
+async function ecoLoad() { try { await window.DDEco.call({ op: "wallet" }); } catch (e) { console.warn("[DripDash] gemas:", e.message || e); } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && curUid && synced) ecoLoad(); });
