@@ -1131,15 +1131,17 @@ let invUnsub = null;
 function listenInvites() {
   if (invUnsub) invUnsub();
   const me = curUid;
+  sqLog("escuchando invitaciones");
   invUnsub = onValue(dref(rtdb, "invites/" + me), snap => {
     const all = snap.val() || {};
+    if (Object.keys(all).length) sqLog("llegó invitación (" + Object.keys(all).length + ")");
     for (const [from, v] of Object.entries(all)) {
-      if (!v || srvNow() - (v.at || 0) > 120000) { dremove(dref(rtdb, "invites/" + me + "/" + from)).catch(() => {}); continue; }
+      if (!v || srvNow() - (v.at || 0) > 120000) { sqLog("invitación vencida, se borró"); dremove(dref(rtdb, "invites/" + me + "/" + from)).catch(() => {}); continue; }
       const k = from + v.at; if (R.invShown[k]) continue; R.invShown[k] = 1;
       dremove(dref(rtdb, "invites/" + me + "/" + from)).catch(() => {});
       const nm = String(v.name).replace(/[&<>"']/g, "");
       if (v.sq) {
-        if (SQ.id === v.sq) continue;
+        if (SQ.id === v.sq && SQ.data && SQ.data.members && SQ.data.members[curUid]) { sqLog("ya estás en esa escuadra"); continue; }
         try { window.DDG.beep(1046, 0.15, "triangle"); } catch (e) {}
         window.DDR.ask(`<b>🤝 ${nm} te invita a su escuadra</b><p>Se ven en el lobby, hablan por micrófono y corren juntos.</p>`, "UNIRSE", () => window.DDSq.join(v.sq));
         continue;
@@ -1148,7 +1150,7 @@ function listenInvites() {
       try { window.DDG.beep(1046, 0.15, "triangle"); } catch (e) {}
       window.DDR.ask(`<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
     }
-  });
+  }, err => { sqLog("no puedo recibir invitaciones", err); try { window.DDG.showBanner("⚠️ NO SE PUEDEN RECIBIR INVITACIONES (" + (err.code || "error") + ")"); } catch (e) {} setTimeout(listenInvites, 5000); });
 }
 
 // ---------- Escuadra: tú + 2 amigos (uno a cada lado) en el lobby ----------
@@ -1173,6 +1175,13 @@ async function sqRejoin(d) {
   } catch (e) { console.warn("[DripDash] volver a la escuadra:", e.code || e); return false; }
 }
 const SQMAX = 3;
+const SQLOG = [];
+function sqLog(msg, e) {
+  const code = e ? String(e.code || e.message || e).replace(/^.*\//, "") : "";
+  const t = new Date().toTimeString().slice(0, 8);
+  SQLOG.unshift(t + " " + msg + (code ? " (" + code + ")" : "")); SQLOG.length = Math.min(SQLOG.length, 12);
+  if (e) { console.warn("[DripDash] escuadra:", msg, e); try { window.DDLogErr && window.DDLogErr("Escuadra: " + msg + " " + code); } catch (x) {} }
+}
 window.DDSQV = { others: [], lead: false };
 function sqCard() { const c = myCard(), sv = window.DDG.save; c.hide = (sv.hideTags || []).slice(0, 20); return c; }
 function sqDetach() {
@@ -1185,7 +1194,7 @@ function sqDetach() {
 function sqAttach(id) {
   sqDetach(); SQ.id = id; SQ.goAt = srvNow(); SQ.leaving = false; SQ.myAt = 0;
   onDisconnect(dref(rtdb, "squads/" + id + "/members/" + curUid)).remove();
-  SQ.unsub = onValue(dref(rtdb, "squads/" + id), snap => onSquad(snap.val()));
+  SQ.unsub = onValue(dref(rtdb, "squads/" + id), snap => { try { onSquad(snap.val()); } catch (e) { sqLog("mostrar escuadra", e); } }, err => sqLog("escuchar escuadra", err));
 }
 function onSquad(d) {
   const G = window.DDG;
@@ -1193,7 +1202,7 @@ function onSquad(d) {
   if (!d || !d.members || !d.members[curUid]) {
     // me sacó la desconexión (no el líder): vuelvo a entrar solo
     if (!SQ.leaving && Date.now() - SQ.connAt < 20000) { const id = SQ.id; sqRejoin(d).then(ok => { if (!ok && SQ.id === id) { sqDetach(); G.showBanner("👋 SALISTE DE LA ESCUADRA"); } }); return; }
-    sqDetach(); G.showBanner("👋 SALISTE DE LA ESCUADRA"); return;
+    sqLog(d ? "ya no estoy en la lista de la escuadra" : "la escuadra se borró"); sqDetach(); G.showBanner("👋 SALISTE DE LA ESCUADRA"); return;
   }
   SQ.data = d; if (d.members[curUid].at) SQ.myAt = d.members[curUid].at;
   const list = Object.entries(d.members).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
@@ -1230,30 +1239,36 @@ setInterval(() => {   // si cambio de ropa o de insignias, se actualiza en el lo
   sqVoiceSync();
 }, 2500);
 async function sqEnsure() {
-  if (SQ.id) return SQ.id;
+  if (SQ.id) {
+    try { const cur = (await dget(dref(rtdb, "squads/" + SQ.id))).val(); if (cur && cur.members && cur.members[curUid]) return SQ.id; } catch (e) { sqLog("revisar escuadra", e); }
+    sqLog("mi escuadra ya no existía, creo otra"); sqDetach();
+  }
   for (let i = 0; i < 5; i++) {
     const id = newCode();
     try {
       if ((await dget(dref(rtdb, "squads/" + id))).exists()) continue;
       await dset(dref(rtdb, "squads/" + id), { leader: curUid, created: srvNow(), members: { [curUid]: sqCard() } });
-      sqAttach(id); return id;
-    } catch (e) { console.warn("[DripDash] crear escuadra:", e.code || e); }
+      sqAttach(id); sqLog("creé la escuadra " + id); return id;
+    } catch (e) { sqLog("crear escuadra", e); }
   }
   return null;
 }
 window.DDSq = {
   inSquad: () => !!SQ.id && window.DDSQV.others.length > 0,
   async join(id) {
-    const G = window.DDG; if (!curUid || SQ.id === id) return;
+    const G = window.DDG; if (!curUid) { G.showBanner("⚠️ INICIA SESIÓN PRIMERO"); return; }
+    sqLog("aceptaste, entrando a " + id);
+    if (SQ.id === id && SQ.data && SQ.data.members && SQ.data.members[curUid]) { G.showBanner("🤝 YA ESTÁS EN ESA ESCUADRA"); return; }
+    let step = "leer escuadra";
     try {
       const d = (await dget(dref(rtdb, "squads/" + id))).val();
-      if (!d || !d.members) { G.showBanner("❌ ESA ESCUADRA YA NO EXISTE · PÍDELE QUE TE INVITE OTRA VEZ"); return; }
+      if (!d || !d.members) { sqLog("la escuadra " + id + " ya no existe"); G.showBanner("❌ ESA ESCUADRA YA NO EXISTE · PÍDELE QUE TE INVITE OTRA VEZ"); return; }
       if (Object.keys(d.members).length >= SQMAX) { G.showBanner("🚫 LA ESCUADRA ESTÁ LLENA (3)"); return; }
-      if (SQ.id) await this.leave(true);
-      await dset(dref(rtdb, "squads/" + id + "/members/" + curUid), sqCard());
-      sqAttach(id);
+      step = "salir de mi escuadra"; if (SQ.id && SQ.id !== id) await this.leave(true); else if (SQ.id) sqDetach();
+      step = "guardarme en la escuadra"; await dset(dref(rtdb, "squads/" + id + "/members/" + curUid), sqCard());
+      sqAttach(id); sqLog("entré a la escuadra " + id);
       G.showBanner("🤝 TE UNISTE A LA ESCUADRA"); G.beep(988, 0.12, "triangle");
-    } catch (e) { console.warn("[DripDash] unirse a escuadra:", e.code || e); G.showBanner("⚠️ NO SE PUDO ENTRAR"); }
+    } catch (e) { sqLog(step, e); G.showBanner("⚠️ NO SE PUDO ENTRAR (" + (e.code || e.message || "error") + ")"); }
   },
   async leave(silent) {
     const id = SQ.id, d = SQ.data; if (!id) return;
@@ -1276,13 +1291,14 @@ window.DDSq = {
   async invite(pid) {
     const G = window.DDG;
     const t = window.DDP[pid] || await window.DDFindPid(pid);
-    if (!t || !t.fuid) { G.showBanner("❌ NO SE ENCONTRÓ"); return; }
+    if (!t || !t.fuid) { sqLog("no encontré al jugador " + pid); G.showBanner("❌ NO SE ENCONTRÓ"); return; }
     if (SQ.data && SQ.data.members && Object.keys(SQ.data.members).length >= SQMAX) { G.showBanner("🚫 TU ESCUADRA ESTÁ LLENA (3)"); return; }
     const id = await sqEnsure(); if (!id) { G.showBanner("⚠️ NO SE PUDO CREAR LA ESCUADRA"); return; }
     try {
       await dset(dref(rtdb, "invites/" + t.fuid + "/" + curUid), { sq: id, name: String(G.save.name || "Jugador"), at: srvNow() });
+      sqLog("invité a " + String(t.name) + " (" + String(t.fuid).slice(0, 6) + "…) a " + id);
       G.showBanner("📨 INVITASTE A " + String(t.name).toUpperCase());
-    } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); }
+    } catch (e) { sqLog("mandar invitación", e); G.showBanner("⚠️ NO SE PUDO INVITAR (" + (e.code || "error") + ")"); }
   },
   async play() {
     const G = window.DDG, d = SQ.data; if (!d) return false;
@@ -1313,6 +1329,7 @@ function openSquadPop() {
   const bt = "border:0;border-radius:12px;padding:8px 12px;font:800 13px Barlow,sans-serif";
   pop.innerHTML = `<div style="background:#10122a;border:2px solid rgba(57,255,136,.5);border-radius:18px;padding:16px;width:100%;max-width:380px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-family:Barlow,sans-serif;color:#fff">
     <b style="font-size:20px;color:#39ff88;text-align:center">🤝 MI ESCUADRA (${n}/${SQMAX})</b>
+    <details style="background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px"><summary style="color:#ffd54a;font-weight:800;font-size:13px">🔧 Estado de la escuadra</summary><small style="color:#c3c7d1;display:block;white-space:pre-wrap;font-family:monospace;font-size:11px;margin-top:4px">v${window.DD_VER || "?"} · Escuadra: ${SQ.id || "ninguna"} · ${n}/${SQMAX}\n${SQLOG.map(evEsc).join("\n") || "sin eventos"}</small></details>
     <small style="color:#c3c7d1;text-align:center">Tus amigos aparecen a tu lado en el lobby, hablan por micrófono y, cuando el líder toca JUGAR, corren todos juntos.</small>
     ${d ? Object.entries(mem).map(([f, x]) => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px"><span style="flex:1;font-weight:800">${evEsc(x.name || "Jugador")}${f === curUid ? " (tú)" : ""}${f === d.leader ? ' <span style="color:#ffd54a">· LÍDER</span>' : ""}</span>${lead && f !== curUid ? `<button data-kick="${evEsc(f)}" style="${bt};background:#3a1f28;color:#ff6b81">Sacar</button>` : ""}</div>`).join("") : ""}
     ${n < SQMAX ? `<b style="margin-top:6px">Invitar amigos</b>` + (fr.length ? fr.map(pid => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border-radius:12px;padding:8px"><span style="flex:1;font-weight:700">${evEsc(nameOf(pid))}</span><button data-inv="${evEsc(pid)}" style="${bt};background:#39ff88;color:#04210f">INVITAR</button></div>`).join("") : `<small style="color:#9aa0ad">Agrega amigos con su ID en 🤝 Amigos para invitarlos.</small>`) : `<small style="color:#ffd54a">Tu escuadra está completa.</small>`}
