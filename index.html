@@ -2431,7 +2431,7 @@ function renderRank(){ensureWeek();const now=new Date(),next=weekStart();next.se
  document.querySelector('#rank .prize').classList.toggle('hidden',rkTab==='fri');
  if(rkTab==='fri'&&!save.fr.list.length)h='<p class="sub">Aún no tienes amigos. Agrégalos en 🤝 Amigos para competir con ellos.</p>';
  $('rkList').innerHTML=h;
- for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV)return;const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?save.region:REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
+ for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV){if(!p.u)return;if(findPlayer(p.u)){openPlayerPop(p.u);return;}if(window.DDFindPid)window.DDFindPid(p.u).then(pl=>{if(pl)openPlayerPop(pl.uid);else showBanner('NO SE PUDO ABRIR SU PERFIL');});return;}const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?save.region:REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
 }
 $('rkReg').innerHTML=REGIONS.map(x=>`<option${x===save.region?' selected':''}>${esc(x)}</option>`).join('');
 $('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');if(SRV&&$('fdDemo'))$('fdDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
@@ -2700,8 +2700,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=41;
+window.DD_VER=42;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=41"></script>
+<script type="module" src="dd-firebase.js?v=42"></script>
 </body></html>
