@@ -47,6 +47,16 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Copias de seguridad: una por día; el jugador crea la suya y borra las viejas, el Creador las lee y restaura
+    match /users/{uid}/backups/{day} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isMe(uid) && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.save is string && request.resource.data.save.size() < 900000
+        && request.resource.data.keys().hasOnly(['save', 'rev', 'at']);
+      allow update: if isAdmin();
+      allow delete: if isMe(uid) || isAdmin();
+    }
+
     // Contador de Fundadores: solo sube de 1 en 1, hasta 100, y solo si en la
     // misma operación esa cuenta guarda su setup por primera vez.
     match /meta/counters {

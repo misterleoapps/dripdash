@@ -246,6 +246,23 @@ async function syncOnLogin(uid) {
   return r;
 }
 
+// ---------- Copias de seguridad (una por día, se guardan las últimas 7) ----------
+// users/{uid}/backups/{AAAA-MM-DD} = partida tal como estaba al abrir el juego ese día
+const dayId = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+async function makeBackup(uid) {
+  try {
+    const day = dayId(), fk = "dd_bk_" + uid;
+    if (getFlag(fk) === day || uid !== curUid || !synced) return;
+    const data = getFlag(KEY); if (!data) return;
+    try { await setDoc(doc(db, "users", uid, "backups", day), { save: data, rev: localRev(), at: serverTimestamp() }); }
+    catch (e) { if (e.code !== "permission-denied") throw e; }   // ya existe la de hoy
+    setFlag(fk, day);
+    const all = await getDocs(collection(db, "users", uid, "backups"));
+    const ids = all.docs.map(d => d.id).sort().reverse();
+    for (const id of ids.slice(7)) await deleteDoc(doc(db, "users", uid, "backups", id));
+  } catch (e) { console.warn("[DripDash] copia de seguridad:", e.code || e); }
+}
+
 // ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
 let lastProfile = "";
 async function pushProfile(raw) {
@@ -491,6 +508,7 @@ onAuthStateChanged(auth, user => {
       await ensureSetup(user.uid);
       await enforceFlags(user.uid);
       pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
+      makeBackup(user.uid);
     });
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
@@ -1449,6 +1467,10 @@ async function openEvAdmin() {
     <small style="color:#9aa0ad;text-align:left;width:100%">Top 1, 2 y 3 del ranking Global reciben su banner por 7 días + Gemas Rojas en el buzón. Tu cuenta no participa.</small>
     <div class="row"><button class="btn" id="rkVer">VER GANADORES HOY</button><button class="btn" id="rkTest">MANDARME PRUEBA</button></div>
     <p id="rkMsg" style="margin:0;font-weight:800;white-space:pre-line;text-align:left;width:100%"></p>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#39ff88">💾 Restaurar jugador</b>
+    <small style="color:#9aa0ad;text-align:left;width:100%">Cada jugador guarda una copia de su partida por día (las últimas 7). Si alguien pierde gemas, monedas o ropa, búscalo por su ID y regrésale su partida de ese día.</small>
+    <div class="row"><input id="bkId" inputmode="numeric" maxlength="9" placeholder="ID de 9 dígitos" style="flex:1"><button class="btn" id="bkGo" style="background:#39ff88;color:#04210f;flex:none;width:auto;padding:0 16px">BUSCAR</button></div>
+    <div id="bkList" style="width:100%;display:flex;flex-direction:column;gap:6px"></div>
     <b style="width:100%;text-align:left;margin-top:10px;color:#00f0ff">🛠️ Restaurar mi cuenta de Creador</b>
     <small style="color:#9aa0ad;text-align:left;width:100%">Si tu cuenta muestra la partida de otro jugador: vuelve a poner tu nombre, tu ID, tu título de Creador y TODOS los objetos del juego.</small>
     <label style="width:100%;text-align:left">Monedas</label><input id="rsC" type="number" inputmode="numeric" value="16941">
@@ -1464,6 +1486,7 @@ async function openEvAdmin() {
   card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
   card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
   listReports(card); listBugs(card);
+  card.querySelector("#bkGo").onclick = () => listBackups(card);
   card.querySelector("#rsGo").onclick = async () => {
     const b = card.querySelector("#rsGo"), m = card.querySelector("#rsMsg");
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿SEGURO? TOCA OTRA VEZ"; return; }
@@ -1612,6 +1635,42 @@ function openBugReport() {
       pop.querySelector("#bgT").value = ""; setTimeout(() => { pop.style.display = "none"; }, 1800);
     } catch (e) { go.disabled = false; m.style.color = "#ff6b81"; m.textContent = "❌ No se pudo enviar (" + (e.code || "error") + ")"; }
   };
+}
+
+// Panel del Creador: buscar las copias de un jugador y restaurar una
+async function listBackups(card) {
+  const box = card.querySelector("#bkList"), pid = (card.querySelector("#bkId").value || "").replace(/\D/g, "");
+  if (pid.length !== 9) { box.innerHTML = `<small style="color:#ff6b81">Escribe el ID completo (9 dígitos).</small>`; return; }
+  box.innerHTML = `<small style="color:#9aa0ad">⏳ Buscando…</small>`;
+  try {
+    const pr = await getDoc(doc(db, "pids", pid));
+    if (!pr.exists()) { box.innerHTML = `<small style="color:#ff6b81">No existe ningún jugador con ese ID.</small>`; return; }
+    const uid = pr.data().uid;
+    const q = await getDocs(collection(db, "users", uid, "backups"));
+    const L = q.docs.map(d => { let sv = {}; try { sv = JSON.parse(d.data().save); } catch (e) {}
+      return { id: d.id, raw: d.data().save, name: sv.name || "Jugador", coins: sv.coins | 0, gems: sv.gems | 0, xp: sv.xp | 0, items: (sv.owned || []).length, best: sv.best | 0 }; })
+      .sort((a, b) => a.id < b.id ? 1 : -1);
+    if (!L.length) { box.innerHTML = `<small style="color:#9aa0ad">Este jugador todavía no tiene copias. Se crea una cada día que abre el juego.</small>`; return; }
+    const fmt = n => Number(n).toLocaleString("es");
+    box.innerHTML = L.map((b, i) => `<div class="ev" style="align-items:flex-start"><span style="text-align:left"><b>📅 ${evEsc(b.id)}</b> <small>· ${evEsc(b.name)}</small><br><small>🪙 ${fmt(b.coins)} · 💎 ${fmt(b.gems)} · ⭐ ${fmt(b.xp)} XP · 👕 ${b.items} prendas · 🏆 ${fmt(b.best)} m</small></span><button data-bk="${i}">Restaurar</button></div>`).join("");
+    box.querySelectorAll("[data-bk]").forEach(btn => btn.onclick = async () => {
+      if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "¿Seguro?"; return; }
+      btn.disabled = true; btn.textContent = "⏳";
+      const b = L[+btn.dataset.bk];
+      try {
+        const ref = doc(db, "users", uid);
+        await runTransaction(db, async tx => {
+          const sn = await tx.get(ref); const rev = sn.exists() ? (sn.data().rev || 0) : 0;
+          tx.set(ref, { save: b.raw, rev: rev + 1, restoredAt: serverTimestamp(), restoredFrom: b.id }, { merge: true });
+        });
+        await addDoc(collection(db, "mail", uid, "items"), { from: "Equipo Drip Dash", title: "💾 Recuperamos tu partida",
+          body: "Tu partida fue restaurada a como estaba el " + b.id + ". Si algo no se ve bien, usa el botón 🐞 Reportar un error en tu Perfil.",
+          rewards: [], createdAt: serverTimestamp(), by: curUid });
+        btn.textContent = "✓ Listo";
+        if (uid === curUid) { cloudToast("💾 Partida restaurada. Recargando…"); setTimeout(() => location.reload(), 1500); }
+      } catch (e) { btn.disabled = false; btn.textContent = "❌ " + (e.code || "error"); }
+    });
+  } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudo buscar (${evEsc(e.code || "error")}). ¿Publicaste las reglas nuevas?</small>`; }
 }
 
 // Panel del Creador: errores automáticos y reportes de fallos
