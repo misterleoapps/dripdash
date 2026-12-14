@@ -2686,6 +2686,13 @@ function updDots(){if(save.pendRk!=null){const pi=save.pendRk;save.pendRk=null;p
 for(const[sc,bk]of[['shop','bBackShop'],['pass','bBackPs'],['rank','bBackR'],['mail','bBackMail'],['miss','bBackM'],['event','bBackEv'],['prof','bBackP'],['ward','bBackW'],['find','bBackFd'],['lab','bBackLab']]){const s=$(sc),b=$(bk);if(!s||!b)continue;const t=document.createElement('button');t.className='topback';t.textContent='← VOLVER';t.onclick=()=>b.click();s.insertBefore(t,s.firstChild);}
 try{fixSuit(save.look);persist();}catch(e){}
 window.DDX={ITEMS,SUITS,BANS,PICS,byId,catOf,grantThing,payGems,suitLook,myLook,drawIcon,init3D,drawFront,avatar,esc,ask,showBanner,beep,persist,IDESC,get save(){return save}};
+window.DDRestoreCreator=o=>{const add=(k,ids)=>{const a=save[k]=save[k]||[];for(const id of ids)if(id&&!a.includes(id))a.push(id);};
+ save.name='MisterLeo';save.uid=String(o.pid);save.creator=true;save.founder=0;save.region=o.region||'Estados Unidos';save.banner='ml';save.pic='ml';
+ save.coins=Math.max(save.coins||0,o.coins||0);save.gems=Math.max(save.gems||0,o.gems||0);save.xp=Math.max(save.xp||0,o.xp||0);
+ add('owned',Object.values(ITEMS).flat().map(it=>it.id));add('ownedBans',BANS.filter(b=>b.req==='own'&&!['campeon','plata','bronce'].includes(b.id)).map(b=>b.id));
+ add('ownedPics',PICS.map(x=>x.id));add('ownedEmotes',EMOTES.map(x=>x.id));add('ownedTrails',TRAILS.map(x=>x.id));
+ ensurePass();save.pass.elite=true;save.mail=[];ensureWeek();save.week={id:save.week.id,best:0};if(o.look)save.look=Object.assign({},save.look,o.look);
+ persist();};
 window.DDR={get room(){return room},set room(v){room=v},get run(){return run},get state(){return state},renderSlots,startIntro,countdown,finishRoom,roverList,renderLB,show,me,ask,toMenu:()=>{room=null;toMenu()}};
 window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,renderInv,mailOpen:()=>!$('mail').classList.contains('hidden')};
 show('menu');
@@ -2693,8 +2700,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=40;
+window.DD_VER=41;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=40"></script>
+<script type="module" src="dd-firebase.js?v=41"></script>
 </body></html>

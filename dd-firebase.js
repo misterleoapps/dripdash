@@ -120,6 +120,17 @@ function getFlag(k) { try { return LS.getItem(k); } catch (e) { return null; } }
 // Cada guardado en la nube lleva un número de versión ("rev"). El celular recuerda
 // cuál fue la última versión que vio. Si la nube tiene una versión distinta, es que
 // otro celular/pestaña guardó después: entonces gana la nube y NUNCA se pisa.
+let pageOwner = getFlag("dd_uid");  // de quién es la partida que ESTA pestaña cargó en memoria
+let allowIdentity = false;          // solo para "Restaurar cuenta del Creador"
+// Si en OTRA pestaña se cambia de cuenta, esta pestaña tiene la partida vieja en memoria:
+// se congela y recarga para que nunca la guarde encima de la otra cuenta.
+window.addEventListener("storage", e => {
+  if (e.key === "dd_uid" && e.newValue && e.newValue !== pageOwner) {
+    frozen = true; synced = false; clearTimeout(pushTimer);
+    location.reload();
+  }
+});
+const pidOf = raw => { try { return String(JSON.parse(raw).uid || ""); } catch (e) { return ""; } };
 let dirtySeq = 0, frozen = false;   // frozen: ya decidimos recargar → el juego NO puede escribir su partida vieja
 const localRev = () => parseInt(getFlag("dd_rev") || "0", 10) || 0;
 
@@ -157,6 +168,9 @@ async function pushNow() {
       const sn = await tx.get(ref);
       const cloudRev = sn.exists() ? (sn.data().rev || 0) : 0;
       if (sn.exists() && cloudRev !== mine) { conflict = { save: sn.data().save, rev: cloudRev }; return; }
+      // Nunca guardar la partida de OTRO jugador (otro ID de 9 dígitos) encima de esta cuenta
+      const cp = sn.exists() ? pidOf(sn.data().save) : "", lp = pidOf(data);
+      if (cp && lp && cp !== lp && !allowIdentity) { conflict = { save: sn.data().save, rev: cloudRev }; return; }
       tx.set(ref, { save: data, rev: mine + 1, email: u?.email || null, name: u?.displayName || null, updatedAt: serverTimestamp() }, { merge: true });
     });
   } catch (e) {
@@ -164,6 +178,7 @@ async function pushNow() {
     cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
     return;
   }
+  allowIdentity = false;
   if (uid !== curUid) return;                          // cambió la sesión mientras tanto
   if (conflict) {                                      // otro dispositivo guardó después → gana la nube
     adoptCloud(uid, conflict.save, conflict.rev, "☁️ Cargando tu partida más reciente…");
@@ -189,6 +204,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && get
 
 async function syncOnLoginInner(uid) {
   const owner = getFlag("dd_uid");                     // de quién es la partida guardada en este celular
+  // Esta pestaña tiene en memoria la partida de otra cuenta (se cambió de cuenta en otra pestaña)
+  if (pageOwner && pageOwner !== uid && owner === uid) { frozen = true; synced = false; clearTimeout(pushTimer); safeReload(); return true; }
   let snap;
   try { snap = await getDoc(doc(db, "users", uid)); }
   catch (e) {
@@ -202,13 +219,13 @@ async function syncOnLoginInner(uid) {
     // Misma cuenta y misma versión que la nube → la partida del celular está al día
     if (owner === uid && localRev() === cloudRev) return false;
     // Cualquier otro caso (otro celular guardó después, otra cuenta, navegador nuevo) → gana la nube
-    if (!d.save) { setFlag("dd_uid", uid); setFlag("dd_rev", String(cloudRev)); return false; }
+    if (!d.save) { setFlag("dd_uid", uid); pageOwner = uid; setFlag("dd_rev", String(cloudRev)); return false; }
     if (adoptCloud(uid, d.save, cloudRev)) return true;
     return false;
   }
   if (!owner || owner === uid) {
     // Cuenta nueva y la partida de este celular es suya → se sube tal cual
-    setFlag("dd_uid", uid); setFlag("dd_rev", "0");
+    setFlag("dd_uid", uid); pageOwner = uid; setFlag("dd_rev", "0");
     return false;
   }
   // Cuenta nueva en un celular que tenía la partida de OTRA cuenta → empieza desde cero
@@ -1398,6 +1415,12 @@ async function openEvAdmin() {
     <small style="color:#9aa0ad;text-align:left;width:100%">Top 1, 2 y 3 del ranking Global reciben su banner por 7 días + Gemas Rojas en el buzón. Tu cuenta no participa.</small>
     <div class="row"><button class="btn" id="rkVer">VER GANADORES HOY</button><button class="btn" id="rkTest">MANDARME PRUEBA</button></div>
     <p id="rkMsg" style="margin:0;font-weight:800;white-space:pre-line;text-align:left;width:100%"></p>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#00f0ff">🛠️ Restaurar mi cuenta de Creador</b>
+    <small style="color:#9aa0ad;text-align:left;width:100%">Si tu cuenta muestra la partida de otro jugador: vuelve a poner tu nombre, tu ID, tu título de Creador y TODOS los objetos del juego.</small>
+    <label style="width:100%;text-align:left">Monedas</label><input id="rsC" type="number" inputmode="numeric" value="16941">
+    <label style="width:100%;text-align:left">Gemas Rojas</label><input id="rsG" type="number" inputmode="numeric" value="0">
+    <div class="row"><button class="btn" id="rsGo" style="background:#00a8b8;color:#001a1d">RESTAURAR</button></div>
+    <p id="rsMsg" style="margin:0;font-weight:800;text-align:left;width:100%"></p>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
   evPop.classList.remove("hide");
   const kSel = card.querySelector("#evK"), gIn = card.querySelector("#evG"), gL = card.querySelector("#evGL");
@@ -1406,6 +1429,22 @@ async function openEvAdmin() {
   card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
   card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
   listReports(card);
+  card.querySelector("#rsGo").onclick = async () => {
+    const b = card.querySelector("#rsGo"), m = card.querySelector("#rsMsg");
+    if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿SEGURO? TOCA OTRA VEZ"; return; }
+    b.disabled = true; m.style.color = "#c3c7d1"; m.textContent = "⏳ Restaurando…";
+    try {
+      const pr = await getDoc(doc(db, "profiles", curUid)); const P = pr.exists() ? pr.data() : {};
+      if (!P.pid) throw new Error("no encontré tu ID");
+      allowIdentity = true;
+      window.DDRestoreCreator({ pid: P.pid, region: P.region, look: P.look, xp: P.xp | 0,
+        coins: parseInt(card.querySelector("#rsC").value, 10) || 0, gems: parseInt(card.querySelector("#rsG").value, 10) || 0 });
+      clearTimeout(pushTimer); await pushNow();
+      if (getFlag("dd_dirty")) { allowIdentity = false; throw new Error("no se pudo guardar en la nube, intenta otra vez"); }
+      m.style.color = "#39ff88"; m.textContent = "✓ ¡Cuenta restaurada! Recargando…";
+      setTimeout(() => location.reload(), 1500);
+    } catch (e) { allowIdentity = false; b.disabled = false; m.style.color = "#ff6b81"; m.textContent = "❌ " + (e.message || e); }
+  };
   card.querySelector("#evNew").onclick = async () => {
     const msg = card.querySelector("#evMsg"), t = card.querySelector("#evT").value.trim().toUpperCase(),
       [kind, ref] = card.querySelector("#evP").value.split(":"), price = Math.max(1, Math.min(100000, parseInt(card.querySelector("#evG").value, 10) || 0)),
