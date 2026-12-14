@@ -1419,6 +1419,8 @@ ecss.textContent = `
 #ddEvPop input,#ddEvPop select,#ddEvPop textarea{width:100%;font:700 16px Barlow,sans-serif;padding:10px;border-radius:12px;border:2px solid rgba(255,255,255,.2);background:#171a22;color:#fff}
 #ddEvPop .ev{width:100%;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;text-align:left}
 #ddEvPop .ev span{flex:1}
+#ddEvPop .ddX{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font:900 20px Barlow,sans-serif;line-height:38px;padding:0;z-index:5}
+#ddEvPop .nwImg{width:100%;max-height:260px;object-fit:cover;border-radius:12px;display:block}
 #ddEvPop .ev button{border:0;border-radius:10px;padding:8px 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,80,100,.6)}`;
 document.head.appendChild(ecss);
 const evPop = document.createElement("div"); evPop.id = "ddEvPop"; evPop.className = "hide"; evPop.innerHTML = `<div class="card"></div>`;
@@ -1994,17 +1996,19 @@ async function loadNews() {
   const sn = seenNews(), dot = document.getElementById("dNews");
   if (dot) dot.classList.toggle("hidden", !window.DDNEWS.some(n => !sn.includes(n.id)));
 }
-const newsCard = n => `<div class="ev" style="align-items:flex-start;border-left:4px solid ${evEsc(n.color || "#7b2ff7")}"><span style="font-size:28px;flex:none">${evEsc(n.emoji || "📢")}</span><span><b>${evEsc(n.title)}</b><br><small style="color:#c3c7d1;white-space:pre-line">${evEsc(n.body)}</small></span></div>`;
+const nwImgOk = u => typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(u);
+const newsCard = n => `<div class="ev" style="flex-direction:column;align-items:stretch;border-left:4px solid ${evEsc(n.color || "#7b2ff7")}">${nwImgOk(n.img) ? `<img class="nwImg" src="${n.img}" alt="">` : ""}<div style="display:flex;gap:8px;align-items:flex-start"><span style="font-size:28px;flex:none">${evEsc(n.emoji || "📢")}</span><span><b>${evEsc(n.title)}</b><br><small style="color:#c3c7d1;white-space:pre-line">${evEsc(n.body)}</small></span></div></div>`;
+const xBtn = `<button class="ddX" aria-label="Cerrar">✕</button>`;
 async function openNews() {
   const card = evPop.querySelector(".card");
   card.style.boxShadow = "0 0 0 2px rgba(123,47,247,.7) inset, 0 0 24px rgba(123,47,247,.35)";
-  card.innerHTML = `<h2 style="color:#b99bff">📢 ANUNCIOS</h2>
+  card.style.position = "relative";
+  card.innerHTML = `${xBtn}<h2 style="color:#b99bff">📢 ANUNCIOS</h2>
     <button class="ev" id="nwInfl" style="border:2px solid #ffd54a;background:linear-gradient(135deg,rgba(255,213,74,.18),rgba(255,43,214,.14));color:#fff;cursor:pointer">
       <span style="font-size:34px;flex:none">🎬</span><span><b style="font-size:16px;color:#ffd54a">¿Quieres ser influencer de Drip Dash?</b><br><small style="color:#e6e8ee">Si haces videos en TikTok, YouTube o Instagram, aplica aquí. Los influencers oficiales llevan la ✔ dorada, reciben Gemas Rojas y tienen los trajes nuevos antes que nadie.</small><br><small id="nwSt" style="font-weight:800;color:#39ff88"></small></span></button>
-    <div id="nwList" style="width:100%;display:flex;flex-direction:column;gap:8px"><small style="color:#9aa0ad">Cargando…</small></div>
-    <div class="row"><button class="btn" id="nwX">CERRAR</button></div>`;
+    <div id="nwList" style="width:100%;display:flex;flex-direction:column;gap:8px"><small style="color:#9aa0ad">Cargando…</small></div>`;
   evPop.classList.remove("hide");
-  card.querySelector("#nwX").onclick = closeEv;
+  card.querySelector(".ddX").onclick = closeEv;
   card.querySelector("#nwInfl").onclick = openInflForm;
   await loadNews();
   const box = card.querySelector("#nwList");
@@ -2021,12 +2025,13 @@ async function newsOnEntry() {
   if (!L.length || !evPop.classList.contains("hide") || (menu && menu.classList.contains("hidden"))) return;
   const card = evPop.querySelector(".card"), n = L[0];
   card.style.boxShadow = `0 0 0 2px ${n.color || "#7b2ff7"} inset, 0 0 28px ${n.color || "#7b2ff7"}66`;
-  card.innerHTML = `<small style="font-weight:900;letter-spacing:2px;color:#b99bff">📢 ANUNCIO</small><div style="font-size:54px;line-height:1">${evEsc(n.emoji || "📢")}</div>
-    <h2 style="color:#fff;font-size:20px">${evEsc(n.title)}</h2><p style="margin:0;color:#e6e8ee;font-weight:600;white-space:pre-line">${evEsc(n.body)}</p>
-    <div class="row"><button class="btn main" id="nwOk" style="background:linear-gradient(90deg,#7b2ff7,#00a8ff)">ENTENDIDO</button>${L.length > 1 ? `<button class="btn" id="nwAll">VER TODOS (${L.length})</button>` : ""}</div>`;
+  card.style.position = "relative";
+  card.innerHTML = `${xBtn}<small style="font-weight:900;letter-spacing:2px;color:#b99bff">📢 ANUNCIO</small>${nwImgOk(n.img) ? `<img class="nwImg" src="${n.img}" alt="">` : `<div style="font-size:54px;line-height:1">${evEsc(n.emoji || "📢")}</div>`}
+    <h2 style="color:#fff;font-size:20px">${nwImgOk(n.img) ? evEsc(n.emoji || "📢") + " " : ""}${evEsc(n.title)}</h2><p style="margin:0;color:#e6e8ee;font-weight:600;white-space:pre-line">${evEsc(n.body)}</p>
+    ${L.length > 1 ? `<div class="row"><button class="btn" id="nwAll">VER TODOS (${L.length})</button></div>` : ""}`;
   evPop.classList.remove("hide");
   markSeen([n.id]);
-  card.querySelector("#nwOk").onclick = () => { closeEv(); setTimeout(newsOnEntry, 400); };
+  card.querySelector(".ddX").onclick = () => { closeEv(); setTimeout(newsOnEntry, 400); };
   const all = card.querySelector("#nwAll"); if (all) all.onclick = () => { markSeen(L.map(x => x.id)); openNews(); };
 }
 let newsStarted = false;
@@ -2124,6 +2129,9 @@ function setupNewsAdmin(card) {
   box.innerHTML = `<label>Ícono</label><select id="nwE">${NEWS_EMO.map(e => `<option>${e}</option>`).join("")}</select>
     <label>Título</label><input id="nwT" maxlength="40" placeholder="Ej: ¡Nuevo traje Fugitivo Rojo!">
     <label>Mensaje</label><textarea id="nwB" rows="3" maxlength="300" placeholder="Lo que quieres que lean todos los jugadores"></textarea>
+    <label>Imagen (opcional)</label>
+    <input id="nwI" type="file" accept="image/*" style="font-size:13px">
+    <div id="nwIP" style="display:none;width:100%;position:relative"><img id="nwIPi" class="nwImg" alt=""><button id="nwIX" style="position:absolute;top:6px;right:6px;border-radius:50%;width:32px;height:32px;padding:0">✕</button></div>
     <label>Color</label><select id="nwC">${EV_COLORS.map((c, i) => `<option value="${c}">${["Rosa neón", "Azul", "Naranja", "Verde", "Dorado", "Morado", "Rojo"][i]}</option>`).join("")}</select>
     <label>Cuánto tiempo se ve</label><select id="nwD">${[1, 3, 7, 14, 30].map(d => `<option value="${d}"${d === 7 ? " selected" : ""}>${d} ${d === 1 ? "día" : "días"}</option>`).join("")}</select>
     <label style="display:flex;gap:8px;align-items:center;color:#e6e8ee"><input id="nwP" type="checkbox" checked style="width:22px;height:22px;flex:none;margin:0"><span>Mostrarlo en grande al entrar al juego</span></label>
@@ -2138,6 +2146,24 @@ function setupNewsAdmin(card) {
       b.disabled = true; try { await deleteDoc(doc(db, "news", b.dataset.del)); } catch (e) {} list();
     });
   };
+  let img = "";
+  const prev = box.querySelector("#nwIP"), prevI = box.querySelector("#nwIPi"), fin = box.querySelector("#nwI");
+  box.querySelector("#nwIX").onclick = () => { img = ""; fin.value = ""; prev.style.display = "none"; };
+  fin.onchange = () => {
+    const f = fin.files && fin.files[0]; if (!f) return;
+    const m = box.querySelector("#nwMsg"); m.style.color = "#c3c7d1"; m.textContent = "⏳ Preparando imagen…";
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => {
+      let w = im.naturalWidth, h = im.naturalHeight; const k = Math.min(1, 900 / w, 1100 / h); w = Math.round(w * k); h = Math.round(h * k);
+      const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#10121c"; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+      let q = 0.8, d = c.toDataURL("image/jpeg", q); while (d.length > 650000 && q > 0.35) { q -= 0.1; d = c.toDataURL("image/jpeg", q); }
+      URL.revokeObjectURL(url);
+      if (d.length > 700000) { m.style.color = "#ff6b81"; m.textContent = "La imagen es muy pesada, prueba con otra."; return; }
+      img = d; prevI.src = d; prev.style.display = "block"; m.textContent = "";
+    };
+    im.onerror = () => { m.style.color = "#ff6b81"; m.textContent = "No se pudo leer esa imagen."; };
+    im.src = url;
+  };
   box.querySelector("#nwGo").onclick = async () => {
     const m = box.querySelector("#nwMsg"), t = box.querySelector("#nwT").value.trim(), body = box.querySelector("#nwB").value.trim();
     if (!t || !body) { m.style.color = "#ff6b81"; m.textContent = "Escribe el título y el mensaje."; return; }
@@ -2145,9 +2171,9 @@ function setupNewsAdmin(card) {
     try {
       const now = Date.now();
       await addDoc(collection(db, "news"), { title: t, body, emoji: box.querySelector("#nwE").value, color: box.querySelector("#nwC").value,
-        popup: box.querySelector("#nwP").checked, start: now, end: now + (parseInt(box.querySelector("#nwD").value, 10) || 7) * 864e5, by: curUid, createdAt: serverTimestamp() });
+        popup: box.querySelector("#nwP").checked, img, start: now, end: now + (parseInt(box.querySelector("#nwD").value, 10) || 7) * 864e5, by: curUid, createdAt: serverTimestamp() });
       m.style.color = "#39ff88"; m.textContent = "✓ ¡Publicado! Ya lo ven todos en 📢 Anuncios.";
-      box.querySelector("#nwT").value = ""; box.querySelector("#nwB").value = ""; list();
+      box.querySelector("#nwT").value = ""; box.querySelector("#nwB").value = ""; img = ""; fin.value = ""; prev.style.display = "none"; list();
     } catch (e) { m.style.color = "#ff6b81"; m.textContent = "❌ No se pudo publicar (" + (e.code || "error") + "). ¿Publicaste las reglas nuevas?"; }
   };
   list();
