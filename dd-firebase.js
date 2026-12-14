@@ -1073,7 +1073,10 @@ vcss.textContent = `
 #ddVPanel .r.talk span{color:#39ff88}
 #ddVPanel .r button{border:0;border-radius:18px;min-height:34px;padding:0 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.1)}
 #ddVAuto{background:#ff7a1a!important}
-#ddVoice.menu{bottom:calc(150px + env(safe-area-inset-bottom))}
+#ddVoice.menu{top:calc(250px + env(safe-area-inset-top));bottom:auto;left:auto;right:6px;align-items:flex-end;flex-direction:column-reverse}
+#ddVoice.menu #ddVRow{flex-direction:column;gap:6px}
+#ddVoice.menu .vb{width:34px;height:34px;font-size:15px;line-height:34px}
+#ddVoice.menu #ddVMic.off::after{left:7px;right:7px}
 #ddVoice.top{top:calc(104px + env(safe-area-inset-top));bottom:auto;left:auto;right:8px;align-items:flex-end;flex-direction:column-reverse}
 #ddVoice.top #ddVRow{flex-direction:column;gap:8px}`;
 document.head.appendChild(vcss);
@@ -1124,6 +1127,11 @@ function renderVoice(onlySpk) {
     }).join("");
   panel.querySelectorAll("[data-lm]").forEach(b => b.onclick = () => muteLocal(b.dataset.lm));
   panel.querySelectorAll("[data-hm]").forEach(b => b.onclick = () => muteForAll(b.dataset.hm));
+  if (inSq) {
+    panel.insertAdjacentHTML("beforeend", `<div class="r" style="margin-top:4px"><button id="ddVSqOpen" style="flex:1">🤝 Mi escuadra</button><button id="ddVSqLeave" style="flex:1;color:#ff6b81">🚪 Salir</button></div>`);
+    panel.querySelector("#ddVSqOpen").onclick = () => { panel.classList.add("hide"); openSquadPop(); };
+    panel.querySelector("#ddVSqLeave").onclick = () => { panel.classList.add("hide"); window.DDSq.leave(); };
+  }
 }
 
 // Invitaciones que me llegan

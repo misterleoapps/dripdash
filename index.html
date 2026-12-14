@@ -99,6 +99,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .avbox{position:relative;width:min(100%,190px);aspect-ratio:360/460}.avbox #mAv{width:100%}
 .avbox #sqCv{position:absolute;top:0;left:-33.333%;width:166.667%;height:100%;z-index:0;pointer-events:none;aspect-ratio:auto}
 #sqLab{position:absolute;inset:0;z-index:2;pointer-events:none}
+#sqLab .sqb{position:absolute;transform:translateX(-50%);pointer-events:auto;cursor:pointer}#sqLab .sqn .tag{display:inline-block}
 #sqLab .sqn{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;text-align:center;white-space:nowrap;cursor:pointer}
 #sqLab .sqn b{display:block;font:800 10px Barlow,sans-serif;color:#fff;text-shadow:0 1px 3px #000;max-width:84px;overflow:hidden;text-overflow:ellipsis}
 #sqLab .sqn .tag{font-size:8px;padding:1px 4px;margin:1px}
@@ -1751,10 +1752,10 @@ const SQX=[[-135,0.86],[135,0.86]];let sqSig='';
 function renderSqLab(){const L=$('sqLab');if(!L)return;const S=window.DDSQV||{others:[]},mem=S.others||[],on=SRV&&!!window.DD_USER&&!room;
  const sig=JSON.stringify([on,mem.map(m=>[m.pid,m.name,m.hide,m.founder,m.verified,m.creator,m.lead,m.xp,m.look&&m.look.mask,m.look&&m.look.shirt])]);if(sig===sqSig)return;sqSig=sig;
  const U=460/2.15;let h='';if(on)for(let i=0;i<2;i++){const[dx,sc]=SQX[i],m=mem[i],x=(300+dx)/600*166.667-33.333;
-  if(m){const top=(460-U*0.1-(1-sc)*18-2.02*U*sc)/460*100;const tg=tagList(Object.assign({},m,{look:m.look||{}})).filter(t=>!m.hide.includes(t[0])).slice(0,2).map(t=>t[1]).join('');
-   h+=`<div class="sqn" data-pid="${esc(m.pid)}" style="left:${x}%;top:${top}%"><b class="${m.creator?'gname':''}">${esc(m.name)}${m.verified?VCHK:''}</b>${m.lead?'<span class="tag gold">LÍDER</span>':''}<div>${tg}</div></div>`;}
+  if(m){const top=(460-U*0.1-(1-sc)*18-2.02*U*sc)/460*100;const PRI={creator:0,verified:1,founder:2,tester:3};const tg=tagList(Object.assign({},m,{look:m.look||{}})).filter(t=>!m.hide.includes(t[0])).sort((a,b)=>(PRI[a[0]]??9)-(PRI[b[0]]??9)).slice(0,3).map(t=>t[1]).join('');const bh=2.02*U*sc/460*100,bw=0.62*U*sc/600*166.667;
+   h+=`<div class="sqn" data-pid="${esc(m.pid)}" style="left:${x}%;top:${top}%"><b class="${m.creator?'gname':''}">${esc(m.name)}${m.verified?VCHK:''}</b>${m.lead?'<span class="tag gold">LÍDER</span>':''}<div>${tg}</div></div><div class="sqb" data-pid="${esc(m.pid)}" style="left:${x}%;top:${top}%;width:${bw}%;height:${bh}%"></div>`;}
   else h+=`<button class="sqp" style="left:${x}%;top:62%" aria-label="Invitar a un amigo a tu escuadra">+</button>`;}
- L.innerHTML=h;L.querySelectorAll('.sqn').forEach(el=>el.onclick=()=>{if(el.dataset.pid)openPlayerPop(el.dataset.pid);});L.querySelectorAll('.sqp').forEach(el=>el.onclick=()=>window.DDSq&&window.DDSq.openInvite());}
+ L.innerHTML=h;L.querySelectorAll('.sqn,.sqb').forEach(el=>el.onclick=()=>{if(el.dataset.pid)openPlayerPop(el.dataset.pid);});L.querySelectorAll('.sqp').forEach(el=>el.onclick=()=>window.DDSq&&window.DDSq.openInvite());}
 setInterval(renderSqLab,600);
 {const t0=performance.now();let last=0;const sl=now=>{requestAnimationFrame(sl);const cv=$('sqCv');if(!cv)return;const mem=(window.DDSQV&&window.DDSQV.others)||[];
  if(state!=='menu'||$('menu').classList.contains('hidden')||!R3||!mem.length){if(cv._has){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv._has=0;}return;}
@@ -2793,8 +2794,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=77;
+window.DD_VER=78;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=77"></script>
+<script type="module" src="dd-firebase.js?v=78"></script>
 </body></html>
