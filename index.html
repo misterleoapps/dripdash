@@ -178,7 +178,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">🎵 MÚSICA</h2><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
   <button class="season" id="mSeason"><span>🔥 TEMPORADA 1 · CIUDAD DE FUEGO</span><small id="mSeasonT"></small></button>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
-  <button class="season" id="mNews" style="background:linear-gradient(90deg,rgba(123,47,247,.92),rgba(0,168,255,.88));box-shadow:0 0 16px rgba(123,47,247,.5)"><span>📢 ANUNCIOS</span><small>Novedades · 🎬 Influencers</small></button>
+  <button class="season" id="mNews" style="position:relative;background:linear-gradient(90deg,rgba(123,47,247,.92),rgba(0,168,255,.88));box-shadow:0 0 16px rgba(123,47,247,.5)"><span>📢 ANUNCIOS</span><small>Novedades · 🎬 Influencers</small><i class="dot hidden" id="dNews"></i></button>
   <div class="stage">
     <div class="side">
       <button class="nb" id="bPass" style="--nc:#c13bd6;font-size:9.5px;line-height:1.05;text-align:center;gap:2px;background:linear-gradient(160deg,rgba(193,59,214,.35),rgba(10,12,30,.85))"><i class="ic" style="font-size:21px">🔥</i>Pase de<br>Temporada<i class="dot hidden" id="dPass"></i></button>
@@ -602,7 +602,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <div class="list" id="mailList"></div>
   <div class="adm hidden" id="mailAdmin" style="width:100%;max-width:520px">
     <b class="gname">👑 Enviar regalo</b>
-    <label style="font-weight:800;font-size:13px;color:#c3c7d1">Enviar a</label><select id="maTo" aria-label="A quién enviar"><option value="all">👥 Todos los jugadores</option><option value="one">👤 Un jugador (por ID)</option></select>
+    <label style="font-weight:800;font-size:13px;color:#c3c7d1">Enviar a</label><select id="maTo" aria-label="A quién enviar"><option value="all">👥 Todos los jugadores</option><option value="one">👤 Un jugador (por ID)</option><option value="infl">🎬 Todos los influencers</option></select>
     <input id="maId" class="hidden" inputmode="numeric" maxlength="12" placeholder="ID del jugador (ej: 123456789)">
     <div id="maFound" class="hidden"></div>
     <label style="font-weight:800;font-size:13px;color:#c3c7d1">Firmado por</label><select id="maF" aria-label="Quién firma el mensaje"><option value="c">👑 Mister Leo · Creador</option><option value="t">Equipo Drip Dash</option></select>
@@ -2596,12 +2596,12 @@ function renderFound(){const uid=$('maId').value.replace(/\D/g,''),el=$('maFound
  el.innerHTML=`<div class="mis" style="align-items:center;border:1px solid rgba(57,255,136,.45)"><canvas id="maFc" width="112" height="112" style="width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2a2160,#0b0c1e);flex:none"></canvas><div><b class="${p.creator?'gname':''}">${p.creator?'':''}${esc(p.name)}${p.verified?VCHK:''}</b><br><small>${rankOf(p.xp).name} · 📍 ${esc(p.region)} · ID ${uid}</small><div>${p.creator?'<span class="tag creator">CREADOR</span>':''}${p.founder||p.creator?`<span class="tag gold">FUNDADOR #${String(p.creator?0:p.founder).padStart(3,'0')}</span>`:''}${p.verified?'<span class="tag infl">🎬 INFLUENCER</span>':''}</div><small style="color:#39ff88;font-weight:800">✓ Jugador encontrado${p.self?' (eres tú)':''}</small></div></div>`;
  const cv=$('maFc');if(p.self)drawPicTo(cv,g=>{const u=cv.height*0.9;drawFront(g,cv.width/2,cv.height*0.5+1.42*u,u,myLook())});else{const pc=PICS.find(x=>x.id===p.pic);if(pc)drawIcon(cv.getContext('2d'),cv.width,cv.height,pc);}}
 $('maId').addEventListener('input',renderFound);
-$('maTo').onchange=()=>{const one=$('maTo').value==='one';$('maId').classList.toggle('hidden',!one);$('maFound').classList.toggle('hidden',!one);if(one)renderFound();$('maSend').textContent=one?'📤 ENVIAR AL JUGADOR':'📤 ENVIAR A TODOS';$('maMsg').classList.add('hidden');};
+$('maTo').onchange=()=>{const one=$('maTo').value==='one';$('maId').classList.toggle('hidden',!one);$('maFound').classList.toggle('hidden',!one);if(one)renderFound();$('maSend').textContent=one?'📤 ENVIAR AL JUGADOR':$('maTo').value==='infl'?'📤 ENVIAR A LOS INFLUENCERS':'📤 ENVIAR A TODOS';$('maMsg').classList.add('hidden');};
 $('maSend').onclick=()=>{const to=$('maTo').value,uid=$('maId').value.replace(/\D/g,''),mm=$('maMsg');mm.classList.remove('hidden');
  if(to==='one'&&!/^\d{6,12}$/.test(uid)){mm.style.color='#ff6b6b';mm.textContent='Escribe un ID válido (solo números). Cada jugador ve su ID en su Perfil.';beep(150,0.12);return}
  if(window.DDSend&&window.DD_ADMIN){const t=$('maT').value.trim()||'¡Regalo para todos!',bd=$('maB').value.trim()||'Gracias por jugar Drip Dash. Aquí tienes un regalo del creador.',c=Math.max(0,Math.min(100000,parseInt($('maC').value,10)||0)),gm=Math.max(0,Math.min(100000,parseInt($('maG').value,10)||0)),sel=$('maI').value,rw=[];if(c>0)rw.push({t:'coins',v:c});if(gm>0)rw.push({t:'gems',v:gm});if(sel){const[tt,id]=sel.split(':');if(tt==='suit'){const su=SUITS.find(x=>x.id===id);if(su)for(const it of su.items)rw.push({t:'item',id:it});}else rw.push({t:tt,id});}
   mm.style.color='#c3c7d1';mm.textContent='⏳ Enviando…';$('maSend').disabled=true;
-  window.DDSend({to,pid:uid,from:$('maF').value==='t'?'Equipo Drip Dash':'👑 Mister Leo · Creador',title:t,body:bd,rewards:rw}).then(r=>{mm.style.color='#39ff88';mm.textContent=to==='one'?'✓ Enviado al buzón de '+r.name+' (ID '+uid+').':'✓ Enviado al buzón de todos los jugadores.';$('maT').value='';$('maB').value='';beep(988,0.1,'triangle');showBanner('📤 ENVIADO');}).catch(e=>{mm.style.color='#ff6b6b';mm.textContent='❌ '+(e&&e.message||'No se pudo enviar');beep(150,0.12);}).finally(()=>{$('maSend').disabled=false;});
+  window.DDSend({to,pid:uid,from:$('maF').value==='t'?'Equipo Drip Dash':'👑 Mister Leo · Creador',title:t,body:bd,rewards:rw}).then(r=>{mm.style.color='#39ff88';mm.textContent=to==='one'?'✓ Enviado al buzón de '+r.name+' (ID '+uid+').':to==='infl'?'✓ Enviado a '+r.name+'.':'✓ Enviado al buzón de todos los jugadores.';$('maT').value='';$('maB').value='';beep(988,0.1,'triangle');showBanner('📤 ENVIADO');}).catch(e=>{mm.style.color='#ff6b6b';mm.textContent='❌ '+(e&&e.message||'No se pudo enviar');beep(150,0.12);}).finally(()=>{$('maSend').disabled=false;});
   return}
  const fp=to==='one'?findPlayer(uid):null;if(to==='one'&&!fp){mm.style.color='#ff6b6b';mm.textContent='No se encontró ningún jugador con ese ID. Revísalo antes de enviar.';beep(150,0.12);return}
  if(to==='one'&&!fp.self){mm.style.color='#39ff88';mm.textContent='✓ Regalo enviado a '+fp.name+' (ID '+uid+'). (Demo: con el servidor le llegará a su buzón.)';$('maT').value='';$('maB').value='';beep(988,0.1,'triangle');return}
@@ -2789,8 +2789,7 @@ function renderShop(){shopTab(shTab);const d=shopDay(),now=new Date(),tm=new Dat
  $('ofE').onclick=()=>{if(!save.pass.elite)show('buy')};
  $('ofN').onclick=()=>{if(!save.noAds)payReal('2.99','Premios sin anuncios','Recibes al instante los premios de los anuncios (revivir, caja de estilo diaria y más) sin tener que verlos. Pago único.',()=>{save.noAds=true;showBanner('⚡ ACTIVADO');});};
  colBans($('shColB'));colPics($('shColP'),myLook());const CODES={LEO:'MisterLeo',LUNA:'Luna_Star'};
- $('shOff').insertAdjacentHTML('beforeend',`<div class="bnd" style="flex-wrap:wrap;border-color:rgba(0,194,255,.5)"><div style="font-size:32px">🎟️</div><div style="flex:1;min-width:150px"><b>Código de creador</b><br><small>${save.supportCode?`Apoyando a: <b style="color:#00c2ff">${esc(save.supportCode)}</b> ${VCHK} · parte de tus compras le llega a tu creador`:'Escribe el código de tu influencer favorito para apoyarlo con tus compras'}</small></div><input id="ccIn" maxlength="12" placeholder="Ej: LEO" style="font:700 16px Barlow,sans-serif;padding:8px;border-radius:10px;border:2px solid rgba(255,255,255,.2);background:#171a22;color:#fff;width:100px;text-transform:uppercase"><button id="ccB">APOYAR</button></div>`);
- $('ccB').onclick=async()=>{const v=$('ccIn').value.trim().toUpperCase();if(!CODES[v]&&v&&window.DDCheckCode){try{const nm=await window.DDCheckCode(v);if(nm)CODES[v]=nm;}catch(e){}}if(CODES[v]){save.supportCode=v;persist();beep(1200,0.15,'triangle');showBanner('✔ APOYANDO A '+v);renderShop();}else ask('<b>Código no encontrado</b><p>Revisa que esté bien escrito. Demo: prueba con LEO o LUNA.</p>','ENTENDIDO',null);};
+ /* código de creador desactivado: los influencers no usan códigos */
 }
 {const cl=now=>{requestAnimationFrame(cl);if($('shop').classList.contains('hidden')||!window._conjL)return;for(const cv of document.querySelectorAll('#shConj canvas[data-cj]')){const L=window._conjL[+cv.dataset.cj];if(!L)continue;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);if(init3D())drawFront(g,cv.width/2,cv.height-u*0.12,u,L,t*0.7,{idle:t});else avatar(cv,L);}};requestAnimationFrame(cl);}
 {const sl=now=>{requestAnimationFrame(sl);if($('shop').classList.contains('hidden')||!R3||!shFeatL)return;const cv=$('shFc');if(!cv)return;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.12,u,shFeatL,t*0.7,{idle:t});};requestAnimationFrame(sl);}
@@ -2820,7 +2819,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=87;
+window.DD_VER=88;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>

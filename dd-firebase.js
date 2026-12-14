@@ -367,6 +367,13 @@ window.DDSend = async ({ to, pid, from, title, body, rewards }) => {
     if (target.id === curUid) checkMail();
     return { name: target.data().name || "jugador" };
   }
+  if (to === "infl") {
+    const q = await getDocs(query(collection(db, "grants"), where("influencer", "==", true), limit(500)));
+    if (q.empty) throw new Error("Todavía no hay influencers aprobados.");
+    await Promise.all(q.docs.map(d => addDoc(collection(db, "mail", d.id, "items"), msg)));
+    if (q.docs.some(d => d.id === curUid)) checkMail();
+    return { name: q.size + (q.size === 1 ? " influencer" : " influencers") };
+  }
   await addDoc(collection(db, "broadcast"), msg);
   checkMail();
   return { name: "todos" };
@@ -1705,7 +1712,10 @@ async function openEvAdmin() {
     <div class="row"><button class="btn" id="rsGo" style="background:#00a8b8;color:#001a1d">RESTAURAR</button></div>
     <p id="rsMsg" style="margin:0;font-weight:800;text-align:left;width:100%"></p>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🐞 Errores y fallos del juego</b><div id="bugList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
-    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🎬 Solicitudes de influencer</b><div id="inflList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#b99bff">📢 Anuncios para todos</b><small style="color:#9aa0ad;text-align:left;width:100%">Salen en la sección 📢 Anuncios del menú y, si quieres, en grande al entrar al juego.</small><div id="nwAdm" style="width:100%;display:flex;flex-direction:column;gap:6px;align-items:stretch"></div>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🎬 Solicitudes de influencer</b><small style="color:#9aa0ad;text-align:left;width:100%">Al aprobar, le llega su ✔ dorada y estas Gemas Rojas de bienvenida. Para darles los trajes nuevos antes que nadie, usa tu 📬 Buzón → "🎬 Todos los influencers".</small>
+    <label style="width:100%;text-align:left">Gemas Rojas de bienvenida</label><input id="inflGems" type="number" inputmode="numeric" min="0" max="100000" value="300">
+    <div id="inflList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
   evPop.classList.remove("hide");
   const kSel = card.querySelector("#evK"), gIn = card.querySelector("#evG"), gL = card.querySelector("#evGL");
@@ -1713,7 +1723,7 @@ async function openEvAdmin() {
   card.querySelector("#evX").onclick = closeEv;
   card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
   card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
-  listReports(card); listBugs(card); listInflApps(card);
+  listReports(card); listBugs(card); listInflApps(card); setupNewsAdmin(card);
   card.querySelector("#bkGo").onclick = () => listBackups(card);
   card.querySelector("#rsGo").onclick = async () => {
     const b = card.querySelector("#rsGo"), m = card.querySelector("#rsMsg");
@@ -1970,30 +1980,58 @@ window.DD_DB = db;
 
 
 // ---------- 📢 Anuncios + 🎬 Solicitudes de influencer ----------
-// inflApps/{uid}: una solicitud por cuenta · codes/{CODIGO}: códigos de creador activos (solo el Creador los crea)
+// news/{id}: anuncios del Creador (todos los leen) · inflApps/{uid}: una solicitud por cuenta
 const INFL_PLAT = { tiktok: "🎵 TikTok", youtube: "▶️ YouTube", instagram: "📸 Instagram" };
-const NEWS = [
-  { e: "🎭", t: "Nuevas máscaras de teatro", d: "Máscara Comedia y Máscara Tragedia ya están en la Tienda (Premium) a 💎200 por tiempo limitado. Después subirán a 💎300." },
-  { e: "🎄", t: "Evento de Navidad", d: "Junta regalos en la carrera y cámbialos por premios del evento antes de que termine." }
-];
-window.DDCheckCode = async code => {
-  const c = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); if (!c) return null;
-  const r = await getDoc(doc(db, "codes", c)); return r.exists() ? (r.data().name || c) : null;
-};
+const NEWS_EMO = ["📢", "🔥", "🎁", "🎭", "🦹", "💎", "🏆", "🎄", "⚠️", "🛠️"];
+window.DDNEWS = [];
+const seenNews = () => { try { return JSON.parse(localStorage.getItem("dd_news_seen") || "[]"); } catch (e) { return []; } };
+const markSeen = ids => { try { const s = new Set(seenNews()); ids.forEach(i => s.add(i)); localStorage.setItem("dd_news_seen", JSON.stringify([...s].slice(-200))); } catch (e) {} };
+async function loadNews() {
+  try {
+    const q = await getDocs(query(collection(db, "news"), where("end", ">", Date.now())));
+    window.DDNEWS = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((x, y) => (y.start || 0) - (x.start || 0));
+  } catch (e) { console.warn("[DripDash] anuncios:", e.code || e); }
+  const sn = seenNews(), dot = document.getElementById("dNews");
+  if (dot) dot.classList.toggle("hidden", !window.DDNEWS.some(n => !sn.includes(n.id)));
+}
+const newsCard = n => `<div class="ev" style="align-items:flex-start;border-left:4px solid ${evEsc(n.color || "#7b2ff7")}"><span style="font-size:28px;flex:none">${evEsc(n.emoji || "📢")}</span><span><b>${evEsc(n.title)}</b><br><small style="color:#c3c7d1;white-space:pre-line">${evEsc(n.body)}</small></span></div>`;
 async function openNews() {
   const card = evPop.querySelector(".card");
   card.style.boxShadow = "0 0 0 2px rgba(123,47,247,.7) inset, 0 0 24px rgba(123,47,247,.35)";
   card.innerHTML = `<h2 style="color:#b99bff">📢 ANUNCIOS</h2>
     <button class="ev" id="nwInfl" style="border:2px solid #ffd54a;background:linear-gradient(135deg,rgba(255,213,74,.18),rgba(255,43,214,.14));color:#fff;cursor:pointer">
-      <span style="font-size:34px;flex:none">🎬</span><span><b style="font-size:16px;color:#ffd54a">¿Quieres ser influencer de Drip Dash?</b><br><small style="color:#e6e8ee">Si haces videos en TikTok, YouTube o Instagram, aplica aquí. Los influencers oficiales llevan la ✔ dorada, banner e imagen Estrella exclusivos y su propio código de creador.</small><br><small id="nwSt" style="font-weight:800;color:#39ff88"></small></span></button>
-    ${NEWS.map(n => `<div class="ev"><span style="font-size:28px;flex:none">${n.e}</span><span><b>${evEsc(n.t)}</b><br><small style="color:#c3c7d1">${evEsc(n.d)}</small></span></div>`).join("")}
+      <span style="font-size:34px;flex:none">🎬</span><span><b style="font-size:16px;color:#ffd54a">¿Quieres ser influencer de Drip Dash?</b><br><small style="color:#e6e8ee">Si haces videos en TikTok, YouTube o Instagram, aplica aquí. Los influencers oficiales llevan la ✔ dorada, reciben Gemas Rojas y tienen los trajes nuevos antes que nadie.</small><br><small id="nwSt" style="font-weight:800;color:#39ff88"></small></span></button>
+    <div id="nwList" style="width:100%;display:flex;flex-direction:column;gap:8px"><small style="color:#9aa0ad">Cargando…</small></div>
     <div class="row"><button class="btn" id="nwX">CERRAR</button></div>`;
   evPop.classList.remove("hide");
   card.querySelector("#nwX").onclick = closeEv;
   card.querySelector("#nwInfl").onclick = openInflForm;
-  if (curUid) try { const a = await getDoc(doc(db, "inflApps", curUid)); if (a.exists()) { const st = a.data().status;
-    card.querySelector("#nwSt").textContent = st === "aprobado" ? "✔ Ya eres influencer oficial" : st === "rechazado" ? "Tu solicitud no fue aprobada esta vez" : "⏳ Tu solicitud está en revisión"; } } catch (e) {}
+  await loadNews();
+  const box = card.querySelector("#nwList");
+  if (box) box.innerHTML = window.DDNEWS.length ? window.DDNEWS.map(newsCard).join("") : `<small style="color:#9aa0ad">No hay anuncios nuevos por ahora.</small>`;
+  markSeen(window.DDNEWS.map(n => n.id)); const dot = document.getElementById("dNews"); if (dot) dot.classList.add("hidden");
+  if (curUid) try { const a = await getDoc(doc(db, "inflApps", curUid)); const st = card.querySelector("#nwSt"); if (a.exists() && st) { const v = a.data().status;
+    st.textContent = v === "aprobado" ? "✔ Ya eres influencer oficial" : v === "rechazado" ? "Tu solicitud no fue aprobada esta vez" : "⏳ Tu solicitud está en revisión"; } } catch (e) {}
 }
+// Al entrar al juego: muestra los anuncios marcados como "mostrar al entrar" que aún no ha visto
+async function newsOnEntry() {
+  await loadNews();
+  const sn = seenNews(), L = window.DDNEWS.filter(n => n.popup && !sn.includes(n.id));
+  const menu = document.getElementById("menu");
+  if (!L.length || !evPop.classList.contains("hide") || (menu && menu.classList.contains("hidden"))) return;
+  const card = evPop.querySelector(".card"), n = L[0];
+  card.style.boxShadow = `0 0 0 2px ${n.color || "#7b2ff7"} inset, 0 0 28px ${n.color || "#7b2ff7"}66`;
+  card.innerHTML = `<small style="font-weight:900;letter-spacing:2px;color:#b99bff">📢 ANUNCIO</small><div style="font-size:54px;line-height:1">${evEsc(n.emoji || "📢")}</div>
+    <h2 style="color:#fff;font-size:20px">${evEsc(n.title)}</h2><p style="margin:0;color:#e6e8ee;font-weight:600;white-space:pre-line">${evEsc(n.body)}</p>
+    <div class="row"><button class="btn main" id="nwOk" style="background:linear-gradient(90deg,#7b2ff7,#00a8ff)">ENTENDIDO</button>${L.length > 1 ? `<button class="btn" id="nwAll">VER TODOS (${L.length})</button>` : ""}</div>`;
+  evPop.classList.remove("hide");
+  markSeen([n.id]);
+  card.querySelector("#nwOk").onclick = () => { closeEv(); setTimeout(newsOnEntry, 400); };
+  const all = card.querySelector("#nwAll"); if (all) all.onclick = () => { markSeen(L.map(x => x.id)); openNews(); };
+}
+let newsStarted = false;
+onAuthStateChanged(auth, u => { if (u && !newsStarted) { newsStarted = true; setTimeout(newsOnEntry, 3500); } });
+setInterval(loadNews, 300000);
 async function openInflForm() {
   const card = evPop.querySelector(".card");
   if (!curUid) { card.innerHTML = `<h2 style="color:#ffd54a">🎬 INFLUENCER</h2><p style="margin:0">Inicia sesión con Google para enviar tu solicitud.</p><div class="row"><button class="btn" id="ifB">VOLVER</button></div>`; card.querySelector("#ifB").onclick = openNews; return; }
@@ -2001,7 +2039,7 @@ async function openInflForm() {
   if (prev && prev.status !== "rechazado") {
     card.innerHTML = `<h2 style="color:#ffd54a">🎬 INFLUENCER</h2>
       <p style="margin:0;font-weight:800;color:${prev.status === "aprobado" ? "#39ff88" : "#ffd54a"}">${prev.status === "aprobado" ? "✔ ¡Ya eres influencer oficial de Drip Dash!" : "⏳ Tu solicitud ya fue enviada y está en revisión."}</p>
-      <div class="ev"><span><small>${evEsc(INFL_PLAT[prev.plat] || prev.plat)} · @${evEsc(prev.user)}<br>${(prev.fol | 0).toLocaleString("es")} seguidores · Código: <b>${evEsc(prev.code)}</b></small></span></div>
+      <div class="ev"><span><small>${evEsc(INFL_PLAT[prev.plat] || prev.plat)} · @${evEsc(prev.user)}<br>${(prev.fol | 0).toLocaleString("es")} seguidores</small></span></div>
       ${prev.status === "aprobado" ? "" : `<small style="color:#9aa0ad">Te avisaremos por el 📬 Buzón cuando el equipo la revise.</small>`}
       <div class="row"><button class="btn" id="ifB">VOLVER</button></div>`;
     card.querySelector("#ifB").onclick = openNews; return;
@@ -2009,39 +2047,35 @@ async function openInflForm() {
   const sv = window.DDG ? window.DDG.save : {};
   card.innerHTML = `<h2 style="color:#ffd54a">🎬 SER INFLUENCER</h2>
     <p style="margin:0;color:#c3c7d1;font-size:13px">El equipo de Drip Dash revisa cada solicitud. Tu cuenta debe ser pública y tener videos de juegos. Solo se acepta una solicitud por jugador.</p>
+    <div class="ev" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:#ffd54a">Lo que reciben los influencers oficiales</b><small>✔ Insignia dorada de verificado · 💎 Gemas Rojas · 🦹 Los trajes nuevos antes que todos · 🌟 Banner e imagen Estrella</small></div>
     <label>¿En qué red publicas?</label>
     <div class="row" id="ifP">${Object.entries(INFL_PLAT).map(([k, t]) => `<button class="btn" data-p="${k}" style="font-size:13px;min-height:44px">${t}</button>`).join("")}</div>
     <label>Tu usuario</label><input id="ifU" maxlength="30" placeholder="@tuusuario" autocapitalize="off">
     <label>Link de tu perfil</label><input id="ifL" maxlength="150" placeholder="https://www.tiktok.com/@tuusuario" autocapitalize="off" inputmode="url">
     <label>¿Cuántos seguidores tienes?</label><input id="ifF" type="number" inputmode="numeric" min="0" max="100000000" placeholder="Ej: 5000">
-    <label>Código de creador que te gustaría (3 a 12 letras o números)</label><input id="ifC" maxlength="12" placeholder="Ej: LEO" autocapitalize="characters">
     <label>Link de un video tuyo jugando Drip Dash (opcional)</label><input id="ifV" maxlength="150" placeholder="https://…" autocapitalize="off" inputmode="url">
     <label>Correo para contactarte</label><input id="ifE" maxlength="80" type="email" value="${evEsc((window.DD_USER && window.DD_USER.email) || "")}">
     <label style="display:flex;gap:8px;align-items:flex-start;color:#e6e8ee"><input id="ifOk" type="checkbox" style="width:22px;height:22px;flex:none;margin:0"><span>Confirmo que la cuenta es mía y que los datos son reales.</span></label>
     <p id="ifMsg" style="margin:0;font-weight:800"></p>
     <div class="row"><button class="btn main" id="ifGo" style="background:linear-gradient(90deg,#b8860b,#ffd54a);color:#1d1400">ENVIAR SOLICITUD</button><button class="btn" id="ifB">VOLVER</button></div>`;
   let plat = "";
-  card.querySelectorAll("#ifP [data-p]").forEach(b => b.onclick = () => { plat = b.dataset.p; card.querySelectorAll("#ifP [data-p]").forEach(x => { const on = x === b; x.style.background = on ? "linear-gradient(90deg,#7b2ff7,#ff2bd6)" : ""; }); });
+  card.querySelectorAll("#ifP [data-p]").forEach(b => b.onclick = () => { plat = b.dataset.p; card.querySelectorAll("#ifP [data-p]").forEach(x => { x.style.background = x === b ? "linear-gradient(90deg,#7b2ff7,#ff2bd6)" : ""; }); });
   card.querySelector("#ifB").onclick = openNews;
-  const ci = card.querySelector("#ifC"); ci.oninput = () => { ci.value = ci.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
   card.querySelector("#ifGo").onclick = async () => {
     const m = card.querySelector("#ifMsg"), bad = t => { m.style.color = "#ff6b81"; m.textContent = t; };
     const user = card.querySelector("#ifU").value.trim().replace(/^@+/, ""), link = card.querySelector("#ifL").value.trim(),
-      fol = parseInt(card.querySelector("#ifF").value, 10), code = ci.value, vid = card.querySelector("#ifV").value.trim(),
-      mail = card.querySelector("#ifE").value.trim();
+      fol = parseInt(card.querySelector("#ifF").value, 10), vid = card.querySelector("#ifV").value.trim(), mail = card.querySelector("#ifE").value.trim();
     if (!plat) return bad("Elige TikTok, YouTube o Instagram.");
     if (user.length < 2) return bad("Escribe tu usuario.");
     if (!/^https?:\/\/\S+\.\S+/.test(link)) return bad("Pon el link completo de tu perfil (empieza con https://).");
     if (!(fol >= 0)) return bad("Escribe cuántos seguidores tienes.");
-    if (code.length < 3) return bad("Tu código debe tener de 3 a 12 letras o números.");
     if (vid && !/^https?:\/\/\S+\.\S+/.test(vid)) return bad("El link del video no es válido.");
     if (!/^\S+@\S+\.\S+$/.test(mail)) return bad("Escribe un correo válido.");
     if (!card.querySelector("#ifOk").checked) return bad("Confirma que la cuenta es tuya.");
     m.style.color = "#c3c7d1"; m.textContent = "⏳ Enviando…";
     try {
-      if (await window.DDCheckCode(code)) return bad("Ese código ya lo tiene otro influencer. Elige otro.");
       await setDoc(doc(db, "inflApps", curUid), { uid: curUid, pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20),
-        plat, user: user.slice(0, 30), link: link.slice(0, 150), fol: Math.min(fol, 100000000), code, vid: vid.slice(0, 150), mail: mail.slice(0, 80),
+        plat, user: user.slice(0, 30), link: link.slice(0, 150), fol: Math.min(fol, 100000000), vid: vid.slice(0, 150), mail: mail.slice(0, 80),
         status: "pendiente", createdAt: serverTimestamp() });
       card.innerHTML = `<h2 style="color:#ffd54a">🎬 ¡SOLICITUD ENVIADA!</h2><p style="margin:0">El equipo de Drip Dash revisará tu cuenta. Te avisaremos por el 📬 Buzón.</p><div class="row"><button class="btn" id="ifB">LISTO</button></div>`;
       card.querySelector("#ifB").onclick = openNews;
@@ -2057,8 +2091,7 @@ async function listInflApps(card) {
     const lk = u => u ? `<a href="${evEsc(u)}" target="_blank" rel="noopener" style="color:#00f0ff;word-break:break-all">${evEsc(u)}</a>` : "";
     box.innerHTML = L.length ? L.map((a, i) => `<div class="ev" style="align-items:flex-start;flex-direction:column"><span style="width:100%"><b>${evEsc(a.name)}</b> <small>· ID ${evEsc(a.pid)}</small><br>
       <small>${evEsc(INFL_PLAT[a.plat] || a.plat)} · @${evEsc(a.user)} · <b style="color:#ffd54a">${(a.fol | 0).toLocaleString("es")} seguidores</b></small><br>
-      <small>Perfil: ${lk(a.link)}</small>${a.vid ? `<br><small>Video: ${lk(a.vid)}</small>` : ""}<br>
-      <small>Código: <b style="color:#39ff88">${evEsc(a.code)}</b> · ✉️ ${evEsc(a.mail)}</small></span>
+      <small>Perfil: ${lk(a.link)}</small>${a.vid ? `<br><small>Video: ${lk(a.vid)}</small>` : ""}<br><small>✉️ ${evEsc(a.mail)}</small></span>
       <span class="row" style="flex:none;width:100%"><button data-ok="${i}" style="flex:1;background:#1f9e4a">✅ Aprobar</button><button data-no="${i}" style="flex:1">❌ Rechazar</button></span></div>`).join("")
       : `<small style="color:#9aa0ad">✓ No hay solicitudes pendientes.</small>`;
     const act = async (b, a, ok) => {
@@ -2066,12 +2099,12 @@ async function listInflApps(card) {
       b.disabled = true;
       try {
         if (ok) {
-          if (await window.DDCheckCode(a.code)) throw new Error("ese código ya existe");
-          await setDoc(doc(db, "grants", a.uid), { influencer: true, code: a.code }, { merge: true });
-          await setDoc(doc(db, "codes", a.code), { uid: a.uid, name: a.name, plat: a.plat, user: a.user, at: serverTimestamp() });
+          const gm = Math.max(0, Math.min(100000, parseInt(card.querySelector("#inflGems").value, 10) || 0));
+          await setDoc(doc(db, "grants", a.uid), { influencer: true }, { merge: true });
+          const rw = [{ t: "flag", k: "influencer" }]; if (gm > 0) rw.push({ t: "gems", v: gm });
           await addDoc(collection(db, "mail", a.uid, "items"), { from: "Equipo Drip Dash", title: "🎬 ¡Eres influencer oficial de Drip Dash!",
-            body: "Revisamos tu cuenta y fuiste aprobado. Reclama aquí tu ✔ dorada de influencer verificado; con ella se desbloquean el banner y la imagen de perfil Estrella. Tu código de creador es " + a.code + ": compártelo con tus seguidores para que lo pongan en la Tienda.",
-            rewards: [{ t: "flag", k: "influencer" }], createdAt: serverTimestamp(), by: curUid });
+            body: "Revisamos tu cuenta y fuiste aprobado. Reclama aquí tu ✔ dorada de influencer verificado" + (gm > 0 ? " y tus Gemas Rojas de bienvenida" : "") + ". Con la ✔ se desbloquean el banner y la imagen de perfil Estrella, y desde ahora recibirás los trajes nuevos antes que todos.",
+            rewards: rw, createdAt: serverTimestamp(), by: curUid });
         } else {
           await addDoc(collection(db, "mail", a.uid, "items"), { from: "Equipo Drip Dash", title: "🎬 Sobre tu solicitud de influencer",
             body: "Gracias por querer representar a Drip Dash. Por ahora tu solicitud no fue aprobada. Sigue creando contenido del juego y vuelve a intentarlo más adelante desde 📢 Anuncios.",
@@ -2084,5 +2117,39 @@ async function listInflApps(card) {
     box.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => act(b, L[+b.dataset.ok], true));
     box.querySelectorAll("[data-no]").forEach(b => b.onclick = () => act(b, L[+b.dataset.no], false));
   } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}). ¿Publicaste las reglas nuevas?</small>`; }
+}
+// Panel del Creador: publicar y quitar anuncios
+function setupNewsAdmin(card) {
+  const box = card.querySelector("#nwAdm"); if (!box) return;
+  box.innerHTML = `<label>Ícono</label><select id="nwE">${NEWS_EMO.map(e => `<option>${e}</option>`).join("")}</select>
+    <label>Título</label><input id="nwT" maxlength="40" placeholder="Ej: ¡Nuevo traje Fugitivo Rojo!">
+    <label>Mensaje</label><textarea id="nwB" rows="3" maxlength="300" placeholder="Lo que quieres que lean todos los jugadores"></textarea>
+    <label>Color</label><select id="nwC">${EV_COLORS.map((c, i) => `<option value="${c}">${["Rosa neón", "Azul", "Naranja", "Verde", "Dorado", "Morado", "Rojo"][i]}</option>`).join("")}</select>
+    <label>Cuánto tiempo se ve</label><select id="nwD">${[1, 3, 7, 14, 30].map(d => `<option value="${d}"${d === 7 ? " selected" : ""}>${d} ${d === 1 ? "día" : "días"}</option>`).join("")}</select>
+    <label style="display:flex;gap:8px;align-items:center;color:#e6e8ee"><input id="nwP" type="checkbox" checked style="width:22px;height:22px;flex:none;margin:0"><span>Mostrarlo en grande al entrar al juego</span></label>
+    <div class="row"><button class="btn" id="nwGo" style="background:linear-gradient(90deg,#7b2ff7,#00a8ff)">📢 PUBLICAR ANUNCIO</button></div>
+    <p id="nwMsg" style="margin:0;font-weight:800"></p>
+    <div id="nwAct" style="width:100%;display:flex;flex-direction:column;gap:6px"></div>`;
+  const list = async () => {
+    await loadNews(); const el = box.querySelector("#nwAct");
+    el.innerHTML = window.DDNEWS.length ? window.DDNEWS.map(n => `<div class="ev"><span>${evEsc(n.emoji || "📢")} <b>${evEsc(n.title)}</b><br><small>${n.popup ? "Sale al entrar · " : ""}Termina en ${leftTxt(n.end - Date.now())}</small></span><button data-del="${evEsc(n.id)}">Quitar</button></div>`).join("") : `<small style="color:#9aa0ad">No hay anuncios activos.</small>`;
+    el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; }
+      b.disabled = true; try { await deleteDoc(doc(db, "news", b.dataset.del)); } catch (e) {} list();
+    });
+  };
+  box.querySelector("#nwGo").onclick = async () => {
+    const m = box.querySelector("#nwMsg"), t = box.querySelector("#nwT").value.trim(), body = box.querySelector("#nwB").value.trim();
+    if (!t || !body) { m.style.color = "#ff6b81"; m.textContent = "Escribe el título y el mensaje."; return; }
+    m.style.color = "#c3c7d1"; m.textContent = "⏳ Publicando…";
+    try {
+      const now = Date.now();
+      await addDoc(collection(db, "news"), { title: t, body, emoji: box.querySelector("#nwE").value, color: box.querySelector("#nwC").value,
+        popup: box.querySelector("#nwP").checked, start: now, end: now + (parseInt(box.querySelector("#nwD").value, 10) || 7) * 864e5, by: curUid, createdAt: serverTimestamp() });
+      m.style.color = "#39ff88"; m.textContent = "✓ ¡Publicado! Ya lo ven todos en 📢 Anuncios.";
+      box.querySelector("#nwT").value = ""; box.querySelector("#nwB").value = ""; list();
+    } catch (e) { m.style.color = "#ff6b81"; m.textContent = "❌ No se pudo publicar (" + (e.code || "error") + "). ¿Publicaste las reglas nuevas?"; }
+  };
+  list();
 }
 { const nb = document.getElementById("mNews"); if (nb) nb.onclick = openNews; }

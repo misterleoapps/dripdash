@@ -162,8 +162,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return isMe(uid) && d.uid == uid && d.status == 'pendiente'
         && d.plat in ['tiktok', 'youtube', 'instagram']
-        && d.code is string && d.code.matches('^[A-Z0-9]{3,12}$')
-        && d.keys().hasOnly(['uid', 'pid', 'name', 'plat', 'user', 'link', 'fol', 'code', 'vid', 'mail', 'status', 'createdAt']);
+        && d.keys().hasOnly(['uid', 'pid', 'name', 'plat', 'user', 'link', 'fol', 'vid', 'mail', 'status', 'createdAt']);
     }
     match /inflApps/{uid} {
       allow read: if isMe(uid) || isAdmin();
@@ -171,8 +170,8 @@ service cloud.firestore {
       allow create: if inflOk(uid);
       allow update: if isAdmin() || (resource.data.status == 'rechazado' && inflOk(uid));
     }
-    // Códigos de creador activos: todos los consultan, solo el Creador los crea
-    match /codes/{code} {
+    // Anuncios: todos los leen, solo el Creador los publica o los quita
+    match /news/{id} {
       allow read: if signedIn();
       allow write: if isAdmin();
     }
