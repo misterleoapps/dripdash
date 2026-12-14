@@ -178,13 +178,13 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">🎵 MÚSICA</h2><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
   <button class="season" id="mSeason"><span>🔥 TEMPORADA 1 · CIUDAD DE FUEGO</span><small id="mSeasonT"></small></button>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
-  <button class="season" id="mNews" style="position:relative;width:auto;align-self:center;margin:0 auto;padding:7px 18px;border-radius:999px;background:linear-gradient(90deg,rgba(123,47,247,.92),rgba(0,168,255,.88));box-shadow:0 0 12px rgba(123,47,247,.5)"><span>📢 ANUNCIOS</span><i class="dot hidden" id="dNews"></i></button>
   <div class="stage">
     <div class="side">
       <button class="nb" id="bPass" style="--nc:#c13bd6;font-size:9.5px;line-height:1.05;text-align:center;gap:2px;background:linear-gradient(160deg,rgba(193,59,214,.35),rgba(10,12,30,.85))"><i class="ic" style="font-size:21px">🔥</i>Pase de<br>Temporada<i class="dot hidden" id="dPass"></i></button>
       <button class="nb" id="bMiss" style="--nc:#00f0ff"><i class="ic">🎯</i>Misiones<i class="dot hidden" id="dMiss"></i></button>
       <button class="nb" id="bRank" style="--nc:#ffd54a"><i class="ic">🏆</i>Ranking</button>
       <button class="nb" id="bMail2" style="--nc:#7b8cff"><i class="ic">📬</i>Buzón<i class="dot hidden" id="dMail2"></i></button>
+      <button class="nb" id="mNews" style="--nc:#a46bff"><i class="ic">📢</i>Anuncios<i class="dot hidden" id="dNews"></i></button>
     </div>
     <div class="hero"><div class="avbox"><canvas id="sqCv" width="600" height="460"></canvas><canvas id="mAv" width="360" height="460"></canvas><div id="sqLab"></div></div><div class="plat"></div><div id="mTags"></div></div>
     <div class="side">
@@ -2819,7 +2819,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=90;
+window.DD_VER=91;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>
