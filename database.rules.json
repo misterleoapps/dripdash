@@ -58,7 +58,7 @@
         "members": {
           "$uid": {
             ".write": "auth != null && (auth.uid === $uid || (!newData.exists() && data.parent().parent().child('leader').val() === auth.uid))",
-            ".validate": "(newData.child('creator').val() !== true || auth.uid === '2lRS8iVYUUeUSFwHvZOT4bisaYn2') && newData.parent().numChildren() <= 4"
+            ".validate": "(newData.child('creator').val() !== true || auth.uid === '2lRS8iVYUUeUSFwHvZOT4bisaYn2') && newData.parent().numChildren() <= 3"
           }
         }
       }

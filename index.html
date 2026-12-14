@@ -1729,20 +1729,20 @@ function tagList(p){
 function tags(p){let a=tagList(p);if(p.me)a=a.filter(x=>!hid(x[0]));return a.map(x=>x[1]).join('');}
 function startSolo(){mode='solo';newRun();state='play';try{window.DDRunStart&&window.DDRunStart()}catch(e){}show(null);showBanner('ZONA: CENTRO');}
 $('bPlay').onclick=()=>{if(SRV&&window.DDSq&&window.DDSq.inSquad()){window.DDSq.play().then(ok=>{if(!ok)startSolo();});return;}startSolo();};
-/* ---------- escuadra en el lobby: hasta 3 amigos a tu lado ---------- */
-const SQX=[[-118,0.84],[118,0.84],[-205,0.7]];let sqSig='';
+/* ---------- escuadra en el lobby: 2 amigos, uno a cada lado ---------- */
+const SQX=[[-135,0.86],[135,0.86]];let sqSig='';
 function renderSqLab(){const L=$('sqLab');if(!L)return;const S=window.DDSQV||{others:[]},mem=S.others||[],on=SRV&&!!window.DD_USER&&!room;
  const sig=JSON.stringify([on,mem.map(m=>[m.pid,m.name,m.hide,m.founder,m.verified,m.creator,m.lead,m.xp,m.look&&m.look.mask,m.look&&m.look.shirt])]);if(sig===sqSig)return;sqSig=sig;
- const U=460/2.15;let h='';if(on)for(let i=0;i<3;i++){const[dx,sc]=SQX[i],m=mem[i],x=(300+dx)/600*166.667-33.333;
+ const U=460/2.15;let h='';if(on)for(let i=0;i<2;i++){const[dx,sc]=SQX[i],m=mem[i],x=(300+dx)/600*166.667-33.333;
   if(m){const top=(460-U*0.1-(1-sc)*18-2.02*U*sc)/460*100;const tg=tagList(Object.assign({},m,{look:m.look||{}})).filter(t=>!m.hide.includes(t[0])).slice(0,2).map(t=>t[1]).join('');
    h+=`<div class="sqn" data-pid="${esc(m.pid)}" style="left:${x}%;top:${top}%"><b class="${m.creator?'gname':''}">${esc(m.name)}${m.verified?VCHK:''}</b>${m.lead?'<span class="tag gold">LÍDER</span>':''}<div>${tg}</div></div>`;}
-  else if(i===mem.length||mem.length===0&&i<2)h+=`<button class="sqp" style="left:${x}%;top:62%" aria-label="Invitar a un amigo a tu escuadra">+</button>`;}
+  else h+=`<button class="sqp" style="left:${x}%;top:62%" aria-label="Invitar a un amigo a tu escuadra">+</button>`;}
  L.innerHTML=h;L.querySelectorAll('.sqn').forEach(el=>el.onclick=()=>{if(el.dataset.pid)openPlayerPop(el.dataset.pid);});L.querySelectorAll('.sqp').forEach(el=>el.onclick=()=>window.DDSq&&window.DDSq.openInvite());}
 setInterval(renderSqLab,600);
 {const t0=performance.now();let last=0;const sl=now=>{requestAnimationFrame(sl);const cv=$('sqCv');if(!cv)return;const mem=(window.DDSQV&&window.DDSQV.others)||[];
  if(state!=='menu'||$('menu').classList.contains('hidden')||!R3||!mem.length){if(cv._has){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv._has=0;}return;}
  if(now-last<33)return;last=now;const g=cv.getContext('2d'),U=cv.height/2.15,t=(now-t0)/1000;g.clearRect(0,0,cv.width,cv.height);cv._has=1;
- for(const i of[2,0,1]){const m=mem[i];if(!m)continue;const[dx,sc]=SQX[i];drawFront(g,300+dx,cv.height-U*0.1-(1-sc)*18,U*sc,Object.assign({g:'m',skin:1,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none',emote:'e_none',trail:'t_none'},m.look),0,{idle:t+i*1.7});}};requestAnimationFrame(sl);}
+ for(const i of[0,1]){const m=mem[i];if(!m)continue;const[dx,sc]=SQX[i];drawFront(g,300+dx,cv.height-U*0.1-(1-sc)*18,U*sc,Object.assign({g:'m',skin:1,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none',emote:'e_none',trail:'t_none'},m.look),0,{idle:t+i*1.7});}};requestAnimationFrame(sl);}
 {const t0=performance.now();const ml=now=>{requestAnimationFrame(ml);const cv=$('mAv');if(state!=='menu'||$('menu').classList.contains('hidden')||cv._raf||!R3)return;const g=cv.getContext('2d'),u=cv.height/2.15;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.1,u,myLook(),0,{idle:(now-t0)/1000});};requestAnimationFrame(ml);}
 $('mAv').onclick=()=>{const L=myLook();if(L.emote==='e_none'&&L.trail==='t_none')return;animAvatar($('mAv'),L,{emote:L.emote,trail:L.trail},3);};
 $('bRetry').onclick=()=>{bank();startSolo()};
@@ -2776,8 +2776,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=66;
+window.DD_VER=67;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=66"></script>
+<script type="module" src="dd-firebase.js?v=67"></script>
 </body></html>
