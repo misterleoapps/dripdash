@@ -691,9 +691,9 @@ const ITEMS={
 const SUITS=[{id:'fugib',n:'Fugitivo Blanco',e:'🤍',full:1,items:['s_fugib','p_fugib','z_fugib','m_fugib']},{id:'fugiv',n:'Fugitivo Verde',e:'💚',full:1,items:['s_fugiv','p_fugiv','z_fugiv','m_fugiv']},{id:'fugi',n:'Fugitivo Azul',e:'🦹',full:1,items:['s_fugi','p_fugi','z_fugi','m_fugi']},{id:'lobo',n:'Lobo de Invierno',e:'🐺',items:['s_lobo','p_lobo','z_lobo','m_lobo']},{id:'dragon',n:'Dragón Imperial',e:'🐉',items:['s_dragon','p_dragon','z_dragon','m_dragon']},{id:'ninja',n:'Ninja Neón',e:'🥷',items:['s_ninja','p_ninja','z_ninja','m_ninja']}];
 const FULLOF={};for(const su of SUITS)if(su.full)for(const id of su.items)FULLOF[id]=su;
 const SUITK=['shirt','pants','shoes','mask'];
-function suitLook(su){const o={hat:'h_none'};for(const id of su.items)o[catOf(id)]=id;return o}
-function fixSuit(L){const su=SUITK.map(k=>FULLOF[L[k]]).find(Boolean);if(!su)return;if(!su.items.every(id=>L[catOf(id)]===id)){for(const k of SUITK)if(FULLOF[L[k]])L[k]=ITEMS[k][0].id;}else L.hat='h_none';}
-function breakSuit(L,cat){if(!['shirt','pants','shoes','mask','hat'].includes(cat)||FULLOF[L[cat]])return;for(const k of SUITK)if(FULLOF[L[k]])L[k]=ITEMS[k][0].id;}
+function suitLook(su){const o={hat:'h_none',chain:'c_none'};for(const id of su.items)o[catOf(id)]=id;return o}
+function fixSuit(L){const su=SUITK.map(k=>FULLOF[L[k]]).find(Boolean);if(!su)return;if(!su.items.every(id=>L[catOf(id)]===id)){for(const k of SUITK)if(FULLOF[L[k]])L[k]=ITEMS[k][0].id;}else{L.hat='h_none';L.chain='c_none';}}
+function breakSuit(L,cat){if(!['shirt','pants','shoes','mask','hat','chain'].includes(cat)||FULLOF[L[cat]])return;for(const k of SUITK)if(FULLOF[L[k]])L[k]=ITEMS[k][0].id;}
 const SETOF={};for(const[n,ids]of[['Fugitivo Blanco',['s_fugib','p_fugib','z_fugib','m_fugib']],['Fugitivo Verde',['s_fugiv','p_fugiv','z_fugiv','m_fugiv']],['Fugitivo Azul',['s_fugi','p_fugi','z_fugi','m_fugi']],['Lobo de Invierno',['s_lobo','p_lobo','z_lobo','m_lobo']],['Dragón Imperial',['s_dragon','p_dragon','z_dragon','m_dragon']],['Ninja Neón',['s_ninja','p_ninja','z_ninja','m_ninja']]])for(const id of ids)SETOF[id]=n;
 const byId=id=>{for(const k in ITEMS){const x=ITEMS[k].find(i=>i.id===id);if(x)return x}return null};
 const get=(cat,id)=>ITEMS[cat].find(i=>i.id===id)||ITEMS[cat][0];
@@ -1240,7 +1240,7 @@ function model3D(L){const R=R3,key=JSON.stringify([L.g,L.skin,L.hair,L.hc,L.shir
   g.fillStyle='#22242a';for(const x of[w/2-120,w/2,w/2+120]){g.fillRect(x-48,150,96,92);g.fillStyle='#2c2f36';g.fillRect(x-50,146,100,24);g.fillStyle='#22242a';}
   g.fillStyle='#2c2f36';g.fillRect(w/2-70,40,140,60);g.strokeStyle='rgba(255,255,255,.18)';g.setLineDash([6,5]);g.lineWidth=2;g.strokeRect(w/2-64,46,128,48);g.setLineDash([]);
   g.strokeStyle='#0b0b0d';g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);
-  if(sh.id==='s_fugib'){g.fillStyle='#16171b';g.fillRect(w/2-150,24,300,118);g.font='118px Bungee,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=10;g.strokeStyle='#0b0b0d';g.strokeText('DD',w/2,88);g.fillStyle='#ffffff';g.fillText('DD',w/2,88);}});
+  if(/^s_fugi/.test(sh.id)){g.fillStyle='#16171b';g.fillRect(w/2-150,24,300,118);g.font='118px Bungee,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=10;g.strokeStyle='#0b0b0d';g.strokeText('DD',w/2,88);g.fillStyle='#ffffff';g.fillText('DD',w/2,88);}});
  const vp=add(new T.CylinderGeometry(fem?0.182:0.212,fem?0.176:0.2,0.26,28,1,true,-0.78,1.56),new T.MeshStandardMaterial({map:vt,roughness:0.75,side:DS}),0,1.29,0);vp.scale.z=0.7;}
 const bp=add(new T.BoxGeometry(fem?0.25:0.28,0.32,0.09),mb,0,1.24,bz);{const k=fem?0.89:1,mbk=M('#9aa0ab',{metalness:0.6,roughness:0.3});for(const s of[-1,1])for(const y of[1.26,1.17]){const cur=new T.CatmullRomCurve3([[0.135,0.1],[0.18,0.05],[0.197,-0.02],[0.19,-0.08],[0.165,bz+0.02]].map(([x,z])=>new T.Vector3(s*x*k,y,z*(fem?0.95:1))));add(new T.TubeGeometry(cur,20,0.011,6,false),mb).scale.y=1;const bk=add(new T.BoxGeometry(0.008,0.03,0.028),mbk,s*0.199*k,y,-0.02);}}{const dt=tex3(256,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.font='96px Bungee,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffffff';g.fillText('DD',w/2,h/2+4);});const big=sh.id==='s_fugib',dp=add(new T.PlaneGeometry(big?0.24:0.15,big?0.12:0.075),new T.MeshStandardMaterial({map:dt,transparent:true,roughness:0.6,depthWrite:false}),0,1.33,bz-0.047);dp.rotation.y=Math.PI;}add(new T.BoxGeometry(fem?0.2:0.22,0.12,0.04),mg,0,1.16,bz-0.06);add(new T.BoxGeometry(fem?0.2:0.22,0.012,0.042),M('#9aa0ab',{metalness:0.6,roughness:0.3}),0,1.22,bz-0.062);
   for(const s of[-1,1]){add(new T.BoxGeometry(0.05,0.22,0.07),mg,s*(fem?0.145:0.16),1.22,bz);const cur=new T.CatmullRomCurve3([[s*0.1,1.38,bz+0.03],[s*0.11,1.5,-0.04],[s*0.105,1.49,0.08],[s*0.1,1.3,0.14]].map(a=>new T.Vector3(a[0]*(fem?0.92:1),a[1],a[2])));add(new T.TubeGeometry(cur,24,0.013,6,false),mb);}}
@@ -2700,8 +2700,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=48;
+window.DD_VER=49;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=48"></script>
+<script type="module" src="dd-firebase.js?v=49"></script>
 </body></html>
