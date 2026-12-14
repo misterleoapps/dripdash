@@ -1151,10 +1151,10 @@ function listenInvites() {
   });
 }
 
-// ---------- Escuadra: hasta 5 amigos juntos en el lobby ----------
+// ---------- Escuadra: tú + hasta 3 amigos juntos en el lobby ----------
 // Realtime Database squads/{ID} = { leader, created, go:{room,at}, members/{uid}: tarjeta }
 const SQ = { id: null, data: null, unsub: null, goAt: 0, card: "" };
-const SQMAX = 5;
+const SQMAX = 4;
 window.DDSQV = { others: [], lead: false };
 function sqCard() { const c = myCard(), sv = window.DDG.save; c.hide = (sv.hideTags || []).slice(0, 20); return c; }
 function sqDetach() {
@@ -1226,7 +1226,7 @@ window.DDSq = {
     try {
       const d = (await dget(dref(rtdb, "squads/" + id))).val();
       if (!d || !d.members) { G.showBanner("❌ ESA ESCUADRA YA NO EXISTE"); return; }
-      if (Object.keys(d.members).length >= SQMAX) { G.showBanner("🚫 LA ESCUADRA ESTÁ LLENA (5)"); return; }
+      if (Object.keys(d.members).length >= SQMAX) { G.showBanner("🚫 LA ESCUADRA ESTÁ LLENA (4)"); return; }
       if (SQ.id) await this.leave(true);
       await dset(dref(rtdb, "squads/" + id + "/members/" + curUid), sqCard());
       sqAttach(id);
@@ -1254,7 +1254,7 @@ window.DDSq = {
     const G = window.DDG;
     const t = window.DDP[pid] || await window.DDFindPid(pid);
     if (!t || !t.fuid) { G.showBanner("❌ NO SE ENCONTRÓ"); return; }
-    if (SQ.data && SQ.data.members && Object.keys(SQ.data.members).length >= SQMAX) { G.showBanner("🚫 TU ESCUADRA ESTÁ LLENA (5)"); return; }
+    if (SQ.data && SQ.data.members && Object.keys(SQ.data.members).length >= SQMAX) { G.showBanner("🚫 TU ESCUADRA ESTÁ LLENA (4)"); return; }
     const id = await sqEnsure(); if (!id) { G.showBanner("⚠️ NO SE PUDO CREAR LA ESCUADRA"); return; }
     try {
       await dset(dref(rtdb, "invites/" + t.fuid + "/" + curUid), { sq: id, name: String(G.save.name || "Jugador"), at: srvNow() });
