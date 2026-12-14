@@ -104,6 +104,17 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isAdmin();
     }
+    // Reportes: cada jugador puede reportar UNA vez a otro; solo el Creador los lee y los resuelve
+    match /reports/{rid} {
+      allow read, update, delete: if isAdmin();
+      allow create: if signedIn()
+        && rid == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.reason in ['nombre', 'voz', 'trampa', 'spam', 'otro']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 140
+        && request.resource.data.keys().hasOnly(['from', 'to', 'pid', 'name', 'fromPid', 'fromName', 'reason', 'note', 'where', 'createdAt']);
+    }
     match /rooms/{roomId} {
       allow read, write: if signedIn();
     }

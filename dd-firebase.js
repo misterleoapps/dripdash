@@ -519,6 +519,27 @@ window.DDLoadRank = async () => {
   } catch (e) { console.warn("[DripDash] leer ranking:", e.code || e); window.DDRANK = window.DDRANK || { list: [] }; }
 };
 
+// ---------- Reportar jugadores ----------
+// reports/{miUid}_{suUid}: un reporte por pareja; solo el Creador los lee y los resuelve
+const REP_OK = ["nombre", "voz", "trampa", "spam", "otro"];
+window.DDReport = async ({ pid, name, reason, note }) => {
+  if (!curUid || !REP_OK.includes(reason)) throw new Error("datos");
+  let fuid = window.DDP && window.DDP[pid] && window.DDP[pid].fuid;
+  if (!fuid) { const r = await getDoc(doc(db, "pids", String(pid))); if (!r.exists()) throw new Error("no existe"); fuid = r.data().uid; }
+  if (fuid === curUid) throw new Error("tú mismo");
+  const vis = id => { const el = document.getElementById(id); return el && !el.classList.contains("hidden"); };
+  const place = vis("lobby") || vis("race") ? "sala" : vis("rank") ? "ranking" : "perfil";
+  const sv = window.DDG ? window.DDG.save : {};
+  try {
+    await setDoc(doc(db, "reports", curUid + "_" + fuid), {
+      from: curUid, to: fuid, pid: String(pid), name: String(name || "Jugador").slice(0, 20),
+      fromPid: String(sv.uid || ""), fromName: String(sv.name || "Jugador").slice(0, 20),
+      reason, note: String(note || "").slice(0, 140), where: place, createdAt: serverTimestamp()
+    });
+    return "ok";
+  } catch (e) { if (e.code === "permission-denied") return "dup"; throw e; }
+};
+
 // ---------- Amigos reales (máximo 100; el Creador sin límite) ----------
 const MAX_FRIENDS = 100;
 window.DDP = window.DDP || {};                         // jugadores reales encontrados, por ID de 9 dígitos
@@ -1376,13 +1397,15 @@ async function openEvAdmin() {
     <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🏆 Premios del ranking (automático cada lunes)</b>
     <small style="color:#9aa0ad;text-align:left;width:100%">Top 1, 2 y 3 del ranking Global reciben su banner por 7 días + Gemas Rojas en el buzón. Tu cuenta no participa.</small>
     <div class="row"><button class="btn" id="rkVer">VER GANADORES HOY</button><button class="btn" id="rkTest">MANDARME PRUEBA</button></div>
-    <p id="rkMsg" style="margin:0;font-weight:800;white-space:pre-line;text-align:left;width:100%"></p>`;
+    <p id="rkMsg" style="margin:0;font-weight:800;white-space:pre-line;text-align:left;width:100%"></p>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
   evPop.classList.remove("hide");
   const kSel = card.querySelector("#evK"), gIn = card.querySelector("#evG"), gL = card.querySelector("#evGL");
   kSel.onchange = () => { const w = kSel.value === "wheel"; gL.textContent = w ? "Precio por tiro (Gemas Rojas) · máximo 8 tiros" : "Precio (Gemas Rojas)"; gIn.value = w ? 60 : 500; };
   card.querySelector("#evX").onclick = closeEv;
   card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
   card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
+  listReports(card);
   card.querySelector("#evNew").onclick = async () => {
     const msg = card.querySelector("#evMsg"), t = card.querySelector("#evT").value.trim().toUpperCase(),
       [kind, ref] = card.querySelector("#evP").value.split(":"), price = Math.max(1, Math.min(100000, parseInt(card.querySelector("#evG").value, 10) || 0)),
@@ -1398,6 +1421,28 @@ async function openEvAdmin() {
     } catch (e) { msg.style.color = "#ff6b81"; msg.textContent = "❌ No se pudo crear (" + (e.code || "error") + ")"; }
   };
   listAdminEvents(card);
+}
+const REP_TXT = { nombre: "🤬 Nombre ofensivo", voz: "🎤 Acoso en el micrófono", trampa: "🎮 Trampas", spam: "📢 Spam o estafa", otro: "❓ Otro" };
+const WHERE_TXT = { sala: "en sala", ranking: "en ranking", perfil: "en perfil" };
+async function listReports(card) {
+  const box = card.querySelector("#repList"); if (!box) return;
+  try {
+    const q = await getDocs(query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(100)));
+    const G = {};
+    q.docs.forEach(d => { const x = d.data(); const g = G[x.to] = G[x.to] || { to: x.to, pid: x.pid, name: x.name, ids: [], why: {}, notes: [] };
+      g.ids.push(d.id); g.why[x.reason] = (g.why[x.reason] || 0) + 1;
+      if (x.note) g.notes.push("“" + x.note + "” — " + (x.fromName || "?") + " " + (WHERE_TXT[x.where] || "")); });
+    const L = Object.values(G).sort((a, b) => b.ids.length - a.ids.length);
+    box.innerHTML = L.length ? L.map((g, i) => `<div class="ev" style="align-items:flex-start"><span style="text-align:left"><b>${evEsc(g.name)}</b> <small>· ID ${evEsc(g.pid)}</small><br><small style="color:#ff6b81;font-weight:800">${g.ids.length} ${g.ids.length === 1 ? "reporte" : "reportes"}</small><br><small>${Object.entries(g.why).map(([k, n]) => evEsc(REP_TXT[k] || k) + (n > 1 ? " ×" + n : "")).join(" · ")}</small>${g.notes.length ? "<br><small style='color:#c3c7d1'>" + g.notes.slice(0, 4).map(evEsc).join("<br>") + "</small>" : ""}</span><span style="display:flex;flex-direction:column;gap:4px"><button data-cp="${evEsc(g.pid)}">Copiar ID</button><button data-ok="${i}">Resuelto</button></span></div>`).join("")
+      : `<small style="color:#9aa0ad">✓ No hay reportes pendientes.</small>`;
+    box.querySelectorAll("[data-cp]").forEach(b => b.onclick = () => { try { navigator.clipboard.writeText(b.dataset.cp); b.textContent = "✓ Copiado"; } catch (e) {} });
+    box.querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => {
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; }
+      b.disabled = true;
+      try { await Promise.all(L[+b.dataset.ok].ids.map(id => deleteDoc(doc(db, "reports", id)))); } catch (e) {}
+      listReports(card);
+    });
+  } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}). ¿Publicaste las reglas nuevas?</small>`; }
 }
 // ---------- Premios semanales del ranking (Cloudflare Worker "dripdash-premios") ----------
 const PRIZE_URL = "https://dripdash-premios.wilberclrs97.workers.dev";
