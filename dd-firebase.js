@@ -1896,7 +1896,7 @@ function addLogoutButton() {
 window.addEventListener("dd-login", e => {
   addLogoutButton();
   const w = document.getElementById("ddWho");
-  if (w) w.textContent = "Conectado como " + (e.detail.email || "");
+  if (w) w.textContent = "Conectado como " + (e.detail.email || "") + " · versión " + (window.DD_VER || "");
 });
 
 // Para cerrar sesión desde el juego: ddLogout()
