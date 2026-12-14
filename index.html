@@ -728,7 +728,7 @@ const SRV=/\.github\.io$/.test(location.hostname);
 let save=SRV?{coins:300,gems:0,best:0,xp:0,games:0,wins:0,name:'Jugador',founder:0,tester:false,creator:false,board:1,owned:['s_blanca','p_jeans','z_blancos'],look:{g:'m',skin:1,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos'},v2:1,v3:1,v4:1,v6:1,evMail:1,mail:[],banner:'neon',pic:'char'}:{coins:300,gems:0,best:0,xp:0,games:0,wins:0,name:'MisterLeo',founder:1,tester:true,board:1,owned:['s_blanca','p_jeans','z_blancos'],look:{g:'m',skin:1,hair:'corto',hc:0,shirt:'s_fund',pants:'p_jeans',shoes:'z_fund'}};
 try{const s=JSON.parse(localStorage.getItem('cu_save'));if(s){save=Object.assign(save,s);save.look=Object.assign({},save.look)}}catch(e){}
 function persist(){try{localStorage.setItem('cu_save',JSON.stringify(save))}catch(e){}}
-const owns=it=>it.p===-1?!!save.founder:it.p===-3?!!save.tester:it.p===-4?(save.pioMonths>=1&&save.pioMonths<=6):(it.p===-7||it.p===-8||it.p===-9)?save.owned.includes(it.id):it.p===-6?!!save.creator:it.p===-5?false:(it.p===0||save.owned.includes(it.id));
+const owns=it=>it.p===-1?!!save.founder:it.p===-3?!!save.tester:it.p===-4?(save.pioMonths>=1&&save.pioMonths<=6):(it.p===-7||it.p===-8||it.p===-9)?save.owned.includes(it.id):it.p===-6?!!save.creator:(it.p===0||save.owned.includes(it.id));
 if(!save.v2){save.v2=1;save.pioneer=true;save.pioMonths=save.pioMonths||1;save.look.mask='m_beta';save.look.shirt='s_pio';persist();}
 if(!save.v3){save.v3=1;save.creator=true;save.banner='ml';save.pic='ml';persist();}
 if(!save.mail){const dt=new Date().toLocaleDateString('es',{day:'numeric',month:'short'});save.mail=[
@@ -2819,7 +2819,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=91;
+window.DD_VER=92;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>
