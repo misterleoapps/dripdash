@@ -802,7 +802,8 @@ function verProf(fuid) {
   if (fuid in VPROF) return VPROF[fuid];
   VPROF[fuid] = null;
   loadProfile(fuid).then(p => {
-    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified } : { founder: 0, verified: false };
+    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, cr: !!p.creator } : { founder: 0, verified: false, cr: false };
+    if (SQ.data && SQ.data.members && SQ.data.members[fuid]) { try { onSquad(SQ.data); } catch (e) {} }
     const D = window.DDR, rp = D && D.room && D.room.players && D.room.players.find(q => q.fuid === fuid);
     if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; try { D.renderSlots(); } catch (e) {} }
   });
@@ -1073,8 +1074,8 @@ vcss.textContent = `
 #ddVPanel .r.talk span{color:#39ff88}
 #ddVPanel .r button{border:0;border-radius:18px;min-height:34px;padding:0 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.1)}
 #ddVAuto{background:#ff7a1a!important}
-#ddVoice.menu{top:calc(250px + env(safe-area-inset-top));bottom:auto;left:auto;right:6px;align-items:flex-end;flex-direction:column-reverse}
-#ddVoice.menu #ddVRow{flex-direction:column;gap:6px}
+#ddVoice.menu{top:200px;bottom:auto;left:auto;right:6px;align-items:flex-end;flex-direction:column-reverse}
+#ddVoice.menu #ddVRow{flex-direction:row;gap:6px}
 #ddVoice.menu .vb{width:34px;height:34px;font-size:15px;line-height:34px}
 #ddVoice.menu #ddVMic.off::after{left:7px;right:7px}
 #ddVoice.top{top:calc(104px + env(safe-area-inset-top));bottom:auto;left:auto;right:8px;align-items:flex-end;flex-direction:column-reverse}
@@ -1095,6 +1096,10 @@ function placeVoice() {
   const st = window.DDR ? window.DDR.state : "";
   const inMenu = !R.code && !!SQ.id;
   vbox.classList.toggle("menu", inMenu);
+  if (inMenu) {
+    const shop = document.getElementById("bShop"), rc = shop && shop.getBoundingClientRect();
+    if (rc && rc.height) { vbox.style.top = Math.max(8, rc.top - 42) + "px"; vbox.style.right = Math.max(4, innerWidth - rc.right) + "px"; }
+  } else { vbox.style.top = ""; vbox.style.right = ""; }
   vbox.classList.toggle("top", !inMenu && !(st === "play" || st === "count"));
 }
 setInterval(placeVoice, 400);
@@ -1218,7 +1223,7 @@ function onSquad(d) {
   const others = list.filter(([f]) => f !== curUid).map(([fuid, x]) => {
     const vp = verProf(fuid), pid = String(x.pid || "");
     const o = { fuid, pid, name: String(x.name || "Jugador").slice(0, 20), look: x.look || {}, xp: x.xp | 0, tester: !!x.tester,
-      founder: vp ? vp.founder : 0, verified: !!(vp && vp.verified), creator: fuid === CREATOR_UID, hide: Array.isArray(x.hide) ? x.hide : [],
+      founder: vp ? vp.founder : 0, verified: !!(vp && vp.verified), creator: fuid === CREATOR_UID || !!(vp && vp.cr), hide: Array.isArray(x.hide) ? x.hide : [],
       lead: fuid === d.leader, au: x.au || null };
     if (pid && !window.DDP[pid]) window.DDP[pid] = { uid: pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
     return o;
@@ -1337,7 +1342,7 @@ function openSquadPop() {
   const bt = "border:0;border-radius:12px;padding:8px 12px;font:800 13px Barlow,sans-serif";
   pop.innerHTML = `<div style="background:#10122a;border:2px solid rgba(57,255,136,.5);border-radius:18px;padding:16px;width:100%;max-width:380px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-family:Barlow,sans-serif;color:#fff">
     <b style="font-size:20px;color:#39ff88;text-align:center">🤝 MI ESCUADRA (${n}/${SQMAX})</b>
-    <details style="background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px"><summary style="color:#ffd54a;font-weight:800;font-size:13px">🔧 Estado de la escuadra</summary><small style="color:#c3c7d1;display:block;white-space:pre-wrap;font-family:monospace;font-size:11px;margin-top:4px">v${window.DD_VER || "?"} · Escuadra: ${SQ.id || "ninguna"} · ${n}/${SQMAX}\n${SQLOG.map(evEsc).join("\n") || "sin eventos"}</small></details>
+    <details style="background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px"><summary style="color:#ffd54a;font-weight:800;font-size:13px">🔧 Estado de la escuadra</summary><small style="color:#c3c7d1;display:block;white-space:pre-wrap;font-family:monospace;font-size:11px;margin-top:4px">v${window.DD_VER || "?"} · Escuadra: ${SQ.id || "ninguna"} · ${n}/${SQMAX}\nYo: ${String(curUid).slice(0, 8)}… ${curUid === CREATOR_UID ? "(UID de Creador ✔)" : window.DD_ADMIN ? "(admin, UID distinto ✖)" : ""}\n${Object.entries(mem).map(([f, x]) => evEsc(String(x.name || "?")) + ": " + f.slice(0, 8) + "… ocultas=" + evEsc(JSON.stringify(x.hide || []))).join("\n")}\n${SQLOG.map(evEsc).join("\n") || "sin eventos"}</small></details>
     <small style="color:#c3c7d1;text-align:center">Tus amigos aparecen a tu lado en el lobby, hablan por micrófono y, cuando el líder toca JUGAR, corren todos juntos.</small>
     ${d ? Object.entries(mem).map(([f, x]) => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px"><span style="flex:1;font-weight:800">${evEsc(x.name || "Jugador")}${f === curUid ? " (tú)" : ""}${f === d.leader ? ' <span style="color:#ffd54a">· LÍDER</span>' : ""}</span>${lead && f !== curUid ? `<button data-kick="${evEsc(f)}" style="${bt};background:#3a1f28;color:#ff6b81">Sacar</button>` : ""}</div>`).join("") : ""}
     ${n < SQMAX ? `<b style="margin-top:6px">Invitar amigos</b>` + (fr.length ? fr.map(pid => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border-radius:12px;padding:8px"><span style="flex:1;font-weight:700">${evEsc(nameOf(pid))}</span><button data-inv="${evEsc(pid)}" style="${bt};background:#39ff88;color:#04210f">INVITAR</button></div>`).join("") : `<small style="color:#9aa0ad">Agrega amigos con su ID en 🤝 Amigos para invitarlos.</small>`) : `<small style="color:#ffd54a">Tu escuadra está completa.</small>`}
