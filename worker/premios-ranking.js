@@ -41,8 +41,11 @@ export default {
     try {
       const auth = req.headers.get("Authorization") || "";
       const user = await verifyFirebaseToken(auth.startsWith("Bearer ") ? auth.slice(7) : "");
-      if (!user || user.sub !== CREATOR_UID) return json({ error: "solo el Creador" }, 403);
+      if (!user) return json({ error: "sin sesión (cierra sesión y vuelve a entrar)" }, 401);
       if (!env.FIREBASE_SA) return json({ error: "falta FIREBASE_SA" }, 500);
+      // Creador o admin (documento admins/{uid} en Firestore)
+      if (user.sub !== CREATOR_UID && !(await isAdmin(env, user.sub)))
+        return json({ error: "esta cuenta no es Creador (UID " + user.sub.slice(0, 6) + "…)" }, 403);
       const url = new URL(req.url), mode = url.searchParams.get("mode") || "ver";
       if (mode === "ver") {          // ganadores de esta semana (sin entregar nada)
         const week = url.searchParams.get("week") || thisWeekId();
@@ -51,7 +54,7 @@ export default {
       if (mode === "prueba") {       // te manda a ti un premio de #1 de prueba
         const tok = await googleToken(env);
         const exp = Date.now() + PRIZE_DAYS * 864e5;
-        await createDoc(tok, `mail/${CREATOR_UID}/items`, "test_" + Date.now(), prizeMail(0, "prueba", 0, exp));
+        await createDoc(tok, `mail/${user.sub}/items`, "test_" + Date.now(), prizeMail(0, "prueba", 0, exp));
         return json({ ok: true });
       }
       if (mode === "entregar") {     // entrega manual de la semana pasada (por si el lunes falló)
@@ -130,6 +133,11 @@ function prizeMail(i, week, score, exp) {
 }
 
 // ---------- Firestore (REST) ----------
+async function isAdmin(env, uid) {
+  const tok = await googleToken(env);
+  const r = await fetch(`${FS}/admins/${encodeURIComponent(uid)}`, { headers: { Authorization: "Bearer " + tok } });
+  return r.ok;
+}
 function val(v) {
   if (!v) return null;
   if ("stringValue" in v) return v.stringValue;
