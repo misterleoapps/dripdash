@@ -2347,7 +2347,7 @@ PICS.push({id:'prereg',n:'Estrella Pre-registro',ev:'Exclusivo de pre-registro',
  const bg=g.createRadialGradient(w/2,h*0.42,0,w/2,h/2,w*0.75);bg.addColorStop(0,'#123a9c');bg.addColorStop(0.6,'#061a52');bg.addColorStop(1,'#020617');g.fillStyle=bg;g.fillRect(0,0,w,h);
  const r=seeded('prereg-pic');for(let i=0;i<26;i++){g.fillStyle='rgba(200,235,255,'+(0.3+r()*0.7)+')';const z=w*0.012;g.fillRect(r()*w,r()*h,z,z);}
  blueStar(g,w/2,h*0.53,w*0.36);
- const t=(performance.now()%2600)/2600,x=-w*0.6+t*w*2.2;g.save();g.globalCompositeOperation='lighter';
+ const t=(performance.now()%1500)/1500,x=-w*0.6+t*w*2.2;g.save();g.globalCompositeOperation='lighter';
  const sh=g.createLinearGradient(x-w*0.25,0,x+w*0.25,h*0.4);sh.addColorStop(0,'rgba(255,255,255,0)');sh.addColorStop(0.5,'rgba(200,235,255,.55)');sh.addColorStop(1,'rgba(255,255,255,0)');
  g.fillStyle=sh;g.beginPath();g.moveTo(x-w*0.3,0);g.lineTo(x+w*0.05,0);g.lineTo(x+w*0.3,h);g.lineTo(x-w*0.05,h);g.closePath();g.fill();g.restore();}});
 BDESC.prereg=['Legendaria','Una estrella azul brillando sobre el espacio con LOS PRIMEROS EN DD, YO ESTUVE DESDE EL DÍA 1 y un destello que la recorre. Exclusivo de pre-registro: solo para quienes se pre-registraron en Google Play antes del lanzamiento. Nadie más lo tendrá.'];
@@ -2369,7 +2369,7 @@ function colPics(el,L){const cur=curPicId(),arr=PICS.slice().sort((a,b)=>colRk(a
 function colBans(el){const cur=curBan().id,arr=BANS.slice().sort((a,b)=>colRk(a,banOk(a))-colRk(b,banOk(b)));
  el.innerHTML=arr.map(b=>{const ok=banOk(b);return`<button data-b="${b.id}" class="${cur===b.id?'on':''}${ok?'':' lk'}${b.soon?' sn':''}">${b.soon?'<span class="soonb">PRONTO</span>':''}<span class="bth" style="--bn:${b.bn}"></span><b>${esc(b.n)}</b><small>${stH(banStatus(b))}</small></button>`}).join('');
  for(const x of el.querySelectorAll('button'))x.onclick=()=>{pSelBan=x.dataset.b;showItem('ban',x.dataset.b);};}
-function animCV(){return window._ddAnim||(window._ddAnim=new Map())}setInterval(()=>{for(const[cv,pc]of animCV()){if(!cv.isConnected){animCV().delete(cv);continue}const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);pc.draw(g,cv.width,cv.height);}},70);
+function animCV(){return window._ddAnim||(window._ddAnim=new Map())}setInterval(()=>{for(const[cv,pc]of animCV()){if(!cv.isConnected){animCV().delete(cv);continue}const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);pc.draw(g,cv.width,cv.height);}},40);
 function drawIcon(g,w,h,pc){g.clearRect(0,0,w,h);if(g.canvas)animCV().delete(g.canvas);if(pc.draw){pc.draw(g,w,h);if(pc.anim&&g.canvas&&g.canvas.width<=400)animCV().set(g.canvas,pc);return;}const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,pc.bg[0]);gr.addColorStop(1,pc.bg[1]);g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='rgba(255,255,255,.14)';g.beginPath();g.arc(w/2,h/2,w*0.36,0,7);g.fill();g.fillStyle='#fff';g.globalAlpha=1;g.font=`${Math.round(h*0.5)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=h*0.06;g.shadowOffsetY=h*0.02;g.fillText(pc.e,w/2,h*0.54);g.shadowBlur=0;g.shadowOffsetY=0;g.textBaseline='alphabetic';}
 function drawPicTo(cv,fallback){animCV().delete(cv);const g=cv.getContext('2d'),pc=PICS.find(x=>x.id===save.pic);g.clearRect(0,0,cv.width,cv.height);if(pc&&pc.id!=='char'&&picOk(pc))drawIcon(g,cv.width,cv.height,pc);else fallback(g);}
 function openProf(){pEditing=false;pSelPic=null;pSelBan=null;$('infoPop').classList.add('hidden');renderProf();show('prof');$('prof').scrollTop=0;}
@@ -2852,7 +2852,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=97;
+window.DD_VER=98;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>
