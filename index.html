@@ -649,7 +649,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <p class="sub" id="rkReset"></p>
   <div class="tabs" id="rkTabs"><button data-r="reg" class="on">Mi país</button><button data-r="glo">Global</button><button data-r="fri">🤝 Amigos</button></div>
   <select class="reg" id="rkReg" aria-label="País"></select>
-  <div class="prize">🏆 Premios al reiniciar: #1 → 1 000 monedas + marco de campeón · Top 10 → 300 monedas · Top 100 → 100 monedas</div>
+  <div class="prize">🏆 Premios cada lunes (ranking Global): 🥇 Banner Campeón + 💎20 · 🥈 Banner Subcampeón + 💎15 · 🥉 Banner Podio de Bronce + 💎10 · los banners duran 7 días y llegan a tu buzón</div>
   <p class="note" style="margin:0">👆 Toca a un jugador para ver su perfil y enviarle solicitud de amistad</p>
   <div class="list" id="rkList"></div>
   <p class="note" id="rkDemo">Demo: los demás puntajes son simulados. En la versión real serán jugadores verificados con cuenta de Google.</p>
@@ -2108,6 +2108,8 @@ function starBan(){try{const c=document.createElement('canvas');c.width=480;c.he
  return`url(${c.toDataURL('image/jpeg',0.92)}) center/cover no-repeat`}catch(e){return null}}
 BANS.push({id:'estrella',n:'Estrella',bn:starBan()||'linear-gradient(135deg,#00c2ff,#7b2ff7)',req:'infl'});
 BANS.push({id:'campeon',n:'Campeón',bn:'radial-gradient(circle at 50% 45%,#fff3b0 0 8%,transparent 9%),repeating-conic-gradient(from 0deg at 50% 45%,rgba(255,213,74,.35) 0 8deg,transparent 8deg 16deg),radial-gradient(circle at 50% 45%,#f0b429,#7a4a00 60%,#1a0f00)',req:'own',ev:'Top 1 semanal'});
+BANS.push({id:'plata',n:'Subcampeón',bn:'radial-gradient(circle at 80% 50%,#ffffff 0 4%,#dfe4ea 5% 12%,#7d8796 13% 15%,#f2f4f7 16% 19%,#9aa3b0 20% 21%,transparent 22%),linear-gradient(100deg,transparent 0 62%,rgba(30,60,140,.55) 62% 66%,transparent 66% 70%,rgba(30,60,140,.55) 70% 74%,transparent 74%),repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 2px,transparent 2px 5px),linear-gradient(115deg,#4f5763,#cfd5dd 32%,#7b8592 50%,#e9edf2 66%,#434a55)',req:'own',ev:'Top 2 semanal'});
+BANS.push({id:'bronce',n:'Podio de Bronce',bn:'radial-gradient(ellipse at 50% -25%,rgba(255,226,180,.6),transparent 55%),repeating-radial-gradient(circle at 25% 75%,#a0522d 0 6px,#cd7f32 6px 9px,#7a3b12 9px 13px),linear-gradient(135deg,#2e1608,#cd7f32 60%,#5a2a0c)',req:'own',ev:'Top 3 semanal'});
 BANS.push({id:'anio',n:'Año Nuevo',bn:'radial-gradient(circle at 20% 30%,#ffd54a 0 3%,transparent 4%),radial-gradient(circle at 70% 25%,#ff2bd6 0 4%,transparent 5%),radial-gradient(circle at 45% 55%,#00f0ff 0 3%,transparent 4%),radial-gradient(circle at 85% 60%,#39ff88 0 3%,transparent 4%),radial-gradient(circle at 30% 70%,#ff7a1a 0 2%,transparent 3%),linear-gradient(180deg,#060a1c,#1a0b3a)',req:'own',ev:'Evento Año Nuevo',soon:'Enero'});
 BANS.push({id:'valentin',n:'San Valentín',bn:'radial-gradient(circle at 25% 40%,#ff6b9a 0 9%,transparent 10%),radial-gradient(circle at 70% 60%,#ff2b6b 0 7%,transparent 8%),radial-gradient(circle at 85% 25%,#ffc1d6 0 4%,transparent 5%),linear-gradient(135deg,#3a0718,#c2185b)',req:'own',ev:'Evento San Valentín',soon:'Febrero'});
 {const S={navidad:{ev:'Evento Navidad'},pandilla:{inv:3},fenix:{el:1},escenario:{el:1}};for(const b of BANS)Object.assign(b,S[b.id]||{});}
@@ -2174,7 +2176,8 @@ function grafBan(){try{const W=480,H=220,c=document.createElement('canvas');c.wi
 try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{const m2=mlBan();if(m2)BANS.find(b=>b.id==='ml').bn=m2;try{if(!$('menu').classList.contains('hidden'))show('menu')}catch(e){}})}catch(e){}
 function curBan(){let b=BANS.find(x=>x.id===save.banner);if(!b||!banOk(b))b=BANS[0];return b}
 function banBg(a){return`linear-gradient(rgba(10,12,30,${a}),rgba(10,12,30,${a})),${curBan().bn}`}
-function banOk(b){return b.id==='custom'||!b.req||(b.req==='creator'&&!!save.creator)||(b.req==='infl'&&!!save.influencer)||(b.req==='own'&&(save.ownedBans||[]).includes(b.id))||(b.req==='elite'&&save.pass.elite)||(b.req==='pio'&&save.pioMonths>=1&&save.pioMonths<=6)||(b.req==='founder'&&!!save.founder)}
+function bD(id){const d=BDESC[id],l=banLeft(id);return d&&l?[d[0],d[1]+' Te quedan '+l.slice(2)+'.']:d}function banGone(id){const ex=save.banExp&&save.banExp[id];return !!ex&&Date.now()>ex}function banLeft(id){const ex=save.banExp&&save.banExp[id];if(!ex||Date.now()>ex)return '';const d=Math.ceil((ex-Date.now())/864e5);return '⏳ '+d+(d===1?' día':' días')}function cleanBans(){if(!save.banExp)return;let ch=false;for(const id of Object.keys(save.banExp))if(banGone(id)){delete save.banExp[id];save.ownedBans=(save.ownedBans||[]).filter(x=>x!==id);if(save.banner===id)save.banner='neon';ch=true}if(ch)persist()}
+function banOk(b){return b.id==='custom'||!b.req||(b.req==='creator'&&!!save.creator)||(b.req==='infl'&&!!save.influencer)||(b.req==='own'&&(save.ownedBans||[]).includes(b.id)&&!banGone(b.id))||(b.req==='elite'&&save.pass.elite)||(b.req==='pio'&&save.pioMonths>=1&&save.pioMonths<=6)||(b.req==='founder'&&!!save.founder)}
 function bansAll(){return BANS}
 let pEditing=false,pSelPic=null,pSelBan=null;
 const RARC={'Común':'#9aa0ad','Especial':'#00f0ff','Épica':'#d36bff','Legendaria':'#ffd54a','Evento':'#39ff88'};
@@ -2208,7 +2211,7 @@ const PICS=[
  {id:'skullgold',n:'Calavera Dorada',g:200,draw:(g,w,h)=>{const bg=g.createRadialGradient(w/2,h*0.45,0,w/2,h/2,w*0.7);bg.addColorStop(0,'#3a2400');bg.addColorStop(1,'#000');g.fillStyle=bg;g.fillRect(0,0,w,h);g.save();g.translate(w/2,h/2);for(let i=0;i<12;i++){g.rotate(Math.PI/6);g.fillStyle='rgba(255,213,74,.12)';g.beginPath();g.moveTo(0,0);g.lineTo(w*0.6,-w*0.04);g.lineTo(w*0.6,w*0.04);g.closePath();g.fill();}g.restore();goldSkull(g,w/2,h*0.56,w/210);g.shadowColor='#ffd54a';g.shadowBlur=w*0.05;crownD(g,1,w/2,h*0.27,w*0.11);const fr=g.createLinearGradient(0,0,w,h);fr.addColorStop(0,'#fff3b0');fr.addColorStop(0.5,'#f0b429');fr.addColorStop(1,'#a87a00');g.strokeStyle=fr;g.lineWidth=w*0.045;g.beginPath();g.arc(w/2,h/2,w*0.45,0,7);g.stroke();g.shadowBlur=0;}}];
 PICS.push({id:'escuadra',n:'Escuadra',e:'🤝',bg:['#39ff88','#0b3a2a'],inv:5});
 PICS.push({id:'valentin',n:'San Valentín',e:'💘',bg:['#ff6b9a','#3a0718'],ev:'Evento San Valentín',soon:'Febrero'});
-PDESC.escuadra=['Épica','Para los que arman su propia escuadra. Se gana invitando a 5 amigos a Drip Dash.'];PDESC.valentin=['Evento','Próximamente en febrero: se ganará jugando el evento de San Valentín.'];BDESC.anio=['Evento','Próximamente en enero: fuegos artificiales de colores sobre la ciudad. Se ganará en el evento de Año Nuevo.'];BDESC.campeon=['Legendaria','Rayos dorados de campeón: solo para quien queda #1 del ranking semanal.'];BDESC.valentin=['Evento','Próximamente en febrero: corazones neón del evento de San Valentín.'];BDESC.pandilla=['Épica','Tu pandilla en la calle de noche, con el líder coronado al centro y luces neón. Se gana invitando a 3 amigos a Drip Dash.'];
+PDESC.escuadra=['Épica','Para los que arman su propia escuadra. Se gana invitando a 5 amigos a Drip Dash.'];PDESC.valentin=['Evento','Próximamente en febrero: se ganará jugando el evento de San Valentín.'];BDESC.anio=['Evento','Próximamente en enero: fuegos artificiales de colores sobre la ciudad. Se ganará en el evento de Año Nuevo.'];BDESC.campeon=['Legendaria','Rayos dorados de campeón: solo para quien queda #1 del ranking Global de la semana. Dura 7 días.'];BDESC.plata=['Épica','Metal plateado con medalla y listón azul: solo para quien queda #2 del ranking Global de la semana. Dura 7 días.'];BDESC.bronce=['Especial','Anillos de bronce martillado bajo un foco cálido: solo para quien queda #3 del ranking Global de la semana. Dura 7 días.'];BDESC.valentin=['Evento','Próximamente en febrero: corazones neón del evento de San Valentín.'];BDESC.pandilla=['Épica','Tu pandilla en la calle de noche, con el líder coronado al centro y luces neón. Se gana invitando a 3 amigos a Drip Dash.'];
 const REQN={infl:'Solo influencers verificados',creator:'Solo el Creador',founder:'Solo Fundadores',tester:'Solo Testers Beta',pio:'Solo Pioneros',elite:'Pase Élite'};
 function reqOk(r){return r==='infl'?!!save.influencer:r==='creator'?!!save.creator:r==='founder'?!!save.founder:r==='tester'?!!save.tester:r==='pio'?(save.pioMonths>=1&&save.pioMonths<=6):r==='elite'?!!save.pass.elite:false}
 function picOk(pc){return pc.id==='char'||pc.p===0||(save.ownedPics||[]).includes(pc.id)||(!!pc.req&&reqOk(pc.req))}
@@ -2260,7 +2263,7 @@ function renderProf(){
   {const sp=PICS.find(x=>x.id===(pSelPic||curP))||PICS[0];$('pPicDesc').innerHTML=descHtml(sp.n,PDESC[sp.id],picOk(sp),sp.id===curP);}
   colBans($('pBans'));
   
-  {const sb=all.find(x=>x.id===(pSelBan||bn.id))||bn;$('pBanDesc').innerHTML=descHtml(sb.n,BDESC[sb.id],banOk(sb),sb.id===bn.id);}
+  {const sb=all.find(x=>x.id===(pSelBan||bn.id))||bn;$('pBanDesc').innerHTML=descHtml(sb.n,bD(sb.id),banOk(sb),sb.id===bn.id);}
   $('pBanOpts').innerHTML='';
   $('pTgl').innerHTML=tagList(me()).map(([k,h])=>`<button data-k="${esc(k)}" class="${hid(k)?'off':''}" aria-pressed="${!hid(k)}">${h}</button>`).join('');
   for(const b of $('pTgl').querySelectorAll('button'))b.onclick=()=>{const k=b.dataset.k,a=save.hideTags=save.hideTags||[],i=a.indexOf(k);if(i>=0)a.splice(i,1);else a.push(k);persist();beep(700,0.05,'triangle');renderProf()};
@@ -2271,7 +2274,7 @@ function renderProf(){
  $('pBest').textContent=save.best;$('pGames').textContent=save.games;$('pWins').textContent=save.wins;
 }
 function showItem(kind,id){const pop=$('infoPop'),cv=$('ipPic'),ib=$('ipBan'),act=$('ipAct');let html='',lab=null,fn=null;let pvBan=curBan(),pvPic=PICS.find(x=>x.id===save.pic&&picOk(x))||PICS[0];
- if(kind==='ban'){const b=bansAll().find(x=>x.id===id);if(!b)return;const ok=banOk(b),on=curBan().id===id;pvBan=b;html=descHtml(b.n,BDESC[b.id],ok,on);if(ok&&!on){lab='PONER BANNER';fn=()=>{save.banner=id;persist();}}else if(!ok&&b.g){const gm=save.gems||0,can=gm>=b.g;lab=can?'COMPRAR · 💎 '+b.g:'FALTAN 💎 '+(b.g-gm);fn=can?()=>{save.gems=gm-b.g;save.ownedBans=(save.ownedBans||[]).concat(id);save.banner=id;persist();beep(1200,0.15,'triangle')}:null;}if(!ok&&!lab)lab=banStatus(b);}
+ if(kind==='ban'){const b=bansAll().find(x=>x.id===id);if(!b)return;const ok=banOk(b),on=curBan().id===id;pvBan=b;html=descHtml(b.n,bD(b.id),ok,on);if(ok&&!on){lab='PONER BANNER';fn=()=>{save.banner=id;persist();}}else if(!ok&&b.g){const gm=save.gems||0,can=gm>=b.g;lab=can?'COMPRAR · 💎 '+b.g:'FALTAN 💎 '+(b.g-gm);fn=can?()=>{save.gems=gm-b.g;save.ownedBans=(save.ownedBans||[]).concat(id);save.banner=id;persist();beep(1200,0.15,'triangle')}:null;}if(!ok&&!lab)lab=banStatus(b);}
  else{const pc=PICS.find(x=>x.id===id);if(!pc)return;const ok=picOk(pc),cur=(PICS.find(x=>x.id===save.pic&&picOk(x))||PICS[0]).id,on=cur===id;pvPic=pc;html=descHtml(pc.n,PDESC[pc.id],ok,on);
   if(ok&&!on){lab='PONER IMAGEN';fn=()=>{save.pic=id;persist();}}
   else if(!ok&&pc.p>0){const can=save.coins>=pc.p;lab=can?`COMPRAR · 🪙 ${pc.p}`:`FALTAN 🪙 ${pc.p-save.coins}`;fn=can?()=>{save.coins-=pc.p;save.ownedPics=(save.ownedPics||[]).concat(id);save.pic=id;persist();beep(1200,0.15,'triangle')}:null;}
@@ -2284,7 +2287,7 @@ function showItem(kind,id){const pop=$('infoPop'),cv=$('ipPic'),ib=$('ipBan'),ac
  if(lab){act.innerHTML=esc(lab).replace('💎','<i class="rg">💎</i>');act.disabled=!fn;act.onclick=()=>{if(!fn)return;fn();pop.classList.add('hidden');beep(900,0.08,'triangle');renderProf();miniAv($('mMini'));$('mCoins').textContent=save.coins;if(!$('shop').classList.contains('hidden')){showBanner(lab.startsWith('PONER')?'✓ LISTO':'¡COMPRADO!');renderShop();}};}
  $('ipOk').textContent=lab?'CERRAR':'ENTENDIDO';pop.classList.remove('hidden');beep(800,0.06,'triangle');}
 function showInfo(kind){if(pEditing)return;return showItem(kind,kind==='ban'?curBan().id:(PICS.find(x=>x.id===save.pic&&picOk(x))||PICS[0]).id);const pop=$('infoPop');
- if(kind==='ban'){const b=curBan();$('ipBan').classList.remove('hidden');$('ipPic').classList.add('hidden');$('ipBan').style.setProperty('--bn',b.bn);$('ipBody').innerHTML=descHtml(b.n,BDESC[b.id],true,true);}
+ if(kind==='ban'){const b=curBan();$('ipBan').classList.remove('hidden');$('ipPic').classList.add('hidden');$('ipBan').style.setProperty('--bn',b.bn);$('ipBody').innerHTML=descHtml(b.n,bD(b.id),true,true);}
  else{const pc=PICS.find(x=>x.id===save.pic&&picOk(x))||PICS[0],cv=$('ipPic');$('ipBan').classList.add('hidden');cv.classList.remove('hidden');const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);
   if(pc.id==='char'){const u=cv.height*0.9;drawFront(g,cv.width/2,cv.height*0.5+1.42*u,u,myLook())}else drawIcon(g,cv.width,cv.height,pc);
   $('ipBody').innerHTML=descHtml(pc.n,PDESC[pc.id],true,true);}
@@ -2436,9 +2439,9 @@ $('bRank').onclick=()=>{renderRank();show('rank');if(window.DDLoadRank)window.DD
 
 function grantR(r){const K={i:'owned',e:'ownedEmotes',t:'ownedTrails',b:'ownedBans',pic:'ownedPics'};if(!r||r[0]==='c'||!K[r[0]])return;const a=save[K[r[0]]]=save[K[r[0]]]||[];if(!a.includes(r[1]))a.push(r[1]);}
 function syncPass(){ensurePass();for(const l of save.pass.cf)grantR(FREE[l]);for(const l of save.pass.ce)grantR(ELITE[l]);persist();}
-syncPass();
+syncPass();cleanBans();setInterval(cleanBans,60000);
 /* ---------- buzón ---------- */
-function rwChip(r){const nm={item:()=>({shirt:'👕',pants:'👖',shoes:'👟',hat:'🧢',chain:'📿',mask:'🎭'}[catOf(r.id)]||'👕')+' '+((byId(r.id)||{}).n||r.id),pic:()=>'🖼️ Imagen: '+((PICS.find(x=>x.id===r.id)||{}).n||r.id),ban:()=>'🏙️ Banner: '+((BANS.find(x=>x.id===r.id)||{}).n||r.id),emote:()=>'💃 '+((EMOTES.find(x=>x.id===r.id)||{}).n||r.id),trail:()=>'✨ '+((TRAILS.find(x=>x.id===r.id)||{}).n||r.id),coins:()=>'🪙 '+r.v,gifts:()=>'🎁 '+r.v,gems:()=>'💎 '+Number(r.v).toLocaleString('es')+' Gemas Rojas',flag:()=>r.k==='tester'?'🎭 Insignia y Máscara Beta':'⭐ '+r.k,set:()=>r.lbl||('⭐ '+r.k)};const pv=['item','pic','ban','emote','trail'].includes(r.t);return`<span class="rwc"${pv?` data-rt="${r.t}" data-rid="${esc(r.id)}"`:''}>${esc((nm[r.t]||(()=>r.t))()).replace('💎','<i class="rg">💎</i>')}${pv?' 🔍':''}</span>`}
+function rwChip(r){const nm={item:()=>({shirt:'👕',pants:'👖',shoes:'👟',hat:'🧢',chain:'📿',mask:'🎭'}[catOf(r.id)]||'👕')+' '+((byId(r.id)||{}).n||r.id),pic:()=>'🖼️ Imagen: '+((PICS.find(x=>x.id===r.id)||{}).n||r.id),ban:()=>'🏙️ Banner: '+((BANS.find(x=>x.id===r.id)||{}).n||r.id),emote:()=>'💃 '+((EMOTES.find(x=>x.id===r.id)||{}).n||r.id),trail:()=>'✨ '+((TRAILS.find(x=>x.id===r.id)||{}).n||r.id),coins:()=>'🪙 '+r.v,gifts:()=>'🎁 '+r.v,gems:()=>'💎 '+Number(r.v).toLocaleString('es')+' Gemas Rojas',flag:()=>r.k==='tester'?'🎭 Insignia y Máscara Beta':'⭐ '+r.k,set:()=>r.lbl||('⭐ '+r.k),tban:()=>r.lbl||('🏆 Banner '+((BANS.find(x=>x.id===r.id)||{}).n||r.id)+' · 7 días')};const pv=['item','pic','ban','emote','trail','tban'].includes(r.t);return`<span class="rwc"${pv?` data-rt="${r.t==='tban'?'ban':r.t}" data-rid="${esc(r.id)}"`:''}>${esc((nm[r.t]||(()=>r.t))()).replace('💎','<i class="rg">💎</i>')}${pv?' 🔍':''}</span>`}
 let rPopS=null;
 function rewardPop(t,id){const cv=$('rPopCv'),bn=$('rPopBan');rPopS=null;let name='',d=['Común',''];
  bn.classList.toggle('hidden',t!=='ban');cv.classList.toggle('hidden',t==='ban');
@@ -2454,7 +2457,7 @@ function rewardPop(t,id){const cv=$('rPopCv'),bn=$('rPopBan');rPopS=null;let nam
  if(rPopS.emote==='e_fuego')fireFx(g,u,cx,by,t,false);};requestAnimationFrame(rl);}
 $('rPopNo').onclick=()=>{$('rPop').classList.add('hidden');rPopS=null;};$('rPop').addEventListener('click',e=>{if(e.target.id==='rPop'){$('rPop').classList.add('hidden');rPopS=null;}});
 function claimMail(m){if(m.claimed||!m.rewards.length)return;const K={item:'owned',pic:'ownedPics',ban:'ownedBans',emote:'ownedEmotes',trail:'ownedTrails'};
- for(const r of m.rewards){if(r.t==='coins')save.coins+=r.v;else if(r.t==='gems')save.gems=(save.gems||0)+r.v;else if(r.t==='flag')save[r.k]=true;else if(r.t==='set')save[r.k]=r.v;else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}
+ for(const r of m.rewards){if(r.t==='coins')save.coins+=r.v;else if(r.t==='gems')save.gems=(save.gems||0)+r.v;else if(r.t==='flag')save[r.k]=true;else if(r.t==='set')save[r.k]=r.v;else if(r.t==='tban'){const ex=Number(r.k)||0;if(ex>Date.now()){const a=save.ownedBans=save.ownedBans||[];if(!a.includes(r.id))a.push(r.id);save.banExp=save.banExp||{};save.banExp[r.id]=Math.max(save.banExp[r.id]||0,ex);}else showBanner('⌛ ESE PREMIO YA VENCIÓ');}else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}
  m.claimed=true;persist();beep(1200,0.15,'triangle');setTimeout(()=>beep(1568,0.2,'triangle'),120);}
 function renderMail(){const L=save.mail||[];
  $('mailList').innerHTML=L.length?L.map((m,i)=>`<div class="mailc${(!m.read||(!m.claimed&&m.rewards.length))?' new':''}"><div class="mh"><span class="${m.from.includes('Creador')?'gname':''}">${esc(m.from)}</span><span>${esc(m.date||'')}</span></div><b>${esc(m.title)}</b><p>${esc(m.body)}</p>${m.rewards.length?`<div class="rws">${m.rewards.map(rwChip).join('')}</div>`+(m.claimed?'<span class="tag">✓ RECLAMADO</span>':`<button class="b" data-i="${i}">🎁 RECLAMAR</button>`):''}</div>`).join(''):'<p class="sub">No tienes mensajes.</p>';
@@ -2675,8 +2678,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=37;
+window.DD_VER=38;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=37"></script>
+<script type="module" src="dd-firebase.js?v=38"></script>
 </body></html>

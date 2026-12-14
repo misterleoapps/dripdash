@@ -1372,11 +1372,17 @@ async function openEvAdmin() {
     <label>Descripción (opcional)</label><textarea id="evS" rows="2" maxlength="160" placeholder="Si lo dejas vacío, se usa la descripción del premio"></textarea>
     <div class="row"><button class="btn main" id="evNew" style="background:linear-gradient(90deg,#b8860b,#ffd54a);color:#1d1400">CREAR EVENTO</button><button class="btn" id="evX">CERRAR</button></div>
     <p id="evMsg" style="margin:0;font-weight:800"></p>
-    <b style="width:100%;text-align:left;margin-top:6px">Eventos activos y programados</b><div id="evList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
+    <b style="width:100%;text-align:left;margin-top:6px">Eventos activos y programados</b><div id="evList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🏆 Premios del ranking (automático cada lunes)</b>
+    <small style="color:#9aa0ad;text-align:left;width:100%">Top 1, 2 y 3 del ranking Global reciben su banner por 7 días + Gemas Rojas en el buzón. Tu cuenta no participa.</small>
+    <div class="row"><button class="btn" id="rkVer">VER GANADORES HOY</button><button class="btn" id="rkTest">MANDARME PRUEBA</button></div>
+    <p id="rkMsg" style="margin:0;font-weight:800;white-space:pre-line;text-align:left;width:100%"></p>`;
   evPop.classList.remove("hide");
   const kSel = card.querySelector("#evK"), gIn = card.querySelector("#evG"), gL = card.querySelector("#evGL");
   kSel.onchange = () => { const w = kSel.value === "wheel"; gL.textContent = w ? "Precio por tiro (Gemas Rojas) · máximo 8 tiros" : "Precio (Gemas Rojas)"; gIn.value = w ? 60 : 500; };
   card.querySelector("#evX").onclick = closeEv;
+  card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
+  card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
   card.querySelector("#evNew").onclick = async () => {
     const msg = card.querySelector("#evMsg"), t = card.querySelector("#evT").value.trim().toUpperCase(),
       [kind, ref] = card.querySelector("#evP").value.split(":"), price = Math.max(1, Math.min(100000, parseInt(card.querySelector("#evG").value, 10) || 0)),
@@ -1392,6 +1398,22 @@ async function openEvAdmin() {
     } catch (e) { msg.style.color = "#ff6b81"; msg.textContent = "❌ No se pudo crear (" + (e.code || "error") + ")"; }
   };
   listAdminEvents(card);
+}
+// ---------- Premios semanales del ranking (Cloudflare Worker "dripdash-premios") ----------
+const PRIZE_URL = "https://dripdash-premios.wilberclrs97.workers.dev";
+async function rankPrizeCall(mode, card) {
+  const msg = card.querySelector("#rkMsg");
+  msg.style.color = "#c3c7d1"; msg.textContent = "⏳ Consultando al servidor…";
+  try {
+    const id = await auth.currentUser.getIdToken();
+    const r = await fetch(PRIZE_URL + "/?mode=" + mode, { headers: { Authorization: "Bearer " + id } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ("error " + r.status));
+    msg.style.color = "#39ff88";
+    if (mode === "prueba") { msg.textContent = "✓ Te llegó un premio de prueba (#1) al buzón."; checkMail(); return; }
+    const md = ["🥇", "🥈", "🥉"];
+    msg.textContent = "Semana " + j.week + (j.winners.length ? "\n" + j.winners.map((w, i) => md[i] + " " + w.name + " · " + w.score + " m").join("\n") : "\nTodavía no hay jugadores en el ranking.") + "\n(Se entregan solos el lunes)";
+  } catch (e) { msg.style.color = "#ff6b81"; msg.textContent = "❌ " + (e.message || e); }
 }
 async function listAdminEvents(card) {
   const box = card.querySelector("#evList"); if (!box) return;
