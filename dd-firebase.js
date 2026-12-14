@@ -522,7 +522,7 @@ onAuthStateChanged(auth, user => {
 
 // ---------- Ranking semanal real (Paso 7) ----------
 // Cada jugador sube su MEJOR carrera de la semana. El ranking muestra los 200 mejores.
-const CREATOR_UID = "2lRS8iVYUUeUSFwHvZOT4bisaYn2";
+const CREATOR_UID = "2lRS8iVYUUeUSFwHvZ0T4bisaYn2";
 let sentWeek = "", sentBest = 0, runWeek = "";
 // Al empezar cada carrera se marca la hora en el servidor (runAt). Las reglas solo aceptan
 // un récord si pasó el tiempo suficiente para correrlo (máximo 25 m por segundo).

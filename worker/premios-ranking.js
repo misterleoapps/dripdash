@@ -11,7 +11,7 @@
 // Disparador (Settings → Triggers → Cron Triggers):  0 10 * * MON   (lunes 10:00 UTC = 2:00 am California)
 
 const FIREBASE_PROJECT = "drip-dash-c0d28";
-const CREATOR_UID = "2lRS8iVYUUeUSFwHvZOT4bisaYn2";
+const CREATOR_UID = "2lRS8iVYUUeUSFwHvZ0T4bisaYn2";
 const ALLOWED_ORIGINS = ["https://misterleoapps.github.io"];
 const PRIZE_DAYS = 7;
 const PRIZES = [
