@@ -1183,7 +1183,7 @@ function sqLog(msg, e) {
   if (e) { console.warn("[DripDash] escuadra:", msg, e); try { window.DDLogErr && window.DDLogErr("Escuadra: " + msg + " " + code); } catch (x) {} }
 }
 window.DDSQV = { others: [], lead: false };
-function sqCard() { const c = myCard(), sv = window.DDG.save; c.hide = (sv.hideTags || []).slice(0, 20); return c; }
+function sqCard() { const c = myCard(), sv = window.DDG.save; c.hide = (sv.hideTags || []).slice(0, 20); delete c.creator; return c; }  // el Creador se reconoce por su UID, no por la tarjeta (la regla del servidor la rechazaba)
 function sqDetach() {
   if (SQ.unsub) { SQ.unsub(); SQ.unsub = null; }
   if (SQ.id) { try { onDisconnect(dref(rtdb, "squads/" + SQ.id + "/members/" + curUid)).cancel(); } catch (e) {} }
