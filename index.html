@@ -96,6 +96,13 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .nb:active{transform:scale(.94)}
 .hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
 .hero canvas{width:min(100%,190px);aspect-ratio:360/460;height:auto;position:relative;z-index:1}
+.avbox{position:relative;width:min(100%,190px);aspect-ratio:360/460}.avbox #mAv{width:100%}
+.avbox #sqCv{position:absolute;top:0;left:-33.333%;width:166.667%;height:100%;z-index:0;pointer-events:none;aspect-ratio:auto}
+#sqLab{position:absolute;inset:0;z-index:2;pointer-events:none}
+#sqLab .sqn{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;text-align:center;white-space:nowrap;cursor:pointer}
+#sqLab .sqn b{display:block;font:800 10px Barlow,sans-serif;color:#fff;text-shadow:0 1px 3px #000;max-width:84px;overflow:hidden;text-overflow:ellipsis}
+#sqLab .sqn .tag{font-size:8px;padding:1px 4px;margin:1px}
+#sqLab .sqp{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px dashed rgba(57,255,136,.75);background:rgba(10,12,30,.55);color:#39ff88;font:900 18px Barlow,sans-serif;padding:0;line-height:26px;box-shadow:0 0 10px rgba(57,255,136,.35)}
 @keyframes bob{50%{transform:translateY(-6px)}}
 .plat{width:150px;max-width:100%;height:30px;margin-top:-22px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,240,255,.6),rgba(255,43,214,.3) 60%,transparent);box-shadow:0 0 30px rgba(0,240,255,.35);animation:pulse 2.6s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.6;transform:scaleX(.92)}}
@@ -177,7 +184,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
       <button class="nb" id="bRank" style="--nc:#ffd54a"><i class="ic">🏆</i>Ranking</button>
       <button class="nb" id="bMail2" style="--nc:#7b8cff"><i class="ic">📬</i>Buzón<i class="dot hidden" id="dMail2"></i></button>
     </div>
-    <div class="hero"><canvas id="mAv" width="360" height="460"></canvas><div class="plat"></div><div id="mTags"></div></div>
+    <div class="hero"><div class="avbox"><canvas id="sqCv" width="600" height="460"></canvas><canvas id="mAv" width="360" height="460"></canvas><div id="sqLab"></div></div><div class="plat"></div><div id="mTags"></div></div>
     <div class="side">
       <button class="nb" id="bShop" style="--nc:#ff4d6d"><i class="ic">🛒</i>Tienda</button>
       <button class="nb" id="bWard" style="--nc:#ff2bd6"><i class="ic">👕</i>Vestidor</button>
@@ -1721,7 +1728,21 @@ function tagList(p){
 }
 function tags(p){let a=tagList(p);if(p.me)a=a.filter(x=>!hid(x[0]));return a.map(x=>x[1]).join('');}
 function startSolo(){mode='solo';newRun();state='play';try{window.DDRunStart&&window.DDRunStart()}catch(e){}show(null);showBanner('ZONA: CENTRO');}
-$('bPlay').onclick=startSolo;
+$('bPlay').onclick=()=>{if(SRV&&window.DDSq&&window.DDSq.inSquad()){window.DDSq.play().then(ok=>{if(!ok)startSolo();});return;}startSolo();};
+/* ---------- escuadra en el lobby: hasta 4 amigos a tu lado ---------- */
+const SQX=[[-108,0.8],[108,0.8],[-192,0.66],[192,0.66]];let sqSig='';
+function renderSqLab(){const L=$('sqLab');if(!L)return;const S=window.DDSQV||{others:[]},mem=S.others||[],on=SRV&&!!window.DD_USER&&!room;
+ const sig=JSON.stringify([on,mem.map(m=>[m.pid,m.name,m.hide,m.founder,m.verified,m.creator,m.lead,m.xp,m.look&&m.look.mask,m.look&&m.look.shirt])]);if(sig===sqSig)return;sqSig=sig;
+ const U=460/2.15;let h='';if(on)for(let i=0;i<4;i++){const[dx,sc]=SQX[i],m=mem[i],x=(300+dx)/600*166.667-33.333;
+  if(m){const top=(460-U*0.1-(1-sc)*18-2.02*U*sc)/460*100;const tg=tagList(Object.assign({},m,{look:m.look||{}})).filter(t=>!m.hide.includes(t[0])).slice(0,2).map(t=>t[1]).join('');
+   h+=`<div class="sqn" data-pid="${esc(m.pid)}" style="left:${x}%;top:${top}%"><b class="${m.creator?'gname':''}">${esc(m.name)}${m.verified?VCHK:''}</b>${m.lead?'<span class="tag gold">LÍDER</span>':''}<div>${tg}</div></div>`;}
+  else if(i===mem.length||mem.length===0&&i<2)h+=`<button class="sqp" style="left:${x}%;top:62%" aria-label="Invitar a un amigo a tu escuadra">+</button>`;}
+ L.innerHTML=h;L.querySelectorAll('.sqn').forEach(el=>el.onclick=()=>{if(el.dataset.pid)openPlayerPop(el.dataset.pid);});L.querySelectorAll('.sqp').forEach(el=>el.onclick=()=>window.DDSq&&window.DDSq.openInvite());}
+setInterval(renderSqLab,600);
+{const t0=performance.now();let last=0;const sl=now=>{requestAnimationFrame(sl);const cv=$('sqCv');if(!cv)return;const mem=(window.DDSQV&&window.DDSQV.others)||[];
+ if(state!=='menu'||$('menu').classList.contains('hidden')||!R3||!mem.length){if(cv._has){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv._has=0;}return;}
+ if(now-last<33)return;last=now;const g=cv.getContext('2d'),U=cv.height/2.15,t=(now-t0)/1000;g.clearRect(0,0,cv.width,cv.height);cv._has=1;
+ for(const i of[2,3,0,1]){const m=mem[i];if(!m)continue;const[dx,sc]=SQX[i];drawFront(g,300+dx,cv.height-U*0.1-(1-sc)*18,U*sc,Object.assign({g:'m',skin:1,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none',emote:'e_none',trail:'t_none'},m.look),0,{idle:t+i*1.7});}};requestAnimationFrame(sl);}
 {const t0=performance.now();const ml=now=>{requestAnimationFrame(ml);const cv=$('mAv');if(state!=='menu'||$('menu').classList.contains('hidden')||cv._raf||!R3)return;const g=cv.getContext('2d'),u=cv.height/2.15;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.1,u,myLook(),0,{idle:(now-t0)/1000});};requestAnimationFrame(ml);}
 $('mAv').onclick=()=>{const L=myLook();if(L.emote==='e_none'&&L.trail==='t_none')return;animAvatar($('mAv'),L,{emote:L.emote,trail:L.trail},3);};
 $('bRetry').onclick=()=>{bank();startSolo()};
@@ -2755,8 +2776,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=64;
+window.DD_VER=65;
 (function(){try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}})();
 </script>
-<script type="module" src="dd-firebase.js?v=64"></script>
+<script type="module" src="dd-firebase.js?v=65"></script>
 </body></html>

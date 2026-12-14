@@ -915,6 +915,7 @@ window.DDRoom = {
     }
     detach();
     if (!silent) D.toMenu();
+    setTimeout(sqVoiceSync, 900);
   },
   async start() {
     const D = window.DDR, room = D.room, G = window.DDG;
@@ -972,7 +973,13 @@ function loadAgora() {
   });
   return V.sdk;
 }
-function playerByAu(au) { const r = window.DDR.room; return r && r.players ? r.players.find(p => String(p.au) === String(au)) : null; }
+function vPlayers() {
+  const r = window.DDR && window.DDR.room;
+  if (r && r.online && R.code) return r.players || [];
+  if (SQ.id && SQ.data && SQ.data.members) return Object.entries(SQ.data.members).map(([fuid, x]) => ({ fuid, au: x.au || null, name: String(x.name || "Jugador"), me: fuid === curUid }));
+  return [];
+}
+function playerByAu(au) { return vPlayers().find(p => String(p.au) === String(au)) || null; }
 function hostMuted(fuid) { const r = window.DDR.room; return !!(r && r.muted && r.muted[fuid]); }
 async function voiceJoin(code) {
   if (V.joining || V.chan === code) return;
@@ -1003,6 +1010,7 @@ async function voiceJoin(code) {
     const au = await c.join(tk.appId, "dd_" + code, tk.token, null);
     V.au = au; V.chan = code;
     if (R.code === code) dset(dref(rtdb, "rooms/" + code + "/players/" + curUid + "/au"), String(au)).catch(() => {});
+    if (SQ.id === code) dset(dref(rtdb, "squads/" + code + "/members/" + curUid + "/au"), String(au)).catch(() => {});
   } catch (e) {
     console.warn("[DripDash] voz:", e && (e.code || e.message) || e);
     V.err = "La voz no está disponible ahora";
@@ -1037,7 +1045,7 @@ async function voiceLeave() {
   renderVoice();
 }
 function muteLocal(fuid) {
-  const p = (window.DDR.room.players || []).find(x => x.fuid === fuid); if (!p || !p.au) return;
+  const p = vPlayers().find(x => x.fuid === fuid); if (!p || !p.au) return;
   const k = String(p.au), u = V.users[k];
   if (V.mutedLocal.has(k)) { V.mutedLocal.delete(k); if (u && u.audioTrack) u.audioTrack.play(); }
   else { V.mutedLocal.add(k); if (u && u.audioTrack) u.audioTrack.stop(); }
@@ -1065,6 +1073,7 @@ vcss.textContent = `
 #ddVPanel .r.talk span{color:#39ff88}
 #ddVPanel .r button{border:0;border-radius:18px;min-height:34px;padding:0 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.1)}
 #ddVAuto{background:#ff7a1a!important}
+#ddVoice.menu{bottom:calc(150px + env(safe-area-inset-bottom))}
 #ddVoice.top{top:calc(104px + env(safe-area-inset-top));bottom:auto;left:auto;right:8px;align-items:flex-end;flex-direction:column-reverse}
 #ddVoice.top #ddVRow{flex-direction:column;gap:8px}`;
 document.head.appendChild(vcss);
@@ -1081,13 +1090,18 @@ function placeVoice() {
   // En la carrera: abajo a la izquierda (libre). En la sala y resultados: arriba a la derecha,
   // para no tapar los botones "Iniciar carrera", "Salir" y "Revancha".
   const st = window.DDR ? window.DDR.state : "";
-  vbox.classList.toggle("top", !(st === "play" || st === "count"));
+  const inMenu = !R.code && !!SQ.id;
+  vbox.classList.toggle("menu", inMenu);
+  vbox.classList.toggle("top", !inMenu && !(st === "play" || st === "count"));
 }
 setInterval(placeVoice, 400);
 function renderVoice(onlySpk) {
-  const r = window.DDR && window.DDR.room, inRoom = !!(r && r.online && R.code);
-  vbox.classList.toggle("hide", !inRoom);
-  if (!inRoom) return;
+  const r0 = window.DDR && window.DDR.room, inRoom = !!(r0 && r0.online && R.code);
+  const inSq = !inRoom && !!SQ.id && V.chan === SQ.id;
+  const menuOk = !inSq || (window.DDR && window.DDR.state === "menu" && !document.getElementById("menu").classList.contains("hidden"));
+  vbox.classList.toggle("hide", !(inRoom || (inSq && menuOk)));
+  if (!inRoom && !inSq) return;
+  const r = inRoom ? r0 : { players: vPlayers(), host: null };
   placeVoice();
   const mic = vbox.querySelector("#ddVMic");
   mic.classList.toggle("on", !!V.mic);
@@ -1123,12 +1137,171 @@ function listenInvites() {
       if (!v || srvNow() - (v.at || 0) > 120000) { dremove(dref(rtdb, "invites/" + me + "/" + from)).catch(() => {}); continue; }
       const k = from + v.at; if (R.invShown[k]) continue; R.invShown[k] = 1;
       dremove(dref(rtdb, "invites/" + me + "/" + from)).catch(() => {});
-      if (R.code === v.code) continue;
       const nm = String(v.name).replace(/[&<>"']/g, "");
+      if (v.sq) {
+        if (SQ.id === v.sq) continue;
+        try { window.DDG.beep(1046, 0.15, "triangle"); } catch (e) {}
+        window.DDR.ask(`<b>🤝 ${nm} te invita a su escuadra</b><p>Se ven en el lobby, hablan por micrófono y corren juntos.</p>`, "UNIRSE", () => window.DDSq.join(v.sq));
+        continue;
+      }
+      if (R.code === v.code) continue;
       try { window.DDG.beep(1046, 0.15, "triangle"); } catch (e) {}
       window.DDR.ask(`<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
     }
   });
+}
+
+// ---------- Escuadra: hasta 5 amigos juntos en el lobby ----------
+// Realtime Database squads/{ID} = { leader, created, go:{room,at}, members/{uid}: tarjeta }
+const SQ = { id: null, data: null, unsub: null, goAt: 0, card: "" };
+const SQMAX = 5;
+window.DDSQV = { others: [], lead: false };
+function sqCard() { const c = myCard(), sv = window.DDG.save; c.hide = (sv.hideTags || []).slice(0, 20); return c; }
+function sqDetach() {
+  if (SQ.unsub) { SQ.unsub(); SQ.unsub = null; }
+  if (SQ.id) { try { onDisconnect(dref(rtdb, "squads/" + SQ.id + "/members/" + curUid)).cancel(); } catch (e) {} }
+  const was = SQ.id; SQ.id = null; SQ.data = null; SQ.card = "";
+  window.DDSQV = { others: [], lead: false };
+  if (was && V.chan === was) voiceLeave();
+}
+function sqAttach(id) {
+  sqDetach(); SQ.id = id; SQ.goAt = srvNow();
+  onDisconnect(dref(rtdb, "squads/" + id + "/members/" + curUid)).remove();
+  SQ.unsub = onValue(dref(rtdb, "squads/" + id), snap => onSquad(snap.val()));
+}
+function onSquad(d) {
+  const G = window.DDG;
+  if (!SQ.id) return;
+  if (!d || !d.members || !d.members[curUid]) { sqDetach(); G.showBanner("👋 SALISTE DE LA ESCUADRA"); return; }
+  SQ.data = d;
+  const list = Object.entries(d.members).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  if (!d.members[d.leader] && list[0][0] === curUid) dset(dref(rtdb, "squads/" + SQ.id + "/leader"), curUid).catch(() => {});
+  const others = list.filter(([f]) => f !== curUid).map(([fuid, x]) => {
+    const vp = verProf(fuid), pid = String(x.pid || "");
+    const o = { fuid, pid, name: String(x.name || "Jugador").slice(0, 20), look: x.look || {}, xp: x.xp | 0, tester: !!x.tester,
+      founder: vp ? vp.founder : 0, verified: !!(vp && vp.verified), creator: fuid === CREATOR_UID, hide: Array.isArray(x.hide) ? x.hide : [],
+      lead: fuid === d.leader, au: x.au || null };
+    if (pid && !window.DDP[pid]) window.DDP[pid] = { uid: pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
+    return o;
+  });
+  window.DDSQV = { others, lead: d.leader === curUid };
+  // el líder tocó JUGAR: todos entran a su sala
+  if (d.go && d.go.at > SQ.goAt && d.leader !== curUid) {
+    SQ.goAt = d.go.at;
+    if (srvNow() - d.go.at < 60000 && R.code !== d.go.room) { G.showBanner("🏁 ¡A CORRER CON TU ESCUADRA!"); window.DDRoom.join(d.go.room); }
+  }
+  sqVoiceSync();
+}
+function sqVoiceSync() {
+  if (!SQ.id || R.code) return;
+  const n = SQ.data && SQ.data.members ? Object.keys(SQ.data.members).length : 0;
+  if (n > 1 && V.chan !== SQ.id && !V.joining) voiceJoin(SQ.id);
+  else if (n <= 1 && V.chan === SQ.id) voiceLeave();
+  renderVoice();
+}
+setInterval(() => {   // si cambio de ropa o de insignias, se actualiza en el lobby de mis amigos
+  if (!SQ.id || !curUid) return;
+  const c = sqCard(), k = JSON.stringify([c.name, c.look, c.hide, c.founder, c.verified, c.xp]);
+  if (k === SQ.card) return; SQ.card = k;
+  const m = SQ.data && SQ.data.members && SQ.data.members[curUid];
+  dupdate(dref(rtdb, "squads/" + SQ.id + "/members/" + curUid), Object.assign(c, { at: m && m.at || c.at, au: m && m.au || null })).catch(() => {});
+  sqVoiceSync();
+}, 2500);
+async function sqEnsure() {
+  if (SQ.id) return SQ.id;
+  for (let i = 0; i < 5; i++) {
+    const id = newCode();
+    try {
+      if ((await dget(dref(rtdb, "squads/" + id))).exists()) continue;
+      await dset(dref(rtdb, "squads/" + id), { leader: curUid, created: srvNow(), members: { [curUid]: sqCard() } });
+      sqAttach(id); return id;
+    } catch (e) { console.warn("[DripDash] crear escuadra:", e.code || e); }
+  }
+  return null;
+}
+window.DDSq = {
+  inSquad: () => !!SQ.id && window.DDSQV.others.length > 0,
+  async join(id) {
+    const G = window.DDG; if (!curUid || SQ.id === id) return;
+    try {
+      const d = (await dget(dref(rtdb, "squads/" + id))).val();
+      if (!d || !d.members) { G.showBanner("❌ ESA ESCUADRA YA NO EXISTE"); return; }
+      if (Object.keys(d.members).length >= SQMAX) { G.showBanner("🚫 LA ESCUADRA ESTÁ LLENA (5)"); return; }
+      if (SQ.id) await this.leave(true);
+      await dset(dref(rtdb, "squads/" + id + "/members/" + curUid), sqCard());
+      sqAttach(id);
+      G.showBanner("🤝 TE UNISTE A LA ESCUADRA"); G.beep(988, 0.12, "triangle");
+    } catch (e) { console.warn("[DripDash] unirse a escuadra:", e.code || e); G.showBanner("⚠️ NO SE PUDO ENTRAR"); }
+  },
+  async leave(silent) {
+    const id = SQ.id, d = SQ.data; if (!id) return;
+    try {
+      const others = d && d.members ? Object.keys(d.members).filter(f => f !== curUid) : [];
+      if (!others.length) await dremove(dref(rtdb, "squads/" + id));
+      else {
+        if (d.leader === curUid) await dset(dref(rtdb, "squads/" + id + "/leader"), others[0]);
+        await dremove(dref(rtdb, "squads/" + id + "/members/" + curUid));
+      }
+    } catch (e) {}
+    sqDetach();
+    if (!silent) window.DDG.showBanner("👋 SALISTE DE LA ESCUADRA");
+  },
+  async kick(fuid) {
+    if (!SQ.id || !SQ.data || SQ.data.leader !== curUid) return;
+    try { await dremove(dref(rtdb, "squads/" + SQ.id + "/members/" + fuid)); } catch (e) {}
+  },
+  async invite(pid) {
+    const G = window.DDG;
+    const t = window.DDP[pid] || await window.DDFindPid(pid);
+    if (!t || !t.fuid) { G.showBanner("❌ NO SE ENCONTRÓ"); return; }
+    if (SQ.data && SQ.data.members && Object.keys(SQ.data.members).length >= SQMAX) { G.showBanner("🚫 TU ESCUADRA ESTÁ LLENA (5)"); return; }
+    const id = await sqEnsure(); if (!id) { G.showBanner("⚠️ NO SE PUDO CREAR LA ESCUADRA"); return; }
+    try {
+      await dset(dref(rtdb, "invites/" + t.fuid + "/" + curUid), { sq: id, name: String(G.save.name || "Jugador"), at: srvNow() });
+      G.showBanner("📨 INVITASTE A " + String(t.name).toUpperCase());
+    } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); }
+  },
+  async play() {
+    const G = window.DDG, d = SQ.data; if (!d) return false;
+    if (d.leader !== curUid) { G.showBanner("⏳ EL LÍDER INICIA LA CARRERA"); return true; }
+    const n = Object.keys(d.members).length; if (n < 2) return false;
+    await window.DDRoom.create(); if (!R.code) return true;
+    try { await dset(dref(rtdb, "squads/" + SQ.id + "/go"), { room: R.code, at: srvNow() }); } catch (e) { G.showBanner("⚠️ NO SE PUDO AVISAR A LA ESCUADRA"); return true; }
+    G.showBanner("🏁 ESPERANDO A TU ESCUADRA…");
+    const t0 = Date.now(), iv = setInterval(() => {
+      const r = window.DDR.room;
+      if (!r || !R.code || R.phase === "race") { clearInterval(iv); return; }
+      const c = (r.players || []).length;
+      if (c >= n || (Date.now() - t0 > 12000 && c >= 2)) { clearInterval(iv); window.DDRoom.start(); }
+      else if (Date.now() - t0 > 30000) clearInterval(iv);
+    }, 700);
+    return true;
+  },
+  openInvite() { openSquadPop(); }
+};
+function openSquadPop() {
+  const G = window.DDG, sv = G.save;
+  let pop = document.getElementById("ddSqPop");
+  if (!pop) { pop = document.createElement("div"); pop.id = "ddSqPop"; pop.style.cssText = "position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px"; document.body.appendChild(pop); }
+  const d = SQ.data, mem = d && d.members ? d.members : {}, lead = !d || d.leader === curUid, n = Object.keys(mem).length || 1;
+  const inSq = new Set(Object.values(mem).map(x => String(x.pid || "")));
+  const fr = ((sv.fr && sv.fr.list) || []).filter(pid => !inSq.has(String(pid)));
+  const nameOf = pid => { const p = window.DDP[pid] || (sv.frData && sv.frData[pid]); return p ? String(p.name || "Jugador") : "Jugador " + pid; };
+  const bt = "border:0;border-radius:12px;padding:8px 12px;font:800 13px Barlow,sans-serif";
+  pop.innerHTML = `<div style="background:#10122a;border:2px solid rgba(57,255,136,.5);border-radius:18px;padding:16px;width:100%;max-width:380px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-family:Barlow,sans-serif;color:#fff">
+    <b style="font-size:20px;color:#39ff88;text-align:center">🤝 MI ESCUADRA (${n}/${SQMAX})</b>
+    <small style="color:#c3c7d1;text-align:center">Tus amigos aparecen a tu lado en el lobby, hablan por micrófono y, cuando el líder toca JUGAR, corren todos juntos.</small>
+    ${d ? Object.entries(mem).map(([f, x]) => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px"><span style="flex:1;font-weight:800">${evEsc(x.name || "Jugador")}${f === curUid ? " (tú)" : ""}${f === d.leader ? ' <span style="color:#ffd54a">· LÍDER</span>' : ""}</span>${lead && f !== curUid ? `<button data-kick="${evEsc(f)}" style="${bt};background:#3a1f28;color:#ff6b81">Sacar</button>` : ""}</div>`).join("") : ""}
+    ${n < SQMAX ? `<b style="margin-top:6px">Invitar amigos</b>` + (fr.length ? fr.map(pid => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border-radius:12px;padding:8px"><span style="flex:1;font-weight:700">${evEsc(nameOf(pid))}</span><button data-inv="${evEsc(pid)}" style="${bt};background:#39ff88;color:#04210f">INVITAR</button></div>`).join("") : `<small style="color:#9aa0ad">Agrega amigos con su ID en 🤝 Amigos para invitarlos.</small>`) : `<small style="color:#ffd54a">Tu escuadra está completa.</small>`}
+    ${d ? `<button id="sqLeave" style="${bt};background:#2a2d3a;color:#ff6b81;margin-top:6px">Salir de la escuadra</button>` : ""}
+    <button id="sqX" style="${bt};background:#2a2d3a;color:#fff">CERRAR</button></div>`;
+  pop.style.display = "flex";
+  const close = () => { pop.style.display = "none"; };
+  pop.onclick = e => { if (e.target === pop) close(); };
+  pop.querySelector("#sqX").onclick = close;
+  const lv = pop.querySelector("#sqLeave"); if (lv) lv.onclick = async () => { await window.DDSq.leave(); close(); };
+  pop.querySelectorAll("[data-inv]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "⏳"; await window.DDSq.invite(b.dataset.inv); b.textContent = "✓ ENVIADA"; });
+  pop.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { await window.DDSq.kick(b.dataset.kick); setTimeout(openSquadPop, 400); });
 }
 
 // ---------- Eventos (los crea el Creador desde su panel, sin tocar el código) ----------

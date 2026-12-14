@@ -44,6 +44,24 @@
           ".write": "auth != null && (auth.uid === $from || auth.uid === $uid)"
         }
       }
+    },
+    "squads": {
+      "$sid": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('leader').val() === auth.uid) || (!newData.exists() && data.child('leader').val() === auth.uid))",
+        "leader": {
+          ".write": "auth != null && data.parent().child('members').child(auth.uid).exists() && newData.parent().child('members').child(newData.val()).exists() && (data.val() === auth.uid || !data.parent().child('members').child(data.val()).exists())"
+        },
+        "go": {
+          ".write": "auth != null && data.parent().child('leader').val() === auth.uid"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && (auth.uid === $uid || (!newData.exists() && data.parent().parent().child('leader').val() === auth.uid))",
+            ".validate": "(newData.child('creator').val() !== true || auth.uid === '2lRS8iVYUUeUSFwHvZOT4bisaYn2') && newData.parent().numChildren() <= 5"
+          }
+        }
+      }
     }
   }
 }
