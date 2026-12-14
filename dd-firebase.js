@@ -764,7 +764,7 @@ const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.ra
 function myCard() {
   const G = window.DDG, D = window.DDR, sv = G.save, m = D.me();
   return { pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20), look: m.look || sv.look || null,
-    founder: sv.founder || 0, tester: !!sv.tester, creator: !!window.DD_ADMIN, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow() };
+    founder: sv.founder || 0, tester: !!sv.tester, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow() };
 }
 function introMs(players) {
   let t = 0;
@@ -824,7 +824,7 @@ function onRoom(data) {
     const vp = fuid === curUid ? null : verProf(fuid);
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: x.look || {},
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
-      tester: !!x.tester, creator: fuid === CREATOR_UID, verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified),
+      tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified),
       xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
     return o;
@@ -1342,7 +1342,7 @@ function openSquadPop() {
   const bt = "border:0;border-radius:12px;padding:8px 12px;font:800 13px Barlow,sans-serif";
   pop.innerHTML = `<div style="background:#10122a;border:2px solid rgba(57,255,136,.5);border-radius:18px;padding:16px;width:100%;max-width:380px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-family:Barlow,sans-serif;color:#fff">
     <b style="font-size:20px;color:#39ff88;text-align:center">🤝 MI ESCUADRA (${n}/${SQMAX})</b>
-    <details style="background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px"><summary style="color:#ffd54a;font-weight:800;font-size:13px">🔧 Estado de la escuadra</summary><small style="color:#c3c7d1;display:block;white-space:pre-wrap;font-family:monospace;font-size:11px;margin-top:4px">v${window.DD_VER || "?"} · Escuadra: ${SQ.id || "ninguna"} · ${n}/${SQMAX}\nYo: ${String(curUid).slice(0, 8)}… ${curUid === CREATOR_UID ? "(UID de Creador ✔)" : window.DD_ADMIN ? "(admin, UID distinto ✖)" : ""}\n${Object.entries(mem).map(([f, x]) => evEsc(String(x.name || "?")) + ": " + f.slice(0, 8) + "… ocultas=" + evEsc(JSON.stringify(x.hide || []))).join("\n")}\n${SQLOG.map(evEsc).join("\n") || "sin eventos"}</small></details>
+    <details style="background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px"><summary style="color:#ffd54a;font-weight:800;font-size:13px">🔧 Estado de la escuadra</summary><button id="sqCopyUid" style="${bt};background:#2a2d3a;color:#ffd54a;margin-top:4px;width:100%">📋 Copiar mi UID</button><small style="color:#c3c7d1;display:block;white-space:pre-wrap;font-family:monospace;font-size:11px;margin-top:4px">v${window.DD_VER || "?"} · Escuadra: ${SQ.id || "ninguna"} · ${n}/${SQMAX}\nYo: ${String(curUid)} ${curUid === CREATOR_UID ? "(UID de Creador ✔)" : window.DD_ADMIN ? "(admin, UID distinto ✖)" : ""}\n${Object.entries(mem).map(([f, x]) => evEsc(String(x.name || "?")) + ": " + f.slice(0, 8) + "… ocultas=" + evEsc(JSON.stringify(x.hide || []))).join("\n")}\n${SQLOG.map(evEsc).join("\n") || "sin eventos"}</small></details>
     <small style="color:#c3c7d1;text-align:center">Tus amigos aparecen a tu lado en el lobby, hablan por micrófono y, cuando el líder toca JUGAR, corren todos juntos.</small>
     ${d ? Object.entries(mem).map(([f, x]) => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px"><span style="flex:1;font-weight:800">${evEsc(x.name || "Jugador")}${f === curUid ? " (tú)" : ""}${f === d.leader ? ' <span style="color:#ffd54a">· LÍDER</span>' : ""}</span>${lead && f !== curUid ? `<button data-kick="${evEsc(f)}" style="${bt};background:#3a1f28;color:#ff6b81">Sacar</button>` : ""}</div>`).join("") : ""}
     ${n < SQMAX ? `<b style="margin-top:6px">Invitar amigos</b>` + (fr.length ? fr.map(pid => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border-radius:12px;padding:8px"><span style="flex:1;font-weight:700">${evEsc(nameOf(pid))}</span><button data-inv="${evEsc(pid)}" style="${bt};background:#39ff88;color:#04210f">INVITAR</button></div>`).join("") : `<small style="color:#9aa0ad">Agrega amigos con su ID en 🤝 Amigos para invitarlos.</small>`) : `<small style="color:#ffd54a">Tu escuadra está completa.</small>`}
@@ -1352,6 +1352,7 @@ function openSquadPop() {
   const close = () => { pop.style.display = "none"; };
   pop.onclick = e => { if (e.target === pop) close(); };
   pop.querySelector("#sqX").onclick = close;
+  const cu = pop.querySelector("#sqCopyUid"); if (cu) cu.onclick = async () => { try { await navigator.clipboard.writeText(String(curUid)); cu.textContent = "✓ UID copiado"; } catch (e) { cu.textContent = String(curUid); } };
   const lv = pop.querySelector("#sqLeave"); if (lv) lv.onclick = async () => { await window.DDSq.leave(); close(); };
   pop.querySelectorAll("[data-inv]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "⏳"; await window.DDSq.invite(b.dataset.inv); b.textContent = "✓ ENVIADA"; });
   pop.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { await window.DDSq.kick(b.dataset.kick); setTimeout(openSquadPop, 400); });
