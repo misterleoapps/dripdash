@@ -147,6 +147,20 @@ service cloud.firestore {
         && request.resource.data.note is string && request.resource.data.note.size() <= 140
         && request.resource.data.keys().hasOnly(['from', 'to', 'pid', 'name', 'fromPid', 'fromName', 'reason', 'note', 'where', 'createdAt']);
     }
+    // Errores automáticos y reportes de fallos: cualquiera con sesión los envía, solo el Creador los lee
+    match /errors/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 300
+        && request.resource.data.stack is string && request.resource.data.stack.size() <= 800
+        && request.resource.data.keys().hasOnly(['from', 'pid', 'name', 'msg', 'src', 'line', 'stack', 'ver', 'dev', 'at']);
+    }
+    match /bugs/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && request.resource.data.keys().hasOnly(['from', 'pid', 'name', 'where', 'text', 'errs', 'ver', 'dev', 'at']);
+    }
     match /rooms/{roomId} {
       allow read, write: if signedIn();
     }

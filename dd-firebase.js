@@ -109,6 +109,7 @@ function cloudToast(txt, bad) {
     document.body.appendChild(t);
   }
   t.textContent = txt;
+  if (bad && window.DDLogErr) window.DDLogErr("Aviso: " + txt);
   t.style.background = bad ? "rgba(200,30,60,.92)" : "rgba(20,140,80,.92)";
   t.style.opacity = "1";
   clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = "0"; }, bad ? 6000 : 1800);
@@ -1454,6 +1455,7 @@ async function openEvAdmin() {
     <label style="width:100%;text-align:left">Gemas Rojas</label><input id="rsG" type="number" inputmode="numeric" value="0">
     <div class="row"><button class="btn" id="rsGo" style="background:#00a8b8;color:#001a1d">RESTAURAR</button></div>
     <p id="rsMsg" style="margin:0;font-weight:800;text-align:left;width:100%"></p>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🐞 Errores y fallos del juego</b><div id="bugList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
   evPop.classList.remove("hide");
   const kSel = card.querySelector("#evK"), gIn = card.querySelector("#evG"), gL = card.querySelector("#evGL");
@@ -1461,7 +1463,7 @@ async function openEvAdmin() {
   card.querySelector("#evX").onclick = closeEv;
   card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
   card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
-  listReports(card);
+  listReports(card); listBugs(card);
   card.querySelector("#rsGo").onclick = async () => {
     const b = card.querySelector("#rsGo"), m = card.querySelector("#rsMsg");
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿SEGURO? TOCA OTRA VEZ"; return; }
@@ -1546,14 +1548,111 @@ async function listAdminEvents(card) {
 }
 
 // ---------- Botón "Cerrar sesión" (al final del Perfil) ----------
+// ---------- Registro automático de errores + "Reportar un error" ----------
+const DD_VERSION = String(window.DD_VER || "");
+const errSeen = new Set(); let errSent = 0; const recentErr = [];
+function deviceTxt() {
+  const ua = navigator.userAgent || "";
+  const m = ua.match(/Android [\d.]+;[^)]*|iPhone OS [\d_]+|iPad[^;]*;/);
+  return ((m ? m[0] : ua.slice(0, 80)) + " · " + (ua.match(/(Chrome|CriOS|Firefox|Safari)\/[\d.]+/) || [""])[0]).slice(0, 140);
+}
+async function logErr(msg, src, line, stack) {
+  msg = String(msg || "error").slice(0, 300);
+  const key = msg + "|" + (line || "");
+  recentErr.unshift(msg); recentErr.length = Math.min(recentErr.length, 5);
+  if (!curUid || errSeen.has(key) || errSent >= 8) return;
+  errSeen.add(key); errSent++;
+  const sv = window.DDG ? window.DDG.save : {};
+  try {
+    await addDoc(collection(db, "errors"), {
+      from: curUid, pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20),
+      msg, src: String(src || "").split("/").pop().slice(0, 60), line: Number(line) || 0,
+      stack: String(stack || "").slice(0, 800), ver: DD_VERSION, dev: deviceTxt(), at: serverTimestamp()
+    });
+  } catch (e) {}
+}
+window.addEventListener("error", e => { if (e && e.message) logErr(e.message, e.filename, e.lineno, e.error && e.error.stack); });
+window.addEventListener("unhandledrejection", e => { const r = e && e.reason; logErr("Promesa: " + (r && (r.code || r.message) || r), "", 0, r && r.stack); });
+window.DDLogErr = logErr;
+
+const BUG_WHERE = [["carrera", "🏃 Carrera"], ["sala", "👥 Sala"], ["tienda", "🛒 Tienda"], ["vestidor", "👕 Vestidor"], ["perfil", "👤 Perfil"], ["buzon", "📬 Buzón"], ["otro", "❓ Otro"]];
+function openBugReport() {
+  let pop = document.getElementById("ddBugPop");
+  if (!pop) {
+    pop = document.createElement("div"); pop.id = "ddBugPop";
+    pop.style.cssText = "position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px";
+    document.body.appendChild(pop);
+  }
+  const btn = "border:0;border-radius:14px;padding:12px;font:800 15px Barlow,sans-serif;width:100%";
+  pop.innerHTML = `<div style="background:#10122a;border:2px solid rgba(255,213,74,.5);border-radius:18px;padding:16px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:8px;font-family:Barlow,sans-serif;color:#fff">
+    <b style="font-size:20px;color:#ffd54a;text-align:center">🐞 REPORTAR UN ERROR</b>
+    <small style="color:#c3c7d1;text-align:center">Cuéntanos qué falló. Le llega directo al Creador con tu versión del juego (v${evEsc(DD_VERSION)}) y tu celular.</small>
+    <label style="font-weight:800;font-size:14px">¿Dónde pasó?</label>
+    <select id="bgW" style="padding:10px;border-radius:12px;background:#171a22;color:#fff;border:2px solid rgba(255,255,255,.2);font:700 15px Barlow,sans-serif">${BUG_WHERE.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>
+    <label style="font-weight:800;font-size:14px">¿Qué pasó?</label>
+    <textarea id="bgT" rows="4" maxlength="500" placeholder="Ej: al tocar Comprar en la tienda se queda cargando y no me da la camisa" style="padding:10px;border-radius:12px;background:#171a22;color:#fff;border:2px solid rgba(255,255,255,.2);font:600 15px Barlow,sans-serif;resize:none"></textarea>
+    <button id="bgGo" style="${btn};background:#ffd54a;color:#1d1400">ENVIAR</button>
+    <button id="bgX" style="${btn};background:#2a2d3a;color:#fff">CERRAR</button>
+    <p id="bgM" style="margin:0;font-weight:800;text-align:center"></p></div>`;
+  pop.style.display = "flex";
+  pop.querySelector("#bgX").onclick = () => { pop.style.display = "none"; };
+  pop.onclick = e => { if (e.target === pop) pop.style.display = "none"; };
+  pop.querySelector("#bgGo").onclick = async () => {
+    const t = pop.querySelector("#bgT").value.trim(), m = pop.querySelector("#bgM"), go = pop.querySelector("#bgGo");
+    if (t.length < 5) { m.style.color = "#ff6b81"; m.textContent = "Escribe un poco más de lo que pasó."; return; }
+    go.disabled = true; m.style.color = "#c3c7d1"; m.textContent = "⏳ Enviando…";
+    const sv = window.DDG ? window.DDG.save : {};
+    try {
+      await addDoc(collection(db, "bugs"), {
+        from: curUid, pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20),
+        where: pop.querySelector("#bgW").value, text: t.slice(0, 500), errs: recentErr.slice(0, 5).map(x => String(x).slice(0, 200)),
+        ver: DD_VERSION, dev: deviceTxt(), at: serverTimestamp()
+      });
+      m.style.color = "#39ff88"; m.textContent = "✓ ¡Gracias! El Creador ya lo recibió.";
+      pop.querySelector("#bgT").value = ""; setTimeout(() => { pop.style.display = "none"; }, 1800);
+    } catch (e) { go.disabled = false; m.style.color = "#ff6b81"; m.textContent = "❌ No se pudo enviar (" + (e.code || "error") + ")"; }
+  };
+}
+
+// Panel del Creador: errores automáticos y reportes de fallos
+async function listBugs(card) {
+  const box = card.querySelector("#bugList"); if (!box) return;
+  const del = async (col, ids) => { try { await Promise.all(ids.map(id => deleteDoc(doc(db, col, id)))); } catch (e) {} };
+  try {
+    const [bq, eq] = await Promise.all([
+      getDocs(query(collection(db, "bugs"), orderBy("at", "desc"), limit(50))),
+      getDocs(query(collection(db, "errors"), orderBy("at", "desc"), limit(200)))
+    ]);
+    const WT = Object.fromEntries(BUG_WHERE);
+    const fd = ts => ts && ts.toDate ? ts.toDate().toLocaleString("es", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    const bugs = bq.docs.map(d => ({ id: d.id, ...d.data() }));
+    const G = {}; eq.docs.forEach(d => { const x = d.data(), k = x.msg + "|" + x.line;
+      const g = G[k] = G[k] || { msg: x.msg, src: x.src, line: x.line, ids: [], who: new Set(), vers: new Set(), dev: x.dev, last: x.at };
+      g.ids.push(d.id); g.who.add(x.name || "?"); g.vers.add("v" + x.ver); });
+    const errs = Object.values(G).sort((a, b) => b.ids.length - a.ids.length);
+    let h = `<small style="color:#ffd54a;font-weight:800;text-align:left">📝 Reportes de los jugadores (${bugs.length})</small>`;
+    h += bugs.length ? bugs.map((b, i) => `<div class="ev" style="align-items:flex-start"><span style="text-align:left"><b>${evEsc(b.name)}</b> <small>· ID ${evEsc(b.pid)} · ${evEsc(WT[b.where] || b.where)} · v${evEsc(b.ver)} · ${evEsc(fd(b.at))}</small><br><small style="color:#fff">${evEsc(b.text)}</small><br><small style="color:#9aa0ad">📱 ${evEsc(b.dev)}</small>${b.errs && b.errs.length ? `<br><small style="color:#ff6b81">⚠️ ${b.errs.map(evEsc).join("<br>⚠️ ")}</small>` : ""}</span><button data-bg="${i}">Resuelto</button></div>`).join("")
+      : `<small style="color:#9aa0ad;text-align:left">✓ No hay reportes.</small>`;
+    h += `<small style="color:#ff6b81;font-weight:800;text-align:left;margin-top:6px">⚠️ Errores automáticos (${errs.length})</small>`;
+    h += errs.length ? errs.map((g, i) => `<div class="ev" style="align-items:flex-start"><span style="text-align:left"><b style="color:#ff6b81">${g.ids.length}×</b> <small style="color:#fff">${evEsc(g.msg)}</small><br><small style="color:#9aa0ad">${evEsc(g.src || "")}${g.line ? ":" + g.line : ""} · ${evEsc([...g.vers].join(", "))} · ${evEsc([...g.who].slice(0, 4).join(", "))}</small><br><small style="color:#9aa0ad">📱 ${evEsc(g.dev || "")}</small></span><button data-er="${i}">Resuelto</button></div>`).join("")
+      : `<small style="color:#9aa0ad;text-align:left">✓ Sin errores.</small>`;
+    box.innerHTML = h;
+    const arm = (b, fn) => b.onclick = async () => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; } b.disabled = true; await fn(); listBugs(card); };
+    box.querySelectorAll("[data-bg]").forEach(b => arm(b, () => del("bugs", [bugs[+b.dataset.bg].id])));
+    box.querySelectorAll("[data-er]").forEach(b => arm(b, () => del("errors", errs[+b.dataset.er].ids)));
+  } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}). ¿Publicaste las reglas nuevas?</small>`; }
+}
+
 function addLogoutButton() {
   const prof = document.getElementById("prof");
   if (!prof || document.getElementById("ddOut")) return;
   const wrap = document.createElement("div");
   wrap.style.cssText = "width:100%;max-width:520px;margin:18px auto 30px;text-align:center";
   wrap.innerHTML = `<p id="ddWho" style="margin:0 0 8px;font:600 13px Barlow,sans-serif;color:#9aa0ad"></p>
+    <button id="ddBug" style="display:block;margin:0 auto 12px;border:2px solid rgba(255,213,74,.6);background:transparent;color:#ffd54a;border-radius:24px;padding:10px 22px;font:800 15px Barlow,sans-serif">🐞 Reportar un error</button>
     <button id="ddOut" style="border:2px solid rgba(255,107,129,.6);background:transparent;color:#ff6b81;border-radius:24px;padding:10px 22px;font:800 15px Barlow,sans-serif">⏻ Cerrar sesión</button>`;
   prof.appendChild(wrap);
+  wrap.querySelector("#ddBug").onclick = openBugReport;
   const b = wrap.querySelector("#ddOut");
   let armed = false, t;
   b.onclick = async () => {
