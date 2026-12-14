@@ -392,6 +392,13 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .outfit canvas{width:70px;height:90px;flex:none}
 .outfit small{color:#c3c7d1;font-weight:700;line-height:1.5}
 .pban{background-size:cover;background-position:center}
+.pcard{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;padding:10px 10px 0}
+.pcard>.pfr{grid-column:1;grid-row:1;margin:0;width:96px;height:96px}
+.pcard>.pban{grid-column:2;grid-row:1;height:auto;aspect-ratio:480/220;border-radius:14px;overflow:hidden}
+.pcard>.pban::after{display:none}
+.pcard>*:not(.pfr):not(.pban){grid-column:1/-1}
+.pcard .pedit{top:6px;right:6px;font-size:10px;padding:4px 8px;min-height:26px}
+.pcard .pinfo{font-size:10px!important;padding:3px 7px!important;top:auto!important;bottom:6px!important;left:6px!important}
 .pedit{position:absolute;top:8px;right:8px;z-index:2;border:1px solid rgba(255,255,255,.55);background:rgba(0,0,0,.6);color:#fff;font:800 12px Barlow,sans-serif;border-radius:20px;padding:7px 12px;min-height:34px}
 .pedit.on{background:#39ff88;color:#04210f;border-color:#39ff88}
 .pfr .cam{position:absolute;right:0;bottom:0;width:36px;height:36px;border-radius:50%;border:3px solid #10122a;background:#39ff88;font-size:16px;display:flex;align-items:center;justify-content:center;padding:0;z-index:2}
@@ -430,6 +437,9 @@ input.name[readonly]{border-color:transparent;background:transparent}
 #infoPop{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
 .ipc{width:100%;max-width:380px;background:#10122a;border:1px solid rgba(0,240,255,.45);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;gap:10px;padding-bottom:16px;align-items:center;box-shadow:0 0 30px rgba(0,240,255,.25)}
 .ipb{width:100%;height:130px;background:var(--bn)}
+.iphead{display:flex;align-items:center;gap:10px;width:100%;justify-content:center;padding:12px 12px 0;box-sizing:border-box}
+.iphead #ipPic{flex:none;width:96px!important;height:96px!important;margin:0!important}
+.iphead .ipb{flex:1;min-width:0;height:auto;aspect-ratio:480/220;border-radius:14px;background-size:cover;background-position:center}
 .ipc{max-height:92vh;overflow-y:auto}#ipPic{position:relative;z-index:3;border:4px solid #10122a}
 .ipc .desc{border:0;background:none;padding:4px 16px}
 #ipPic{width:110px;height:110px;border-radius:50%;margin-top:18px;background:radial-gradient(circle at 50% 30%,#2a2160,#0b0c1e);box-shadow:0 0 18px rgba(0,240,255,.35)}
@@ -491,7 +501,7 @@ input.name[readonly]{border-color:transparent;background:transparent}
   <button class="b" id="pEditBot" style="background:#39ff88;border-color:#39ff88;color:#04210f">✏️ EDITAR PERFIL</button>
   <button class="b hidden" id="pInfl" style="background:linear-gradient(90deg,#00c2ff,#7b2ff7);border:0;color:#fff"></button>
   <button class="b alt" id="bBackP">VOLVER</button>
-  <div id="infoPop" class="hidden"><div class="ipc"><div class="ipb" id="ipBan"></div><canvas id="ipPic" width="220" height="220"></canvas><div id="ipName" style="text-align:center;margin-top:-4px"></div><div class="me-chip" id="ipChip" style="pointer-events:none"><canvas id="ipChipCv" width="72" height="72"></canvas><span><b id="ipChipN"></b><small id="ipChipR"></small></span></div><small class="note" style="margin-top:-6px">Así te ven en el menú y en las salas</small><div class="desc" id="ipBody"></div><button class="b" id="ipAct" style="background:#39ff88;border-color:#39ff88;color:#04210f"></button><button class="b alt" id="ipOk">ENTENDIDO</button></div></div>
+  <div id="infoPop" class="hidden"><div class="ipc"><div class="iphead"><canvas id="ipPic" width="220" height="220"></canvas><div class="ipb" id="ipBan"></div></div><div id="ipName" style="text-align:center;margin-top:-4px"></div><div class="me-chip" id="ipChip" style="pointer-events:none"><canvas id="ipChipCv" width="72" height="72"></canvas><span><b id="ipChipN"></b><small id="ipChipR"></small></span></div><small class="note" style="margin-top:-6px">Así te ven en el menú y en las salas</small><div class="desc" id="ipBody"></div><button class="b" id="ipAct" style="background:#39ff88;border-color:#39ff88;color:#04210f"></button><button class="b alt" id="ipOk">ENTENDIDO</button></div></div>
 </div>
 
 <style>
@@ -2852,7 +2862,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=98;
+window.DD_VER=99;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>
