@@ -157,6 +157,25 @@ service cloud.firestore {
         && request.resource.data.note is string && request.resource.data.note.size() <= 140
         && request.resource.data.keys().hasOnly(['from', 'to', 'pid', 'name', 'fromPid', 'fromName', 'reason', 'note', 'where', 'createdAt']);
     }
+    // Solicitudes de influencer: una por cuenta; el jugador la crea (o la repite si se la rechazaron); solo el Creador la aprueba
+    function inflOk(uid) {
+      let d = request.resource.data;
+      return isMe(uid) && d.uid == uid && d.status == 'pendiente'
+        && d.plat in ['tiktok', 'youtube', 'instagram']
+        && d.code is string && d.code.matches('^[A-Z0-9]{3,12}$')
+        && d.keys().hasOnly(['uid', 'pid', 'name', 'plat', 'user', 'link', 'fol', 'code', 'vid', 'mail', 'status', 'createdAt']);
+    }
+    match /inflApps/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow delete: if isAdmin();
+      allow create: if inflOk(uid);
+      allow update: if isAdmin() || (resource.data.status == 'rechazado' && inflOk(uid));
+    }
+    // Códigos de creador activos: todos los consultan, solo el Creador los crea
+    match /codes/{code} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
     // Errores automáticos y reportes de fallos: cualquiera con sesión los envía, solo el Creador los lee
     match /errors/{id} {
       allow read, delete: if isAdmin();

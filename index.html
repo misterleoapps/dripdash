@@ -178,6 +178,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">🎵 MÚSICA</h2><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
   <button class="season" id="mSeason"><span>🔥 TEMPORADA 1 · CIUDAD DE FUEGO</span><small id="mSeasonT"></small></button>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
+  <button class="season" id="mNews" style="background:linear-gradient(90deg,rgba(123,47,247,.92),rgba(0,168,255,.88));box-shadow:0 0 16px rgba(123,47,247,.5)"><span>📢 ANUNCIOS</span><small>Novedades · 🎬 Influencers</small></button>
   <div class="stage">
     <div class="side">
       <button class="nb" id="bPass" style="--nc:#c13bd6;font-size:9.5px;line-height:1.05;text-align:center;gap:2px;background:linear-gradient(160deg,rgba(193,59,214,.35),rgba(10,12,30,.85))"><i class="ic" style="font-size:21px">🔥</i>Pase de<br>Temporada<i class="dot hidden" id="dPass"></i></button>
@@ -2789,7 +2790,7 @@ function renderShop(){shopTab(shTab);const d=shopDay(),now=new Date(),tm=new Dat
  $('ofN').onclick=()=>{if(!save.noAds)payReal('2.99','Premios sin anuncios','Recibes al instante los premios de los anuncios (revivir, caja de estilo diaria y más) sin tener que verlos. Pago único.',()=>{save.noAds=true;showBanner('⚡ ACTIVADO');});};
  colBans($('shColB'));colPics($('shColP'),myLook());const CODES={LEO:'MisterLeo',LUNA:'Luna_Star'};
  $('shOff').insertAdjacentHTML('beforeend',`<div class="bnd" style="flex-wrap:wrap;border-color:rgba(0,194,255,.5)"><div style="font-size:32px">🎟️</div><div style="flex:1;min-width:150px"><b>Código de creador</b><br><small>${save.supportCode?`Apoyando a: <b style="color:#00c2ff">${esc(save.supportCode)}</b> ${VCHK} · parte de tus compras le llega a tu creador`:'Escribe el código de tu influencer favorito para apoyarlo con tus compras'}</small></div><input id="ccIn" maxlength="12" placeholder="Ej: LEO" style="font:700 16px Barlow,sans-serif;padding:8px;border-radius:10px;border:2px solid rgba(255,255,255,.2);background:#171a22;color:#fff;width:100px;text-transform:uppercase"><button id="ccB">APOYAR</button></div>`);
- $('ccB').onclick=()=>{const v=$('ccIn').value.trim().toUpperCase();if(CODES[v]){save.supportCode=v;persist();beep(1200,0.15,'triangle');showBanner('✔ APOYANDO A '+v);renderShop();}else ask('<b>Código no encontrado</b><p>Revisa que esté bien escrito. Demo: prueba con LEO o LUNA.</p>','ENTENDIDO',null);};
+ $('ccB').onclick=async()=>{const v=$('ccIn').value.trim().toUpperCase();if(!CODES[v]&&v&&window.DDCheckCode){try{const nm=await window.DDCheckCode(v);if(nm)CODES[v]=nm;}catch(e){}}if(CODES[v]){save.supportCode=v;persist();beep(1200,0.15,'triangle');showBanner('✔ APOYANDO A '+v);renderShop();}else ask('<b>Código no encontrado</b><p>Revisa que esté bien escrito. Demo: prueba con LEO o LUNA.</p>','ENTENDIDO',null);};
 }
 {const cl=now=>{requestAnimationFrame(cl);if($('shop').classList.contains('hidden')||!window._conjL)return;for(const cv of document.querySelectorAll('#shConj canvas[data-cj]')){const L=window._conjL[+cv.dataset.cj];if(!L)continue;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);if(init3D())drawFront(g,cv.width/2,cv.height-u*0.12,u,L,t*0.7,{idle:t});else avatar(cv,L);}};requestAnimationFrame(cl);}
 {const sl=now=>{requestAnimationFrame(sl);if($('shop').classList.contains('hidden')||!R3||!shFeatL)return;const cv=$('shFc');if(!cv)return;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.12,u,shFeatL,t*0.7,{idle:t});};requestAnimationFrame(sl);}
@@ -2819,7 +2820,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=86;
+window.DD_VER=87;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=81"></script>
