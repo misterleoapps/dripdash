@@ -1085,7 +1085,7 @@ function renderVoice(onlySpk) {
     (r.players || []).map(p => {
       const k = String(p.au || ""), talking = p.au && V.speaking.has(k), lm = V.mutedLocal.has(k), hm = hostMuted(p.fuid);
       const nm = String(p.name).replace(/[&<>"']/g, "");
-      return `<div class="r${talking ? " talk" : ""}"><span>${talking ? "🔊 " : ""}${p.creator ? "👑 " : ""}${nm}${p.me ? " (tú)" : ""}${hm ? " · 🔇 silenciado" : ""}</span>` +
+      return `<div class="r${talking ? " talk" : ""}"><span>${talking ? "🔊 " : ""}${nm}${p.me ? " (tú)" : ""}${hm ? " · 🔇 silenciado" : ""}</span>` +
         (p.me ? "" : `<button data-lm="${p.fuid}">${lm ? "🔈 Escuchar" : "🔇"}</button>`) +
         (host && !p.me ? `<button data-hm="${p.fuid}">${hm ? "Permitir" : "Silenciar a todos"}</button>` : "") + `</div>`;
     }).join("");
