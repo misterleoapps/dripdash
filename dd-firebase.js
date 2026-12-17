@@ -10,7 +10,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, getDocs, collection,
-  query, where, orderBy, limit, serverTimestamp, runTransaction, updateDoc, deleteDoc
+  query, where, orderBy, limit, serverTimestamp, runTransaction, updateDoc, deleteDoc, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -309,10 +309,17 @@ async function checkMail() {
   if (!curUid || !G || mailBusy) return;
   mailBusy = true;
   try {
+    // Ahorro de lecturas: guardamos la fecha del último mensaje visto y solo pedimos los más nuevos.
+    // Si no hay nada nuevo, Firebase cobra 1 lectura en vez de hasta 100.
+    const ck = "dd_mcur_" + curUid; let cur = {};
+    try { cur = JSON.parse(localStorage.getItem(ck) || "{}"); } catch (e) {}
+    const qy = (col, c) => c ? query(col, where("createdAt", ">", new Timestamp(c[0], c[1])), orderBy("createdAt", "asc"), limit(50))
+                             : query(col, orderBy("createdAt", "desc"), limit(50));
     const [bc, mine] = await Promise.all([
-      getDocs(query(collection(db, "broadcast"), orderBy("createdAt", "desc"), limit(50))),
-      getDocs(query(collection(db, "mail", curUid, "items"), orderBy("createdAt", "desc"), limit(50)))
+      getDocs(qy(collection(db, "broadcast"), cur.b)),
+      getDocs(qy(collection(db, "mail", curUid, "items"), cur.m))
     ]);
+    const maxTs = (docs, old) => { let o = old; for (const d of docs) { const t = d.data().createdAt; if (t && t.seconds != null && (!o || t.seconds > o[0] || (t.seconds === o[0] && t.nanoseconds > o[1]))) o = [t.seconds, t.nanoseconds]; } return o; };
     const sv = G.save;
     sv.mailSeen = sv.mailSeen || [];
     sv.mail = sv.mail || [];
@@ -333,8 +340,10 @@ async function checkMail() {
       added++;
     };
     // del más viejo al más nuevo, para que el más nuevo quede arriba
-    [...bc.docs].reverse().forEach(d => take("b:", d));
-    [...mine.docs].reverse().forEach(d => take("m:", d));
+    const asc = docs => [...docs].sort((x, y) => { const a = x.data().createdAt, b = y.data().createdAt; return (a ? a.toMillis() : 0) - (b ? b.toMillis() : 0); });
+    asc(bc.docs).forEach(d => take("b:", d));
+    asc(mine.docs).forEach(d => take("m:", d));
+    try { localStorage.setItem(ck, JSON.stringify({ b: maxTs(bc.docs, cur.b), m: maxTs(mine.docs, cur.m) })); } catch (e) {}
     if (added) {
       G.persist();
       try { G.updDots(); } catch (e) {}
@@ -345,8 +354,8 @@ async function checkMail() {
     console.warn("[DripDash] buzón:", e.code || e);
   } finally { mailBusy = false; }
 }
-setInterval(() => { checkMail(); if (window.DDFrSync) window.DDFrSync(); }, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) checkMail(); });
+setInterval(() => { if (document.hidden) return; checkMail(); if (window.DDFrPeek) window.DDFrPeek(); }, 120000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkMail(); if (window.DDFrPeek) window.DDFrPeek(); } });
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#bMail,#bMail2")) checkMail(); }, true);
 
 // ---------- Enviar regalos (solo el Creador / admins) ----------
@@ -566,10 +575,12 @@ async function pushScore() {
     sentWeek = w.id; sentBest = best;
   } catch (e) { console.warn("[DripDash] ranking:", e.code || e); }
 }
+let rankAt = { w: "", t: 0 };
 window.DDLoadRank = async () => {
   if (!curUid || !window.DDWeek) return;
   const w = window.DDWeek();
   await pushScore();
+  if (window.DDRANK && rankAt.w === w.id && Date.now() - rankAt.t < 120000) return;
   try {
     const q = await getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200)));
     window.DDRANK = {
@@ -578,6 +589,7 @@ window.DDLoadRank = async () => {
         return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: !!x.cr || d.id === CREATOR_UID };
       })
     };
+    rankAt = { w: w.id, t: Date.now() };
   } catch (e) { console.warn("[DripDash] leer ranking:", e.code || e); window.DDRANK = window.DDRANK || { list: [] }; }
 };
 
@@ -642,6 +654,24 @@ window.DDFrSync = async () => {
     if (JSON.stringify(sv.fr) !== before) { G.persist(); try { G.updDots(); } catch (e) {} }
   } catch (e) { console.warn("[DripDash] amigos:", e.code || e); }
   finally { frBusy = false; }
+};
+
+// Vistazo ligero: solo solicitudes pendientes (casi siempre 0 → 1 lectura). Si algo cambió, sincroniza todo.
+let frPeekBusy = false;
+window.DDFrPeek = async () => {
+  const G = window.DDG; if (!curUid || !G || frPeekBusy) return;
+  frPeekBusy = true;
+  try {
+    const R = collection(db, "friendRequests");
+    const [a, b] = await Promise.all([
+      getDocs(query(R, where("from", "==", curUid), where("status", "==", "pending"))),
+      getDocs(query(R, where("to", "==", curUid), where("status", "==", "pending")))
+    ]);
+    const fr = G.save.fr || {}, k = arr => [...arr].map(String).sort().join(",");
+    const out = k(a.docs.map(d => d.data().toPid)), inc = k(b.docs.map(d => d.data().fromPid));
+    if (out !== k(fr.out || []) || inc !== k(fr.inc || [])) await window.DDFrSync();
+  } catch (e) { console.warn("[DripDash] amigos (vistazo):", e.code || e); }
+  finally { frPeekBusy = false; }
 };
 
 window.DDFr = async (action, pid) => {
@@ -1378,7 +1408,7 @@ async function loadEvents() {
   } catch (e) { console.warn("[DripDash] eventos:", e.code || e); }
   renderEventBar();
 }
-setInterval(() => { if (curUid) loadEvents(); }, 300000);
+setInterval(() => { if (curUid && !document.hidden) loadEvents(); }, 300000);
 setInterval(() => renderEventBar(true), 30000);
 const evEsc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function leftTxt(ms) { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? d + " d " + h + " h" : h ? h + " h " + m + " min" : m + " min"; }
@@ -2034,7 +2064,7 @@ async function newsOnEntry() {
 }
 let newsStarted = false;
 onAuthStateChanged(auth, u => { if (u && !newsStarted) { newsStarted = true; setTimeout(newsOnEntry, 3500); } });
-setInterval(loadNews, 300000);
+setInterval(() => { if (!document.hidden) loadNews(); }, 300000);
 async function openInflForm() {
   const card = evPop.querySelector(".card");
   if (!curUid) { card.innerHTML = `<h2 style="color:#ffd54a">🎬 INFLUENCER</h2><p style="margin:0">Inicia sesión con Google para enviar tu solicitud.</p><div class="row"><button class="btn" id="ifB">VOLVER</button></div>`; card.querySelector("#ifB").onclick = openNews; return; }
