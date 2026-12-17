@@ -161,6 +161,8 @@ async function pushNow() {
   if (!curUid || !synced || frozen) return;            // nunca subir antes de leer la nube ni mientras recarga
   const data = getFlag(KEY);
   if (!data) return;
+  // Ahorro: si la partida es idéntica a la última que subimos, no se gasta nada en Firebase
+  if (data === lastPushed) { setFlag("dd_dirty", null); return; }
   const uid = curUid, seq = dirtySeq, mine = localRev();
   const u = auth.currentUser, ref = doc(db, "users", uid);
   let conflict = null;
@@ -186,13 +188,20 @@ async function pushNow() {
     return;
   }
   setFlag("dd_rev", String(mine + 1));
+  lastPushed = data; lastPushAt = Date.now();
   if (dirtySeq === seq) setFlag("dd_dirty", null); else schedulePush();
-  cloudToast("☁️ Guardado en la nube");
+  if (!toastShown) { toastShown = true; cloudToast("☁️ Guardado en la nube"); }   // solo la primera vez por sesión
   pushProfile(data);
   pushScore();
   qualifyRef();
 }
-function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1500); }
+// Se sube como máximo una vez cada 30 s (al salir o cambiar de app se sube al instante)
+let lastPushed = null, lastPushAt = 0, toastShown = false;
+const PUSH_GAP = 30000;
+function schedulePush() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushNow, Math.max(1500, PUSH_GAP - (Date.now() - lastPushAt)));
+}
 
 // Cada vez que el juego guarda, marcamos "pendiente" y subimos a la nube
 LS.setItem = function (k, v) {
@@ -201,7 +210,8 @@ LS.setItem = function (k, v) {
   if (k === KEY) { dirtySeq++; setFlag("dd_dirty", "1"); schedulePush(); }
 };
 const rawRemove = LS.removeItem.bind(LS);
-document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) pushNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) { clearTimeout(pushTimer); pushNow(); } });
+window.addEventListener("pagehide", () => { if (getFlag("dd_dirty")) { clearTimeout(pushTimer); pushNow(); } });
 
 async function syncOnLoginInner(uid) {
   const owner = getFlag("dd_uid");                     // de quién es la partida guardada en este celular
@@ -218,7 +228,7 @@ async function syncOnLoginInner(uid) {
   if (snap.exists()) {
     const d = snap.data(), cloudRev = d.rev || 0;
     // Misma cuenta y misma versión que la nube → la partida del celular está al día
-    if (owner === uid && localRev() === cloudRev) return false;
+    if (owner === uid && localRev() === cloudRev) { if (d.save === getFlag(KEY)) lastPushed = d.save; return false; }
     // Cualquier otro caso (otro celular guardó después, otra cuenta, navegador nuevo) → gana la nube
     if (!d.save) { setFlag("dd_uid", uid); pageOwner = uid; setFlag("dd_rev", String(cloudRev)); return false; }
     if (adoptCloud(uid, d.save, cloudRev)) return true;
@@ -1977,13 +1987,13 @@ function addLogoutButton() {
   wrap.style.cssText = "width:100%;max-width:520px;margin:18px auto 30px;text-align:center";
   wrap.innerHTML = `<p id="ddWho" style="margin:0 0 8px;font:600 13px Barlow,sans-serif;color:#9aa0ad"></p>
     <button id="ddBug" style="display:block;margin:0 auto 12px;border:2px solid rgba(255,213,74,.6);background:transparent;color:#ffd54a;border-radius:24px;padding:10px 22px;font:800 15px Barlow,sans-serif">🐞 Reportar un error</button>
-    <button id="ddOut" style="border:2px solid rgba(255,107,129,.6);background:transparent;color:#ff6b81;border-radius:24px;padding:10px 22px;font:800 15px Barlow,sans-serif">⏻ Cerrar sesión</button>`;
+    <button id="ddOut" style="border:2px solid rgba(255,107,129,.6);background:transparent;color:#ff6b81;border-radius:24px;padding:10px 22px;font:800 15px Barlow,sans-serif">🚪 Cerrar sesión</button>`;
   prof.appendChild(wrap);
   wrap.querySelector("#ddBug").onclick = openBugReport;
   const b = wrap.querySelector("#ddOut");
   let armed = false, t;
   b.onclick = async () => {
-    if (!armed) { armed = true; b.textContent = "Toca otra vez para confirmar"; t = setTimeout(() => { armed = false; b.textContent = "⏻ Cerrar sesión"; }, 3000); return; }
+    if (!armed) { armed = true; b.textContent = "Toca otra vez para confirmar"; t = setTimeout(() => { armed = false; b.textContent = "🚪 Cerrar sesión"; }, 3000); return; }
     clearTimeout(t); b.disabled = true; b.textContent = "Cerrando…";
     await window.ddLogout();
   };
