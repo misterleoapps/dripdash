@@ -1,5 +1,7 @@
 // Drip Dash · Servidor (Cloudflare Worker, gratis)
 // 1) Premios semanales del ranking (cada lunes, automático)
+// 3) 🏆 Ranking ya calculado (ruta /rank): arma el Top 200 de la semana como máximo cada 5 min
+//    y lo guarda en rankTop/{semana}. Cada jugador lee 1 documento en vez de 200.
 // 2) 💎 Banco de Gemas Rojas (ruta /eco): el saldo de gemas y todo lo que se compra con gemas
 //    vive en wallets/{uid} y SOLO este servidor lo puede cambiar. Nadie puede darse gemas falsas.
 //
@@ -48,6 +50,12 @@ export default {
       const user = await verifyFirebaseToken(auth.startsWith("Bearer ") ? auth.slice(7) : "");
       if (!user) return json({ error: "sin sesión (cierra sesión y vuelve a entrar)" }, 401);
       if (!env.FIREBASE_SA) return json({ error: "falta FIREBASE_SA" }, 500);
+      if (new URL(req.url).pathname === "/rank") {
+        let body = {}; try { body = await req.json(); } catch (e) {}
+        const w = String(body.w || "");
+        if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(w)) return json({ error: "semana inválida" }, 400);
+        return json(await rankTop(env, w));
+      }
       if (new URL(req.url).pathname === "/eco") {
         if (req.method !== "POST") return json({ error: "usa POST" }, 405);
         let body = {}; try { body = await req.json(); } catch (e) {}
@@ -122,6 +130,38 @@ async function deliver(env, week, dry) {
       pos: { integerValue: String(i + 1) }, uid: { stringValue: p.uid }, name: { stringValue: p.name }, score: { integerValue: String(p.score) } } } })) } }
   });
   return out;
+}
+
+// ---------- 🏆 Ranking ya calculado ----------
+const RANK_MAX_AGE = 5 * 60e3, RANK_SIZE = 200;
+const rankMem = {};                                  // copia en memoria del Worker (gratis)
+async function rankTop(env, week) {
+  const m = rankMem[week];
+  if (m && Date.now() - m.at < RANK_MAX_AGE) return m;
+  const tok = await googleToken(env);
+  const raw = await readDoc(tok, `rankTop/${week}`);
+  if (raw) {
+    const d = fieldsOf(raw);
+    if (Date.now() - (Number(d.at) || 0) < RANK_MAX_AGE) { rankMem[week] = { at: Number(d.at), list: d.list || [] }; return rankMem[week]; }
+  }
+  const rows = await runQuery(tok, `leaderboard/${week}`, {
+    from: [{ collectionId: "scores" }],
+    orderBy: [{ field: { fieldPath: "score" }, direction: "DESCENDING" }],
+    limit: RANK_SIZE
+  });
+  const list = rows.filter(r => r.document).map(r => {
+    const f = r.document.fields || {};
+    return { id: r.document.name.split("/").pop(), n: String(val(f.name) || "Jugador").slice(0, 20), s: Number(val(f.score) || 0),
+      f: Number(val(f.f) || 0), reg: String(val(f.reg) || ""), u: String(val(f.pid) || ""), cr: !!val(f.cr) };
+  });
+  const at = Date.now();
+  const r = await fetch(`${FS}/rankTop/${week}`, {
+    method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { at: enc(at), list: enc(list) } })
+  });
+  if (!r.ok) console.log("rankTop guardar " + r.status);
+  rankMem[week] = { at, list };
+  return rankMem[week];
 }
 
 function prizeMail(i, week, score, exp) {

@@ -95,6 +95,11 @@ service cloud.firestore {
 
     // Ranking semanal: al empezar cada carrera se marca runAt (hora del servidor).
     // Un récord solo se acepta si pasó el tiempo para correrlo (máx. 25 m/s → 40 ms por metro).
+    // Top 200 ya calculado: solo el servidor (Worker) lo escribe
+    match /rankTop/{week} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
     match /leaderboard/{week}/scores/{uid} {
       allow read: if signedIn();
       allow create: if isAdmin() || (isMe(uid) && request.resource.data.score == 0

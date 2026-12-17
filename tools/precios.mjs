@@ -47,6 +47,6 @@ const invB = INV.flatMap(t => t.r).filter(r => r.t === "ban").map(r => r.id), in
 out.protect.bans = [...new Set(Object.keys(out.bans).concat(Object.keys(out.exc), invB))];
 out.protect.pics = [...new Set(Object.keys(out.pics).concat(Object.keys(out.exc), invP))];
 // Exclusivos de pre-registro (pre:1): solo llegan por el buzón del servidor
-for (const m of src.matchAll(/(BANS|PICS)\.push\(\{id:'([a-z0-9_]+)'[^;]*?pre:1/g)) (m[1] === "BANS" ? out.protect.bans : out.protect.pics).push(m[2]);
+for (const m of src.matchAll(/(BANS|PICS)\.push\(\{id:'([a-z0-9_]+)'[^;]*?(?:pre|ex):1/g)) (m[1] === "BANS" ? out.protect.bans : out.protect.pics).push(m[2]);
 writeFileSync(new URL("../precios.json", import.meta.url), JSON.stringify(out));
 console.log("precios.json:", Object.keys(out.items).length, "prendas,", Object.keys(out.conj).length, "conjuntos,", Object.keys(out.bans).length, "banners,", Object.keys(out.pics).length, "imágenes,", Object.keys(out.exc).length, "sets");
