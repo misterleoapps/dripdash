@@ -334,17 +334,22 @@ async function checkMail() {
     sv.mailSeen = sv.mailSeen || [];
     sv.mail = sv.mail || [];
     let added = 0;
+    const born = Date.parse(auth.currentUser?.metadata?.creationTime || "") || 0;
     const take = (prefix, d) => {
       const key = prefix + d.id;
       if (sv.mailSeen.includes(key)) return;
       const m = d.data();
       sv.mailSeen.push(key);
+      // Regalos con límite: si tu cuenta se creó después, o ya venció, no te llega
+      if (m.maxJoin && born && born > m.maxJoin) return;
+      if (m.until && Date.now() > m.until) return;
       sv.mail.unshift({
         id: key,
         from: String(m.from || "Equipo Drip Dash"),
         title: String(m.title || "Mensaje"),
         body: String(m.body || ""),
         rewards: cleanRewards(m.rewards),
+        exp: Number(m.until) || 0,
         date: fmtDate(m.createdAt)
       });
       added++;
@@ -375,9 +380,11 @@ async function checkAdmin(uid) {
   try { window.DD_ADMIN = (await getDoc(doc(db, "admins", uid))).exists(); }
   catch (e) { window.DD_ADMIN = false; }
 }
-window.DDSend = async ({ to, pid, from, title, body, rewards }) => {
+window.DDSend = async ({ to, pid, from, title, body, rewards, maxJoin, until }) => {
   if (!window.DD_ADMIN) throw new Error("Tu cuenta no tiene permiso de Creador en el servidor.");
   const msg = { from, title, body, rewards: cleanRewards(rewards), createdAt: serverTimestamp(), by: curUid };
+  // Límites (solo para "Todos"): maxJoin = solo cuentas creadas hasta esa fecha; until = se puede reclamar hasta esa fecha
+  if (to === "all") { if (maxJoin > 0) msg.maxJoin = maxJoin; if (until > 0) msg.until = until; }
   if (to === "one") {
     const q = await getDocs(query(collection(db, "profiles"), where("pid", "==", String(pid)), limit(1)));
     if (q.empty) throw new Error("No se encontró ningún jugador con ese ID. Revísalo antes de enviar.");

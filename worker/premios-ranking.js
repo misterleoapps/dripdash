@@ -426,6 +426,13 @@ async function eco(env, uid, b) {
       const d = await readDoc(tok, box === "b" ? `broadcast/${id}` : `mail/${uid}/items/${id}`);
       if (!d) fail("Ese mensaje ya no existe");
       const m = fieldsOf(d), gems = rwGems(m.rewards);
+      // Regalos con límite de tiempo (solo los de "Todos")
+      if (box === "b" && Number(m.until) && Date.now() > Number(m.until)) fail("Este regalo ya expiró");
+      if (box === "b" && Number(m.maxJoin)) {
+        const u = await readDoc(tok, `users/${uid}`), at = u && u.fields && u.fields.setup && u.fields.setup.mapValue.fields.at;
+        const born = at && at.timestampValue ? Date.parse(at.timestampValue) : 0;
+        if (born && born > Number(m.maxJoin)) fail("Este regalo era solo para los jugadores que ya estaban");
+      }
       w.gems += gems; addKeys(w, rwKeys(m.rewards)); w.claims.push(key);
       if (w.claims.length > 2000) w.claims = w.claims.slice(-2000);
       return { got: gems };
