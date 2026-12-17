@@ -591,6 +591,23 @@ window.DDLoadRank = async () => {
   const w = window.DDWeek();
   await pushScore();
   if (window.DDRANK && rankAt.w === w.id && Date.now() - rankAt.t < 120000) return;
+  const useList = list => {
+    window.DDRANK = { list: list.filter(x => x.id !== curUid).map(x => ({
+      n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID })) };
+    rankAt = { w: w.id, t: Date.now() };
+  };
+  // 1) Top ya calculado por el servidor: 1 sola lectura
+  try {
+    const t = await getDoc(doc(db, "rankTop", w.id));
+    if (t.exists() && Date.now() - (t.data().at || 0) < 6 * 60e3) { useList(t.data().list || []); return; }
+    // 2) Viejo o no existe: el servidor lo vuelve a armar (máximo cada 5 min)
+    const tok = await auth.currentUser.getIdToken();
+    const r = await fetch(PRIZE_URL + "/rank", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ w: w.id }) });
+    const j = await r.json();
+    if (r.ok && Array.isArray(j.list)) { useList(j.list); return; }
+    throw new Error(j.error || r.status);
+  } catch (e) { console.warn("[DripDash] ranking del servidor:", e.message || e.code || e); }
+  // 3) Plan B (si el servidor falla): leer el ranking directo como antes
   try {
     const q = await getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200)));
     window.DDRANK = {
