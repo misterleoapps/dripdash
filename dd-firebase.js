@@ -282,7 +282,8 @@ async function pushProfile(raw) {
   const prof = {
     pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "",
     pic: sv.pic || "char", ban: sv.banner || "neon", founder: sv.founder || 0,
-    verified: !!sv.influencer, cr: !!window.DD_ADMIN, look: sv.look || null
+    verified: !!sv.influencer, cr: !!window.DD_ADMIN, look: sv.look || null,
+    hide: (sv.hideTags || []).slice(0, 30).map(String), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null   // insignias que el jugador eligió ocultar
   };
   const key = JSON.stringify(prof);
   if (key === lastProfile) return;
@@ -654,7 +655,8 @@ window.DDP = window.DDP || {};                         // jugadores reales encon
 function toPlayer(fuid, x) {
   return { uid: String(x.pid), fuid, name: String(x.name || "Jugador"), xp: x.xp | 0, region: x.region || "",
     pic: x.pic || "char", ban: x.ban || "neon", founder: x.founder | 0, verified: !!x.verified,
-    creator: !!x.cr || fuid === CREATOR_UID, look: x.look || null };
+    creator: !!x.cr || fuid === CREATOR_UID, look: x.look || null,
+    hide: Array.isArray(x.hide) ? x.hide.map(String) : [], rkb: Number.isInteger(x.rkb) ? x.rkb : null };
 }
 async function loadProfile(fuid) {
   try { const p = await getDoc(doc(db, "profiles", fuid)); if (!p.exists()) return null;
