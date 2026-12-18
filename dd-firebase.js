@@ -469,12 +469,29 @@ function pioneerMail(m) {
     "Llegaste en los primeros 6 meses de Drip Dash. Te llevas la Camisa Pionero Sakura con el número " + m + ", el banner Sakura y la imagen Pionero. Son tuyos para siempre.",
     [{ t: "set", k: "pioMonths", v: m, lbl: "🌸 Camisa Pionero Sakura #" + m }, { t: "ban", id: "sakura" }, { t: "pic", id: "sakura" }]);
 }
+// 🎭 Tester Beta: el servidor revisa (una vez por cuenta en cada celular) si este Gmail está en la lista secreta
+async function testerCheck(uid) {
+  const k = "dd_tchk_" + uid;
+  try { if (localStorage.getItem(k)) return 0; } catch (e) {}
+  try {
+    const tok = await auth.currentUser.getIdToken();
+    const r = await fetch(ECO_URL, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ op: "tester" }) });
+    const j = await r.json();
+    if (!r.ok || j.error) return 0;                    // si falla, se vuelve a intentar en la próxima entrada
+    try { localStorage.setItem(k, "1"); } catch (e) {}
+    return j.tester || 0;
+  } catch (e) { return 0; }
+}
 async function ensureSetup(uid) {
   const G = window.DDG; if (!G) return;
   const ref = doc(db, "users", uid);
   let data = {};
   try { const sn = await getDoc(ref); data = sn.exists() ? sn.data() : {}; } catch (e) { return; }
   await adminReady;
+  if (!window.DD_ADMIN && !(data.setup && data.setup.role === "tester") && await testerCheck(uid)) {
+    try { const sn = await getDoc(ref); data = sn.exists() ? sn.data() : {}; } catch (e) { return; }
+    if (G.save.founder && data.setup && G.save.founder !== data.setup.founderNo) G.save.founder = data.setup.founderNo;
+  }
   const sv = G.save;
   const gname = (auth.currentUser?.displayName || "").split(" ")[0].replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 12);
   if (data.setup) {                                    // ya configurada: solo reparar si faltan premios

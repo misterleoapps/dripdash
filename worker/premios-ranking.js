@@ -59,7 +59,7 @@ export default {
       if (new URL(req.url).pathname === "/eco") {
         if (req.method !== "POST") return json({ error: "usa POST" }, 405);
         let body = {}; try { body = await req.json(); } catch (e) {}
-        try { return json(await eco(env, user.sub, body)); }
+        try { return json(await eco(env, user.sub, body, user)); }
         catch (e) { return json({ error: String(e.message || e) }, e instanceof UErr ? 400 : 500); }
       }
       // Creador o admin (documento admins/{uid} en Firestore)
@@ -364,8 +364,10 @@ async function loadEvent(tok, id) {
 }
 const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, items: w.items, wheel: w.wheel, claims: w.claims.slice(-300) }, extra || {});
 
-async function eco(env, uid, b) {
-  const op = String(b.op || ""), id = String(b.id || "").slice(0, 80), C = await catalog();
+async function eco(env, uid, b, user) {
+  const op = String(b.op || ""), id = String(b.id || "").slice(0, 80);
+  if (op === "tester") return testerSetup(env, uid, user || {});
+  const C = await catalog();
   if (op === "wallet") { const { w } = await walletTx(env, uid, () => ({ noWrite: true })); return out(w); }
 
   if (op === "buy") {
@@ -463,4 +465,47 @@ async function eco(env, uid, b) {
     return out(w);
   }
   fail("Operación inválida");
+}
+
+
+// =====================================================================
+// 🎭 TESTER BETA (12 cuentas)
+// La lista de Gmails NO está en GitHub: va en la variable secreta TESTERS de Cloudflare, así:
+//   {"correo1@gmail.com":1,"correo2@gmail.com":2, ... ,"correo12@gmail.com":12}
+// El número es su Fundador #001–#012. Al entrar con ese Gmail recibe (una sola vez):
+// título Tester Beta, Fundador #N, Pionero mes 1 y un mensaje con la imagen Tester Beta + 💎1000.
+// =====================================================================
+async function patchDoc(tok, path, fields, mask) {
+  const q = mask.map(m => "updateMask.fieldPaths=" + encodeURIComponent(m)).join("&");
+  const r = await fetch(`${FS}/${path}?${q}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+  if (!r.ok) throw new Error("guardar " + path.split("/")[0] + " " + r.status);
+}
+async function testerSetup(env, uid, user) {
+  let list = {}; try { list = JSON.parse(env.TESTERS || "{}"); } catch (e) { throw new Error("TESTERS mal escrito"); }
+  const em = String(user.email || "").trim().toLowerCase();
+  let no = 0;
+  if (user.email_verified && em) for (const [k, v] of Object.entries(list)) if (k.trim().toLowerCase() === em) no = Math.floor(Number(v) || 0);
+  if (!(no >= 1 && no <= 12)) return { ok: true, tester: 0 };
+  const tok = await googleToken(env);
+  await patchDoc(tok, `grants/${uid}`, { tester: enc(true), founder: enc(no), pioMonth: enc(1) }, ["tester", "founder", "pioMonth"]);
+  const u = await readDoc(tok, `users/${uid}`);
+  const st = u && u.fields && u.fields.setup ? dec(u.fields.setup) : null;
+  if (!st || st.role !== "tester" || st.founderNo !== no) {
+    await patchDoc(tok, `users/${uid}`, { setup: { mapValue: { fields: {
+      role: enc("tester"), founderNo: enc(no), pioMonth: enc(1), at: { timestampValue: new Date().toISOString() } } } } }, ["setup"]);
+  }
+  const s = v => ({ stringValue: String(v) }), rw = f => ({ mapValue: { fields: f } });
+  await createDoc(tok, `mail/${uid}/items`, "tester_beta", {
+    from: s("Equipo Drip Dash"),
+    title: s("🎭 ¡Bienvenido, Tester Beta!"),
+    body: s("Eres uno de los 12 Tester Beta de Drip Dash: de los primeros en probar el juego antes del lanzamiento. Te llevas la insignia Tester Beta, la Máscara Beta, la imagen de perfil Tester Beta y 1,000 Gemas Rojas para que pruebes la tienda. Al lanzar el juego conservas todo lo que ganes en la beta. ¡Gracias por ayudarnos!"),
+    rewards: { arrayValue: { values: [
+      rw({ t: s("flag"), k: s("tester"), lbl: s("🎭 Insignia Tester Beta + Máscara Beta") }),
+      rw({ t: s("pic"), id: s("beta") }),
+      rw({ t: s("gems"), v: { integerValue: "1000" } })
+    ] } },
+    createdAt: { timestampValue: new Date().toISOString() },
+    by: s("servidor")
+  });
+  return { ok: true, tester: no };
 }
