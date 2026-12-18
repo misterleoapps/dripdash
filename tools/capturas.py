@@ -10,12 +10,13 @@ LOOKS = {
 }
 def save(look):
     return {"coins": 2480, "gems": 520, "best": 3420, "xp": 5200, "games": 140, "wins": 31, "name": "DripKing",
-            "founder": 1, "tester": False, "creator": False, "board": 3, "look": LOOKS[look],
+            "founder": 27, "tester": False, "creator": False, "board": 3, "v2": 1, "v3": 1, "v4": 1, "v6": 1, "evMail": 1, "mail": [], "banner": "fuego", "pic": "llama", "influencer": False, "look": LOOKS[look],
             "owned": ["s_blanca","p_jeans","z_blancos","s_alma","p_cargo","z_retro","h_fire","c_gold","s_neon","p_negro","z_altosn"]}
 SHOTS = [
   ("01_lobby", "m", "", 4),
-  ("02_carrera_a", "m", "startSolo()", 2.2),
-  ("03_carrera_b", "m", "startSolo()", 4.5),
+  ("02_carrera_a", "m", "startSolo()", 3.5),
+  ("03_carrera_b", "m", "startSolo()", 6),
+  ("03_carrera_c", "m", "startSolo()", 8),
   ("04_vestidor", "m", "openWard()", 2.5),
   ("05_vestidor_mujer", "f", "openWard()", 2.5),
   ("06_tienda", "m", "document.getElementById('bShop').click()", 2.5),
