@@ -1,0 +1,7 @@
+# Nunca subir la llave de firma
+*.jks
+*.keystore
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

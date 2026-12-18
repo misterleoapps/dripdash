@@ -3,7 +3,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, GoogleAuthProvider, onAuthStateChanged,
-  signInWithPopup, signInWithRedirect, getRedirectResult, signOut
+  signInWithPopup, signInWithRedirect, getRedirectResult, signOut, signInWithCredential
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase, ref as dref, set as dset, update as dupdate, get as dget, onValue, onDisconnect, remove as dremove, off as doff
@@ -75,8 +75,31 @@ const MSG = {
   "auth/too-many-requests": "Demasiados intentos. Espera un momento."
 };
 
+// ---------- App de Android (window.DDNative) ----------
+// Dentro de la app, Google no deja iniciar sesión en ventanas web, así que la app
+// abre el selector de cuentas nativo y nos manda el token aquí.
+// WEB_CLIENT_ID: Firebase > Authentication > Método de acceso > Google > "ID de cliente web".
+const WEB_CLIENT_ID = "";
+const IN_APP = !!window.DDNative;
+window.ddNativeLogin = async (idToken) => {
+  try { await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)); }
+  catch (e) { err.textContent = MSG[e.code] ?? ("No se pudo entrar (" + (e.code || "error") + ")"); }
+  btn.disabled = false;
+};
+window.ddNativeLoginErr = (code) => {
+  btn.disabled = false;
+  if (code === "cancel") return;
+  err.textContent = code === "nocuenta" ? "No hay una cuenta de Google en este celular." : ("No se pudo entrar (" + code + ")");
+};
+
 btn.onclick = async () => {
   err.textContent = "";
+  if (IN_APP) {
+    if (!WEB_CLIENT_ID) { err.textContent = "Falta configurar el inicio de sesión de la app."; return; }
+    btn.disabled = true;
+    try { window.DDNative.googleSignIn(WEB_CLIENT_ID); } catch (e) { btn.disabled = false; err.textContent = "No se pudo abrir Google."; }
+    return;
+  }
   btn.disabled = true;
   try {
     await signInWithPopup(auth, provider);
@@ -2038,6 +2061,7 @@ window.ddLogout = async () => {
   }
   curUid = null; synced = false; clearTimeout(pushTimer); frozen = true;
   try { await Promise.race([signOut(auth), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
+  try { if (window.DDNative) window.DDNative.signOut(); } catch (e) {}
   location.reload();                                   // empezar limpio en la pantalla de inicio
 };
 window.DD_AUTH = auth;

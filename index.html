@@ -1807,7 +1807,7 @@ $('mAv').onclick=()=>{const L=myLook();if(L.emote==='e_none'&&L.trail==='t_none'
 $('bRetry').onclick=()=>{bank();startSolo()};
 $('bMenu1').onclick=()=>{bank();toMenu()};
 function toMenu(){mode='solo';newRun();state='menu';show('menu')}
-$('bRevive').onclick=()=>{show('ad');let n=3;$('adT').textContent=n;const iv=setInterval(()=>{n--;$('adT').textContent=n;if(n<=0){clearInterval(iv);run.revived=true;run.objs=run.objs.filter(o=>o.z>14);run.board=2;run.y=0;run.vy=0;state='play';show(null);showBanner('¡DE VUELTA!')}},1000);};
+$('bRevive').onclick=()=>ddRewarded(()=>{run.revived=true;run.objs=run.objs.filter(o=>o.z>14);run.board=2;run.y=0;run.vy=0;state='play';show(null);showBanner('¡DE VUELTA!')},'over');
 
 /* ---------- sala ---------- */
 const BOTN=['ShadowFF','Valeria_07','ElTigre','Luna_Star','DarkKing','Camila.rx','ZeroX','Andres19','NenaPro','Rayo_MX','Kira','Santi_GG'];
@@ -2821,7 +2821,21 @@ function shopPrev(it,cur,price){if(!it)return;const cat=catOf(it.id),cv=$('rPopC
  $('rPopB').innerHTML=descHtml(it.n,[gem?'Épica':rarOf(pr),(IDESC[it.id]?IDESC[it.id]+' ':'')+(gem?'Ropa premium: se compra con Gemas Rojas.':'Se compra con monedas.')],own,save.look[cat]===it.id)+(own?'':`<button class="b" id="rPopBuy" style="width:100%;min-width:0;margin-top:10px;${gem?'background:linear-gradient(90deg,#9b0f2a,#ff3b5c);border:0;color:#fff':''}">COMPRAR · ${gem?'<i class="rg">💎</i>':'🪙'} ${pr}</button>`);
  $('rPop').classList.remove('hidden');beep(800,0.05,'triangle');
  const bb=$('rPopBuy');if(bb)bb.onclick=()=>{$('rPop').classList.add('hidden');rPopS=null;if(gem)payGems(pr,it.n,()=>grantThing({k:'item',id:it.id}),{k:'item',id:it.id});else payCoins(pr,it.n,()=>grantThing({k:'item',id:it.id}));};}
-function watchAd(cb){if(save.noAds){cb();return}show('ad');let n=3;$('adT').textContent=n;const iv=setInterval(()=>{n--;$('adT').textContent=n;if(n<=0){clearInterval(iv);show('shop');cb();}},1000);}
+function watchAd(cb){if(save.noAds){cb();return}ddRewarded(()=>{show('shop');cb();},'shop');}
+// Anuncio con premio: en la app de Android es un anuncio real de AdMob; en la web, la cuenta de prueba de 3 s.
+// AD_UNIT: por ahora es el bloque DE PRUEBA de Google; cámbialo por el tuyo de AdMob antes del lanzamiento.
+const DD_AD_UNIT='ca-app-pub-3940256099942544/5224354917';
+function ddRewarded(ok,back){
+  if(!window.DDNative){show('ad');let n=3;$('adT').textContent=n;const iv=setInterval(()=>{n--;$('adT').textContent=n;if(n<=0){clearInterval(iv);ok();}},1000);return;}
+  show('ad');$('adT').textContent='⏳';{const sc=$('ad');sc.querySelector('.note').textContent='ANUNCIO CON PREMIO';sc.querySelector('.sub').textContent='Cargando el video…';}
+  let done=false;const fin=r=>{if(done)return;done=true;clearTimeout(to);window.ddAdResult=null;
+    if(r==='ok'){ok();return}
+    show(back);showBanner(r==='skip'?'Mira el anuncio completo para el premio':'No hay anuncio ahora, intenta en un rato');};
+  const to=setTimeout(()=>fin('fail'),20000);
+  window.ddAdResult=fin;
+  try{window.DDNative.showRewarded(DD_AD_UNIT)}catch(e){fin('fail')}
+}
+if(window.DDNative){try{window.DDNative.preloadRewarded(DD_AD_UNIT)}catch(e){}}
 let shFeatL=null;
 let shTab='hoy';
 function shopTab(k){shTab=k;for(const b of document.querySelectorAll('#shNav button'))b.classList.toggle('on',b.dataset.sc===k);for(const d of document.querySelectorAll('#shop .shSec'))d.classList.toggle('hidden',d.dataset.sc!==k);const sc=$('shop');if(sc.scrollTop>140)sc.scrollTop=140;}
@@ -2906,7 +2920,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=106;
+window.DD_VER=107;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=106"></script>

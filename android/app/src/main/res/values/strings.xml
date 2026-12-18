@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ID de la app en AdMob. Por ahora es el ID DE PRUEBA de Google.
+         Cuando crees la app en AdMob, cambia este valor por el tuyo (ca-app-pub-XXXX~YYYY). -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+</resources>
