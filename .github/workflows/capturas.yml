@@ -1,0 +1,21 @@
+name: Capturas Play Store
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/capturas.py", ".github/workflows/capturas.yml"]
+permissions:
+  contents: write
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python tools/capturas.py
+      - name: Guardar capturas en la rama "capturas"
+        run: |
+          mkdir -p /tmp/c && cp capturas/*.png /tmp/c/
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git checkout --orphan capturas && git rm -rfq . && cp /tmp/c/*.png . 
+          git add *.png && git commit -qm "capturas" && git push -f origin capturas
