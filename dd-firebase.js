@@ -79,7 +79,7 @@ const MSG = {
 // Dentro de la app, Google no deja iniciar sesión en ventanas web, así que la app
 // abre el selector de cuentas nativo y nos manda el token aquí.
 // WEB_CLIENT_ID: Firebase > Authentication > Método de acceso > Google > "ID de cliente web".
-const WEB_CLIENT_ID = "";
+const WEB_CLIENT_ID = "686856256236-despm84564ku00i5eogrrpk229qncqh8.apps.googleusercontent.com";
 const IN_APP = !!window.DDNative;
 window.ddNativeLogin = async (idToken) => {
   try { await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)); }
