@@ -473,7 +473,7 @@ async function eco(env, uid, b, user) {
 // La lista de Gmails NO está en GitHub: va en la variable secreta TESTERS de Cloudflare, así:
 //   {"correo1@gmail.com":1,"correo2@gmail.com":2, ... ,"correo12@gmail.com":12}
 // El número es su Fundador #001–#012. Al entrar con ese Gmail recibe (una sola vez):
-// título Tester Beta, Fundador #N, Pionero mes 1 y un mensaje con la imagen Tester Beta + 💎1000.
+// título Tester Beta, Fundador #N, Pionero mes 1 y un mensaje con la imagen Tester Beta + 💎1500.
 // =====================================================================
 async function patchDoc(tok, path, fields, mask) {
   const q = mask.map(m => "updateMask.fieldPaths=" + encodeURIComponent(m)).join("&");
@@ -498,11 +498,11 @@ async function testerSetup(env, uid, user) {
   await createDoc(tok, `mail/${uid}/items`, "tester_beta", {
     from: s("Equipo Drip Dash"),
     title: s("🎭 ¡Bienvenido, Tester Beta!"),
-    body: s("Eres uno de los 12 Tester Beta de Drip Dash: de los primeros en probar el juego antes del lanzamiento. Te llevas la insignia Tester Beta, la Máscara Beta, la imagen de perfil Tester Beta y 1,000 Gemas Rojas para que pruebes la tienda. Al lanzar el juego conservas todo lo que ganes en la beta. ¡Gracias por ayudarnos!"),
+    body: s("Eres uno de los 12 Tester Beta de Drip Dash: de los primeros en probar el juego antes del lanzamiento. Te llevas la insignia Tester Beta, la Máscara Beta, la imagen de perfil Tester Beta y 1,500 Gemas Rojas para que disfrutes la tienda. Al lanzar el juego conservas todo lo que ganes en la beta. ¡Gracias por ayudarnos!"),
     rewards: { arrayValue: { values: [
       rw({ t: s("flag"), k: s("tester"), lbl: s("🎭 Insignia Tester Beta + Máscara Beta") }),
       rw({ t: s("pic"), id: s("beta") }),
-      rw({ t: s("gems"), v: { integerValue: "1000" } })
+      rw({ t: s("gems"), v: { integerValue: "1500" } })
     ] } },
     createdAt: { timestampValue: new Date().toISOString() },
     by: s("servidor")
