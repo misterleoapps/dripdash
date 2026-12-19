@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity() {
                     js("window.ddNativeLogin&&window.ddNativeLogin(${JSONObject.quote(token)})")
                 } else loginError("tipo")
             } catch (e: GetCredentialCancellationException) {
-                loginError("cancel")
+                loginError("cancel " + (e.message ?: ""))
             } catch (e: NoCredentialException) {
                 loginError("nocuenta")
             } catch (e: GetCredentialException) {

@@ -89,6 +89,11 @@ window.ddNativeLogin = async (idToken) => {
 window.ddNativeLoginErr = (code) => {
   btn.disabled = false;
   if (code === "cancel") return;
+  if (code.startsWith("cancel ")) {
+    const det = code.slice(7).trim();
+    err.textContent = det ? ("Google no dejó entrar (" + det + ")") : "Cancelaste el inicio de sesión.";
+    return;
+  }
   err.textContent = code === "nocuenta" ? "No hay una cuenta de Google en este celular." : ("No se pudo entrar (" + code + ")");
 };
 
