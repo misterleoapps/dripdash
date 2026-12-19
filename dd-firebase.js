@@ -1796,7 +1796,7 @@ async function openEvAdmin() {
   const items = ["shirt", "pants", "shoes", "hat", "chain", "mask"].flatMap(k => X.ITEMS[k]).filter(it => it.p < 0 && it.p !== -6).map(it => opt("item:" + it.id, it.n)).join("");
   const bans = X.BANS.filter(b => b.id !== "custom").map(b => opt("ban:" + b.id, "Banner " + b.n)).join("");
   const pics = X.PICS.map(pc => opt("pic:" + pc.id, "Imagen " + pc.n)).join("");
-  card.innerHTML = `<h2 style="color:#ffd54a">⚙️ PANEL DE EVENTOS</h2>
+  card.innerHTML = `<button id="evXTop" aria-label="Salir del panel" style="position:sticky;top:0;align-self:flex-end;z-index:5;margin-bottom:-38px;background:rgba(0,0,0,.75);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:18px;padding:7px 14px;font:800 13px Barlow,sans-serif">✕ SALIR</button><h2 style="color:#ffd54a">⚙️ PANEL DE EVENTOS</h2>
     <p style="margin:0;color:#9aa0ad;font-size:13px">Crea un evento y aparece al instante en el menú de todos los jugadores.</p>
     <label>Nombre del evento</label><input id="evT" maxlength="28" placeholder="Ej: EVENTO FUGITIVO">
     <label>Tipo</label><select id="evK">${opt("shop", "🛒 Tienda: compra directa con Gemas Rojas")}${opt("wheel", "🎰 Ruleta mágica: tiros con Gemas Rojas")}<option disabled>🎟️ Fichas (próximamente)</option></select>
@@ -1827,14 +1827,17 @@ async function openEvAdmin() {
     <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🎬 Solicitudes de influencer</b><small style="color:#9aa0ad;text-align:left;width:100%">Al aprobar, le llega su ✔ dorada y estas Gemas Rojas de bienvenida. Para darles los trajes nuevos antes que nadie, usa tu 📬 Buzón → "🎬 Todos los influencers".</small>
     <label style="width:100%;text-align:left">Gemas Rojas de bienvenida</label><input id="inflGems" type="number" inputmode="numeric" min="0" max="100000" value="300">
     <div id="inflList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
-    <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>`;
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">✔ Influencers verificados</b><small style="color:#9aa0ad;text-align:left;width:100%">Al quitar la verificación se le borra la ✔ dorada, la insignia de Creador de Contenido y el banner e imagen Estrella la próxima vez que abra el juego. Después puede volver a solicitarla.</small>
+    <div id="inflOk" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
+    <button class="btn" id="evXBot" style="width:100%;flex:none;margin-top:12px;background:#2a2d3a;color:#fff">✕ SALIR DEL PANEL</button>`;
   evPop.classList.remove("hide");
   const kSel = card.querySelector("#evK"), gIn = card.querySelector("#evG"), gL = card.querySelector("#evGL");
   kSel.onchange = () => { const w = kSel.value === "wheel"; gL.textContent = w ? "Precio por tiro (Gemas Rojas) · máximo 8 tiros" : "Precio (Gemas Rojas)"; gIn.value = w ? 60 : 500; };
-  card.querySelector("#evX").onclick = closeEv;
+  card.querySelector("#evX").onclick = closeEv; card.querySelector("#evXTop").onclick = closeEv; card.querySelector("#evXBot").onclick = closeEv;
   card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
   card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
-  listReports(card); listBugs(card); listInflApps(card); setupNewsAdmin(card);
+  listReports(card); listBugs(card); listInflApps(card); listInfluencers(card); setupNewsAdmin(card);
   card.querySelector("#bkGo").onclick = () => listBackups(card);
   card.querySelector("#rsGo").onclick = async () => {
     const b = card.querySelector("#rsGo"), m = card.querySelector("#rsMsg");
@@ -2232,6 +2235,26 @@ async function listInflApps(card) {
     box.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => act(b, L[+b.dataset.ok], true));
     box.querySelectorAll("[data-no]").forEach(b => b.onclick = () => act(b, L[+b.dataset.no], false));
   } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}). ¿Publicaste las reglas nuevas?</small>`; }
+}
+// Panel del Creador: lista de influencers verificados y quitar la verificación
+async function listInfluencers(card) {
+  const box = card.querySelector("#inflOk"); if (!box) return;
+  try {
+    const q = await getDocs(query(collection(db, "grants"), where("influencer", "==", true), limit(200)));
+    const L = await Promise.all(q.docs.map(async d => { let p = {}; try { const pr = await getDoc(doc(db, "profiles", d.id)); if (pr.exists()) p = pr.data(); } catch (e) {} return { uid: d.id, name: p.name || "Jugador", pid: p.pid || "" }; }));
+    box.innerHTML = L.length ? L.map((a, i) => `<div class="ev"><span style="flex:1;text-align:left"><b>${evEsc(a.name)}</b> <span style="color:#ffd54a">✔</span><br><small>ID ${evEsc(a.pid || "—")}</small></span><button data-rm="${i}" style="flex:none;background:#7a1020;color:#fff">Quitar ✔</button></div>`).join("")
+      : `<small style="color:#9aa0ad">Todavía no hay influencers verificados.</small>`;
+    box.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+      const a = L[+b.dataset.rm];
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; }
+      b.disabled = true; b.textContent = "⏳";
+      try {
+        await setDoc(doc(db, "grants", a.uid), { influencer: false }, { merge: true });
+        try { await updateDoc(doc(db, "inflApps", a.uid), { status: "rechazado" }); } catch (e) {}
+      } catch (e) { b.disabled = false; b.textContent = "❌ " + (e.code || "error"); return; }
+      listInfluencers(card);
+    });
+  } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}).</small>`; }
 }
 // Panel del Creador: publicar y quitar anuncios
 function setupNewsAdmin(card) {
