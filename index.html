@@ -2576,7 +2576,7 @@ function rankBadge(g,x,y,w,h,i){const R=RBADGE[i];if(!R)return;g.save();g.transl
 const RUP=[0,200,400,800,1500,3000];
 const rkIdx=()=>RANKS.findIndex(x=>x[1]===rankOf(save.xp).name);
 function gainXP(v){const a=rkIdx();save.xp+=v;const b=rkIdx();if(b>a)rankUp(b);}
-function rankUp(i){const R=RBADGE[i],n=RANKS[i][1];save.rkBadge=i;save.pendRk=i;save.mail=save.mail||[];save.mail.unshift({id:Date.now(),from:'Equipo Drip Dash',title:R.e+' ¡Nuevo rango: '+n+'!',body:'Subiste a '+n+' y desbloqueaste su insignia. Ya la tienes puesta en la esquina de tu banner (puedes cambiarla en Editar perfil). Aquí tienes tu premio.',rewards:[{t:'coins',v:RUP[i]}],date:new Date().toLocaleDateString('es',{day:'numeric',month:'short'})});persist();}
+function rankUp(i){const R=RBADGE[i],n=RANKS[i][1];{const pv=save.rkBadge;if(pv===undefined||pv===i-1)save.rkBadge=i;}save.pendRk=i;save.mail=save.mail||[];save.mail.unshift({id:Date.now(),from:'Equipo Drip Dash',title:R.e+' ¡Nuevo rango: '+n+'!',body:'Subiste a '+n+' y desbloqueaste su insignia. Ya la tienes puesta en la esquina de tu banner (puedes cambiarla en Editar perfil). Aquí tienes tu premio.',rewards:[{t:'coins',v:RUP[i]}],date:new Date().toLocaleDateString('es',{day:'numeric',month:'short'})});persist();}
 function rankUpPop(i){const R=RBADGE[i];if(!R)return;const n=RANKS[i][1],cv=$('rPopCv');$('rPopBan').classList.add('hidden');cv.classList.remove('hidden');rPopS=null;const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);rankBadge(g,cv.width*0.22,cv.height*0.1,cv.width*0.56,cv.height*0.68,i);
  $('rPopB').innerHTML=`<div style="text-align:center"><b style="font:22px Bungee,sans-serif;color:${R.c[0]}">¡NUEVA INSIGNIA!</b><p style="font-size:17px;color:#fff;font-weight:800">Subiste a ${esc(n)}</p><p>Tu premio de 🪙 ${RUP[i]} te espera en el 📬 Buzón.</p></div>`;$('rPop').classList.remove('hidden');showBanner(R.e+' ¡RANGO '+n.toUpperCase()+'!');[523,659,784,1046].forEach((f,k)=>setTimeout(()=>beep(f,0.18,'triangle',0.07),k*120));}
 function openLadder(){const ri=rkIdx();
@@ -3016,7 +3016,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=116;
+window.DD_VER=117;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=109"></script>
