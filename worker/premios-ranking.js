@@ -152,7 +152,7 @@ async function rankTop(env, week) {
   const list = rows.filter(r => r.document).map(r => {
     const f = r.document.fields || {};
     return { id: r.document.name.split("/").pop(), n: String(val(f.name) || "Jugador").slice(0, 20), s: Number(val(f.score) || 0),
-      f: Number(val(f.f) || 0), reg: String(val(f.reg) || ""), u: String(val(f.pid) || ""), cr: !!val(f.cr) };
+      f: Number(val(f.f) || 0), reg: String(val(f.reg) || ""), u: String(val(f.pid) || ""), cr: !!val(f.cr), v: !!val(f.v) };
   });
   const at = Date.now();
   const r = await fetch(`${FS}/rankTop/${week}`, {

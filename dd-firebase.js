@@ -617,7 +617,7 @@ window.DDRunStart = async () => {
     try {
       await setDoc(ref, { score: 0, name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
         f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
-        pid: String(sv.uid || ""), cr: false, runAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        pid: String(sv.uid || ""), cr: false, v: !!sv.influencer, runAt: serverTimestamp(), updatedAt: serverTimestamp() });
       runWeek = w.id; if (sentWeek !== w.id) { sentWeek = w.id; sentBest = 0; }
     } catch (e2) { console.warn("[DripDash] inicio de carrera:", e2.code || e2); }
   }
@@ -633,7 +633,7 @@ async function pushScore() {
     await setDoc(doc(db, "leaderboard", w.id, "scores", curUid), {
       score: best, name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
       f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
-      pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, updatedAt: serverTimestamp()
+      pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, v: !!sv.influencer, updatedAt: serverTimestamp()
     }, { merge: true });
     sentWeek = w.id; sentBest = best;
   } catch (e) { console.warn("[DripDash] ranking:", e.code || e); }
@@ -646,7 +646,7 @@ window.DDLoadRank = async () => {
   if (window.DDRANK && rankAt.w === w.id && Date.now() - rankAt.t < 120000) return;
   const useList = list => {
     window.DDRANK = { list: list.filter(x => x.id !== curUid).map(x => ({
-      n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID })) };
+      n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v })) };
     rankAt = { w: w.id, t: Date.now() };
   };
   // 1) Top ya calculado por el servidor: 1 sola lectura
@@ -666,7 +666,7 @@ window.DDLoadRank = async () => {
     window.DDRANK = {
       list: q.docs.filter(d => d.id !== curUid).map(d => {
         const x = d.data();
-        return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: !!x.cr || d.id === CREATOR_UID };
+        return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: !!x.cr || d.id === CREATOR_UID, v: !!x.v };
       })
     };
     rankAt = { w: w.id, t: Date.now() };

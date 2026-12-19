@@ -2696,7 +2696,7 @@ function renderRank(){ensureWeek();const now=new Date(),next=weekStart();next.se
  $('rkReset').textContent='Se reinicia el lunes · faltan '+untilTxt(next-now);
  $('rkReg').classList.toggle('hidden',rkTab!=='reg');
  const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg');
- const row=(p,i)=>`<div class="rkr g${i+1}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer"><span class="p">${i+1}</span><span class="n ${(p.me&&save.creator)||p.cr?'gname':''}">${(p.me&&save.creator)||p.cr?'':''}${esc(p.n)}${p.me&&save.influencer?VCHK:''}${p.f?' ★':''}${p.me?' (tú)':''}</span><span>${p.s} m</span></div>`;
+ const row=(p,i)=>`<div class="rkr g${i+1}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer"><span class="p">${i+1}</span><span class="n ${(p.me&&save.creator)||p.cr?'gname':''}">${(p.me&&save.creator)||p.cr?'':''}${esc(p.n)}${(p.me?save.influencer:p.v)?VCHK:''}${p.f?' ★':''}${p.me?' (tú)':''}</span><span>${p.s} m</span></div>`;
  let h=arr.slice(0,20).map(row).join('');
  if(pos>=20)h+=`<p class="note">…</p>`+row(meRow,pos);
  if(meRow.s<=0)h+=`<p class="sub">Aún no tienes carreras esta semana. ¡Corre para entrar al ranking!</p>`;
@@ -2829,7 +2829,7 @@ function frDo(a,u){if(SRV&&window.DDFr&&a!=='inv'){window.DDFr(a,u).then(()=>{re
  if(a==='del')frRm(F.list,u);
  persist();renderFriends();updDots();}
 function inviteFriend(u){if(SRV&&window.DDRoom){window.DDRoom.invite(u);return;}const p=findPlayer(u);if(!p)return;const fp=botPlayer(p.name);fp.verified=!!p.verified;fp.founder=p.founder||0;fp.xp=p.xp;fp.friend=true;fp.uid=u;if(p.look)fp.look=p.look;openLobby(fp);showBanner('🤝 '+p.name.toUpperCase()+' SE UNIÓ A TU SALA');beep(1046,0.15,'triangle');}
-function rkFri(){ensureWeek();const RL=(window.DDRANK&&window.DDRANK.list)||[];const arr=save.fr.list.map(u=>{const p=findPlayer(u),r=seeded(save.week.id+u),q=RL.find(x=>x.u===u);return{u,n:p?p.name:u,s:SRV?(q?q.s:0):Math.floor(300+4000*r()),f:!!(p&&p.founder),cr:!!(p&&p.creator)}});const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};arr.push(meRow);arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
+function rkFri(){ensureWeek();const RL=(window.DDRANK&&window.DDRANK.list)||[];const arr=save.fr.list.map(u=>{const p=findPlayer(u),r=seeded(save.week.id+u),q=RL.find(x=>x.u===u);return{u,n:p?p.name:u,s:SRV?(q?q.s:0):Math.floor(300+4000*r()),f:!!(p&&p.founder),cr:!!(p&&p.creator),v:!!((p&&p.verified)||(q&&q.v))}});const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};arr.push(meRow);arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
 function renderFriends(){const F=save.fr,sec=t=>`<p class="psec">${t}</p>`,bt=(a,u,t,pri)=>`<button class="b${pri?'':' alt'}" data-a="${a}" data-u="${u}" style="min-width:104px;width:auto;min-height:38px;padding:5px 10px;font-size:13px;${pri?'background:#39ff88;border-color:#39ff88;color:#04210f':''}">${t}</button>`,
  row=(u,btns)=>{const p=findPlayer(u);if(!p)return'';return`<div class="mis" data-pu="${u}" style="cursor:pointer"><canvas data-fp="${u}" width="96" height="96" style="width:48px;height:48px;border-radius:50%;flex:none;background:radial-gradient(circle at 50% 30%,#2a2160,#0b0c1e)"></canvas><div><b>${esc(p.name)}${p.verified?VCHK:''}</b><br><small style="white-space:nowrap">${esc(rankOf(p.xp).name)}</small><br><small style="white-space:nowrap">ID ${u}</small></div><div style="flex:none;display:flex;flex-direction:column;gap:6px">${btns}</div></div>`};
  let h='';
@@ -3016,7 +3016,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=118;
+window.DD_VER=119;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=109"></script>

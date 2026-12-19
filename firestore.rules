@@ -24,7 +24,8 @@ service cloud.firestore {
     }
     function lbFieldsOk(uid) {
       let d = request.resource.data;
-      return d.get('cr', false) == false && founderOk(uid, d.get('f', 0));
+      return d.get('cr', false) == false && founderOk(uid, d.get('f', 0))
+        && (d.get('v', false) == false || hasGrant(uid, 'influencer'));
     }
     function badName(n) { return n.lower().matches('.*(mister ?leo|misterleo|creador|drip ?dash|admin|moderador).*'); }
 
