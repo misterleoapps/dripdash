@@ -1760,7 +1760,7 @@ function openWheel(e, pz, card) {
     const pick = rr.pick, sl = WHEEL[pick];
     won = (sv.wheel && sv.wheel[e.id]) || won.concat(pick);
     if (pick === 0) evGrant(e);
-    else if (sl.k === "coins") sv.coins = (sv.coins || 0) + (rr.coins | 0);
+    else if (sl.k === "coins" && !sv.coinSrv) sv.coins = (sv.coins || 0) + (rr.coins | 0);
     X.persist();
     const mc = document.getElementById("mCoins"), mg = document.getElementById("mGems");
     if (mc) mc.textContent = sv.coins || 0; if (mg) mg.textContent = sv.gems || 0;
@@ -2304,6 +2304,8 @@ async function applyWallet(w) {
   const X = window.DDX; if (!X || !w || typeof w.gems !== "number") return;
   const sv = X.save, K = { i: "owned", b: "ownedBans", p: "ownedPics" }, mine = { i: new Set(), b: new Set(), p: new Set() };
   sv.gems = Math.max(0, w.gems | 0);
+  // 🪙 monedas: si el servidor ya las maneja, su saldo es el único que vale
+  if (typeof w.coins === "number") { sv.coins = Math.max(0, w.coins | 0); sv.coinSrv = true; if (typeof w.board === "number") sv.board = w.board; }
   for (const k of w.items || []) {
     const t = k[0], id = k.slice(2); if (!K[t] || !id) continue;
     mine[t].add(id); const a = sv[K[t]] = sv[K[t]] || []; if (!a.includes(id)) a.push(id);

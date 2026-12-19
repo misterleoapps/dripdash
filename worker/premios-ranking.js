@@ -281,6 +281,8 @@ async function verifyFirebaseToken(tok) {
 // =====================================================================
 const CATALOG_URL = "https://misterleoapps.github.io/dripdash/precios.json";
 const CREATOR_START = 20000;            // gemas con las que arranca la cuenta del Creador
+const START_COINS = 300, CREATOR_COINS = 100000;   // 🪙 monedas iniciales (cuentas nuevas / Creador)
+const DAILY_RUN_COINS = 1500;           // 🪙 máximo de monedas de carreras por día (UTC)
 const WHEEL = [
   { k: "grand", w: 6 },
   { k: "coins", n: 500, w: 22 }, { k: "coins", n: 1000, w: 20 }, { k: "coins", n: 2000, w: 16 }, { k: "coins", n: 3000, w: 12 },
@@ -324,9 +326,11 @@ async function walletTx(env, uid, mutate) {
     const raw = await readDoc(tok, `wallets/${uid}`);
     const w = raw ? fieldsOf(raw) : { gems: uid === CREATOR_UID ? CREATOR_START : 0 };
     w.gems = Math.max(0, Math.floor(Number(w.gems) || 0)); w.items = w.items || []; w.claims = w.claims || []; w.wheel = w.wheel || {};
+    w.coins = Number.isFinite(Number(w.coins)) && w.coins !== null ? Math.max(0, Math.floor(Number(w.coins))) : (uid === CREATOR_UID ? CREATOR_COINS : START_COINS);
+    w.cday = w.cday || {}; w.board = Number(w.board) >= 1 ? Math.min(5, Math.floor(Number(w.board))) : null;
     const res = (await mutate(w, tok)) || {};
     if (raw && res.noWrite) return { w, res };
-    const body = { fields: { gems: enc(w.gems), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), updatedAt: { timestampValue: new Date().toISOString() } } };
+    const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), updatedAt: { timestampValue: new Date().toISOString() } } };
     const pre = raw ? "currentDocument.updateTime=" + encodeURIComponent(raw.updateTime) : "currentDocument.exists=false";
     const r = await fetch(`${FS}/wallets/${uid}?${pre}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.ok) return { w, res };
@@ -345,6 +349,7 @@ function pay(w, price) {
   w.gems -= price;
 }
 const rwKeys = rewards => (rewards || []).flatMap(r => r && (r.t === "item" ? ["i:" + r.id] : r.t === "ban" ? ["b:" + r.id] : r.t === "pic" ? ["p:" + r.id] : []));
+const rwCoins = rewards => (rewards || []).reduce((s, r) => s + (r && r.t === "coins" ? Math.max(0, Math.min(1e6, Math.floor(Number(r.v) || 0))) : 0), 0);
 const rwGems = rewards => (rewards || []).reduce((s, r) => s + (r && r.t === "gems" ? Math.max(0, Math.min(1e6, Math.floor(Number(r.v) || 0))) : 0), 0);
 function prizeKeys(e, C) {
   if (e.kind === "suit") { const it = C.suits[e.ref]; if (!it) fail("Ese traje no existe"); return it.map(x => "i:" + x); }
@@ -362,7 +367,7 @@ async function loadEvent(tok, id) {
   if (Number(e.start) > now + 60e3) fail("El evento todavía no empieza");
   return e;
 }
-const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, items: w.items, wheel: w.wheel, claims: w.claims.slice(-300) }, extra || {});
+const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins, board: w.board, items: w.items, wheel: w.wheel, claims: w.claims.slice(-300) }, extra || {});
 
 async function eco(env, uid, b, user) {
   const op = String(b.op || ""), id = String(b.id || "").slice(0, 80);
@@ -409,7 +414,7 @@ async function eco(env, uid, b, user) {
       for (const i of left) { r -= WHEEL[i].w; if (r < 0) { pick = i; break; } }
       won.push(pick); w.wheel[id] = won;
       const sl = WHEEL[pick]; let coins = 0;
-      if (pick === 0) addKeys(w, keys); else if (sl.k === "gems") w.gems += sl.n; else coins = sl.n;
+      if (pick === 0) addKeys(w, keys); else if (sl.k === "gems") w.gems += sl.n; else { coins = sl.n; w.coins += coins; }
       return { pick, coins };
     });
     return out(w, res);
@@ -435,7 +440,7 @@ async function eco(env, uid, b, user) {
         const born = at && at.timestampValue ? Date.parse(at.timestampValue) : 0;
         if (born && born > Number(m.maxJoin)) fail("Este regalo era solo para los jugadores que ya estaban");
       }
-      w.gems += gems; addKeys(w, rwKeys(m.rewards)); w.claims.push(key);
+      w.gems += gems; w.coins += rwCoins(m.rewards); addKeys(w, rwKeys(m.rewards)); w.claims.push(key);
       if (w.claims.length > 2000) w.claims = w.claims.slice(-2000);
       return { got: gems };
     });
@@ -452,7 +457,7 @@ async function eco(env, uid, b, user) {
         { fieldFilter: { field: { fieldPath: "qualified" }, op: "EQUAL", value: { booleanValue: true } } }] } }, limit: 50 });
       const n = rows.filter(r => r.document).length;
       if (n < t.n) fail(`Te faltan ${t.n - n} amigos invitados`);
-      w.gems += rwGems(t.r); addKeys(w, rwKeys(t.r)); w.claims.push(key);
+      w.gems += rwGems(t.r); w.coins += rwCoins(t.r); addKeys(w, rwKeys(t.r)); w.claims.push(key);
     });
     return out(w, res);
   }
@@ -461,10 +466,109 @@ async function eco(env, uid, b, user) {
     if (uid !== CREATOR_UID) fail("Los pagos con dinero real llegarán con Google Play");
     const c = b.k === "starter" ? 110 : Math.floor(Number(b.c) || 0);
     if (b.k !== "starter" && !C.packs.includes(c)) fail("Paquete inválido");
-    const { w } = await walletTx(env, uid, w => { w.gems += c; });
+    const { w } = await walletTx(env, uid, w => { w.gems += c; if (b.k === "starter") w.coins += 1000; });
     return out(w);
   }
+  const co = await coinOps(env, uid, b, op, id, C);
+  if (co) return co;
   fail("Operación inválida");
+}
+
+// =====================================================================
+// 🪙 MONEDAS (las da y las cobra el servidor; el celular solo las muestra)
+// =====================================================================
+function seeded(str) { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+const utcDay = () => new Date().toISOString().slice(0, 10);
+// La fecha del celular (ej. "2026-12-18") solo vale si es hoy/ayer/mañana para el servidor
+function okDay(d) {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(d || "")); if (!m) fail("Fecha inválida");
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3]) + 12 * 3600e3;
+  if (Math.abs(Date.now() - t) > 40 * 3600e3) fail("La fecha de tu celular no coincide. Revisa la hora y fecha.");
+  return +m[1] + "-" + (+m[2]) + "-" + (+m[3]);
+}
+function payCoins(w, price) {
+  price = Math.floor(Number(price) || 0); if (price <= 0) fail("Precio inválido");
+  if (w.coins < price) fail(`Te faltan 🪙 ${price - w.coins} monedas`);
+  w.coins -= price;
+}
+function claimOnce(w, key) { if (w.claims.includes(key)) fail("Ya reclamaste este premio"); w.claims.push(key); if (w.claims.length > 2000) w.claims = w.claims.slice(-2000); }
+function featuredOf(CC, d) {
+  const r = seeded(d + "shop"), cl = CC.shop.filter(x => x[0] === "item" && x[2] >= 200);
+  return cl.length ? cl[Math.floor(r() * cl.length)][1] : null;
+}
+async function coinOps(env, uid, b, op, id, C) {
+  const CC = C.coin; if (!CC) return null;
+  const done = async fn => { const { w, res } = await walletTx(env, uid, fn); return out(w, res); };
+
+  if (op === "run") {                              // monedas de una carrera
+    const dist = Math.max(0, Math.min(100000, Math.floor(Number(b.dist) || 0)));
+    const got = Math.max(0, Math.floor(Number(b.got) || 0));
+    const prize = [0, 15, 40, 60, 100].includes(Math.floor(Number(b.prize))) ? Math.floor(Number(b.prize)) : 0;
+    const want = Math.min(got, Math.floor(dist * 0.85) + 5) + prize;   // no se pueden traer más monedas de las que caben en esa distancia
+    return done(w => {
+      const d = utcDay(); if (w.cday.d !== d) w.cday = { d, n: 0 };
+      const give = Math.max(0, Math.min(want, DAILY_RUN_COINS - (w.cday.n | 0)));
+      w.cday.n = (w.cday.n | 0) + give; w.coins += give;
+      return { given: give, capped: give < want };
+    });
+  }
+  if (op === "mission") {                          // misiones diarias (3 por día, mismo sorteo que el juego)
+    const d = okDay(b.d), i = Math.floor(Number(b.i));
+    if (!(i >= 0 && i < 3)) fail("Misión inválida");
+    const r = seeded(d + "m"), pool = CC.mpool.slice(); let c = 0;
+    for (let j = 0; j <= i; j++) { const m = pool.splice(Math.floor(r() * pool.length), 1)[0]; r(); if (j === i) c = m.c; }
+    return done(w => { claimOnce(w, "ms:" + d + ":" + i); w.coins += c; return { given: c }; });
+  }
+  if (op === "pass") {                             // monedas del pase de temporada
+    const s = String(b.s || ""), t = b.t === "e" ? "e" : "f", l = Math.floor(Number(b.l));
+    const v = CC.pass[s] && CC.pass[s][t] && CC.pass[s][t][l];
+    if (!v) fail("Ese nivel no da monedas");
+    return done(w => {
+      if (t === "e" && uid !== CREATOR_UID && !(w.elite || []).includes(s)) fail("Necesitas el Pase Élite");
+      claimOnce(w, "p" + t + ":" + s + ":" + l); w.coins += v; return { given: v };
+    });
+  }
+  if (op === "evlogin") {                          // premio diario del evento (solo los días de monedas)
+    const n = Math.floor(Number(b.n)), v = CC.ev.login[n];
+    if (!v) fail("Ese día no da monedas");
+    return done(w => {
+      if (w.cday.lg === utcDay()) fail("Ya reclamaste el premio de hoy");
+      claimOnce(w, "lg:" + CC.ev.id + ":" + n); w.cday.lg = utcDay(); w.coins += v; return { given: v };
+    });
+  }
+  if (op === "evtrack") {                          // premio de monedas del camino del evento
+    const i = Math.floor(Number(b.i)), v = CC.ev.track[i];
+    if (!v) fail("Ese premio no da monedas");
+    return done(w => { claimOnce(w, "et:" + CC.ev.id + ":" + i); w.coins += v; return { given: v }; });
+  }
+  if (op === "cbuy") {                             // comprar con monedas
+    const k = String(b.k || "");
+    return done(w => {
+      if (k === "item" || k === "pic") {
+        const base = (k === "item" ? CC.items : CC.pics)[id]; if (!base) fail("Eso no se vende con monedas");
+        const key = (k === "item" ? "i:" : "p:") + id; if (has(w, key)) fail("Ya lo tienes");
+        let price = base;
+        if (b.feat) { const d = okDay(b.d); if (featuredOf(CC, d) !== id) fail("Esa ya no es la prenda destacada"); price = Math.round(base * 0.7 / 10) * 10; }
+        payCoins(w, price); addKeys(w, [key]); return { paid: price };
+      }
+      if (k === "bundle") {
+        const set = CC.bundles[Math.floor(Number(b.b))]; if (!set) fail("Ese set no existe");
+        const miss = (Array.isArray(b.miss) ? b.miss : set).map(String).filter(x => set.includes(x) && !has(w, "i:" + x));
+        if (!miss.length) fail("Ya tienes este set");
+        const price = Math.round(miss.reduce((s, x) => s + (CC.items[x] || 0), 0) * 0.7 / 10) * 10;
+        payCoins(w, price); addKeys(w, miss.map(x => "i:" + x)); return { paid: price };
+      }
+      fail("Compra inválida");
+    });
+  }
+  if (op === "board") {                            // mejorar la patineta (máximo nivel 5)
+    return done(w => {
+      const cur = w.board || Math.max(1, Math.min(5, Math.floor(Number(b.cur) || 1)));
+      if (cur >= 5) fail("Tu patineta ya está al máximo");
+      payCoins(w, 200 * cur); w.board = cur + 1; return { paid: 200 * cur };
+    });
+  }
+  return null;
 }
 
 

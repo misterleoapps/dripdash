@@ -48,5 +48,27 @@ out.protect.bans = [...new Set(Object.keys(out.bans).concat(Object.keys(out.exc)
 out.protect.pics = [...new Set(Object.keys(out.pics).concat(Object.keys(out.exc), invP))];
 // Exclusivos de pre-registro (pre:1): solo llegan por el buzón del servidor
 for (const m of src.matchAll(/(BANS|PICS)\.push\(\{id:'([a-z0-9_]+)'[^;]*?(?:pre|ex):1/g)) (m[1] === "BANS" ? out.protect.bans : out.protect.pics).push(m[2]);
+// ---------- 🪙 Monedas (también las cobra y las da el servidor) ----------
+const MPOOL = lit("MPOOL"), SEASONS = lit("SEASONS"), BUNDLES = lit("BUNDLES"), EV_LOGIN = lit("EV_LOGIN"), EV_TRACK = lit("EV_TRACK");
+const coinItems = {}, coinPics = {};
+for (const it of all) if (it.p > 0) coinItems[it.id] = it.p;
+for (const p of PICS) if (p.p > 0) coinPics[p.id] = p.p;
+// Mismo orden que SHOP_POOL() del juego (para saber cuál es la prenda destacada del día)
+const shop = ["shirt", "pants", "shoes", "hat"].flatMap(k => ITEMS[k].filter(i => i.p > 0).map(i => ["item", i.id, i.p]))
+  .concat(PICS.filter(p => p.p > 0).map(p => ["pic", p.id, p.p]));
+// Monedas del pase por nivel (igual que trackOf del juego)
+function passCoins(si, t) {
+  const o = {}, FL = [1, 3, 5, 8, 13, 15, 18, 23, 25, 28, 30], FC = [100, 100, 150, 150, 200, 200, 250, 250, 300, 300, 500];
+  if (t === "f") FL.forEach((l, i) => o[l] = FC[i]); else for (let l = 1; l <= 30; l++) o[l] = 150 + l * 10;
+  for (const l in SEASONS[si][t === "f" ? "free" : "elite"]) delete o[l];   // ese nivel da un objeto, no monedas
+  return o;
+}
+out.coin = {
+  items: coinItems, pics: coinPics, shop,
+  bundles: BUNDLES.map(b => b.items),
+  mpool: MPOOL.map(m => ({ c: m.c, n: m.x.length })),
+  pass: { T1: { f: passCoins(0, "f"), e: passCoins(0, "e") }, T2: { f: passCoins(1, "f"), e: passCoins(1, "e") } },
+  ev: { id: "nav26", login: EV_LOGIN.map(d => d.c || 0), track: EV_TRACK.map(([n, r]) => r.t === "coins" ? r.v : 0) }
+};
 writeFileSync(new URL("../precios.json", import.meta.url), JSON.stringify(out));
 console.log("precios.json:", Object.keys(out.items).length, "prendas,", Object.keys(out.conj).length, "conjuntos,", Object.keys(out.bans).length, "banners,", Object.keys(out.pics).length, "imágenes,", Object.keys(out.exc).length, "sets");
