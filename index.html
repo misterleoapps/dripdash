@@ -1241,13 +1241,13 @@ function shirtTex(sh,L){const S=sh.st,U=476;
    band(0,8,'#0a0a0c');ny27Back(g,false,W,H,Y);}
  })}
 function ny27Back(g,glow,W,H,Y){for(const cx of[0,W]){g.save();g.translate(cx,0);
-  const cy=Y(1.43);g.fillStyle=glow?'#000':'#0b0b0d';g.beginPath();g.arc(0,cy,20,0,7);g.fill();g.strokeStyle='#ffd54a';g.lineWidth=4;g.stroke();g.fillStyle='#ffd54a';for(let k=0;k<12;k++){const a=k*Math.PI/6;g.beginPath();g.arc(Math.sin(a)*14,cy-Math.cos(a)*14,k%3?1.2:2.2,0,7);g.fill();}
+  const cy=Y(1.34);g.fillStyle=glow?'#000':'#0b0b0d';g.beginPath();g.arc(0,cy,20,0,7);g.fill();g.strokeStyle='#ffd54a';g.lineWidth=4;g.stroke();g.fillStyle='#ffd54a';for(let k=0;k<12;k++){const a=k*Math.PI/6;g.beginPath();g.arc(Math.sin(a)*14,cy-Math.cos(a)*14,k%3?1.2:2.2,0,7);g.fill();}
   g.strokeStyle='#ffffff';g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(0,cy);g.lineTo(0,cy-13);g.stroke();g.strokeStyle='#ffd54a';g.lineWidth=4;g.beginPath();g.moveTo(0,cy);g.lineTo(0,cy-9);g.stroke();
-  const ty=Y(1.25);g.font='italic 66px Bungee,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  const ty=Y(1.19);g.font='italic 62px Bungee,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
   if(!glow){g.lineWidth=12;g.strokeStyle='#14060e';g.strokeText('2027',0,ty);g.lineWidth=5;g.strokeStyle='#ff2bd6';g.strokeText('2027',0,ty);}
   const gg=g.createLinearGradient(0,ty-34,0,ty+34);gg.addColorStop(0,'#fff3b0');gg.addColorStop(0.5,'#ffd54a');gg.addColorStop(1,'#c98a0a');g.fillStyle=gg;g.fillText('2027',0,ty);
-  g.fillStyle='#ffd54a';for(const[dx,l]of[[-62,18],[-30,30],[-4,14],[22,26],[52,20]]){g.beginPath();if(g.roundRect)g.roundRect(dx-3,ty+24,6,l,3);else g.rect(dx-3,ty+24,6,l);g.fill();g.beginPath();g.arc(dx,ty+24+l,4.5,0,7);g.fill();}
-  g.font='800 17px Barlow,sans-serif';g.fillStyle=glow?'#ffe27a':'#ffe27a';g.fillText('DRIP DASH',0,Y(1.04));
+  g.fillStyle='#ffd54a';for(const[dx,l]of[[-58,14],[-28,22],[-4,10],[22,20],[50,15]]){g.beginPath();if(g.roundRect)g.roundRect(dx-3,ty+24,6,l,3);else g.rect(dx-3,ty+24,6,l);g.fill();g.beginPath();g.arc(dx,ty+24+l,4.5,0,7);g.fill();}
+  g.font='800 17px Barlow,sans-serif';g.fillStyle=glow?'#ffe27a':'#ffe27a';g.fillText('DRIP DASH',0,Y(0.98));
   g.restore();}}
 function pantsTex(c,sp){return tex3(256,256,(g,w,h)=>{g.fillStyle=c;g.fillRect(0,0,w,h);const r=seeded('pants'+c);
  for(let i=0;i<2600;i++){g.fillStyle=r()<0.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.09)';g.fillRect(r()*w,r()*h,1+r()*2,1);}
@@ -1349,11 +1349,11 @@ function model3D(L){const R=R3,key=JSON.stringify([L.g,L.skin,L.hair,L.hc,L.shir
  const st=shirtTex(sh,L);st.wrapS=T.RepeatWrapping;st.offset.x=0.5;
  const tor=add(new T.LatheGeometry(pts,40),new T.MeshStandardMaterial(Object.assign({map:st,roughness:0.8,side:DS},S==='founder'?(()=>{const gt=tex3(1024,666,g=>{g.scale(2,2);g.fillStyle='#000';g.fillRect(0,0,512,333);const Y=y=>(1.53-y)*512;fundCrest(g,256+40,Y(1.37),0.36,true);for(const bx of[0,512])fundCrest(g,bx,Y(1.30),1,true);});gt.wrapS=T.RepeatWrapping;gt.offset.x=0.5;return{emissive:0xffffff,emissiveMap:gt,emissiveIntensity:0.55};})():S==='ninja'?(()=>{const gt=tex3(1024,666,g=>{g.scale(2,2);g.fillStyle='#000';g.fillRect(0,0,512,333);ninjaLines(g,true);});gt.wrapS=T.RepeatWrapping;gt.offset.x=0.5;return{emissive:0xffffff,emissiveMap:gt,emissiveIntensity:1.1};})():S==='dragon'?(()=>{const gt=tex3(1024,666,g=>{g.scale(2,2);g.fillStyle='#000';g.fillRect(0,0,512,333);g.fillStyle='#e6b422';g.fillRect(0,321,512,12);g.fillRect(0,0,512,6);dragonArt3(g,true);});gt.wrapS=T.RepeatWrapping;gt.offset.x=0.5;return{emissive:0xffffff,emissiveMap:gt,emissiveIntensity:0.4,roughness:0.55};})():S==='graffking'?(()=>{const gt=tex3(1024,666,g=>{g.scale(2,2);g.fillStyle='#000';g.fillRect(0,0,512,333);const Y=y=>(1.53-y)*512,F=256;g.save();g.beginPath();g.rect(0,Y(1.12),512,333);g.rect(-80,Y(1.3),160,Y(1.12)-Y(1.3));g.rect(432,Y(1.3),160,Y(1.12)-Y(1.3));g.clip();graffSplats(g,512,333);g.restore();});gt.wrapS=T.RepeatWrapping;gt.offset.x=0.5;return{emissive:0xffffff,emissiveMap:gt,emissiveIntensity:0.35};})():S==='ny27'?(()=>{const gt=tex3(1024,666,g=>{g.scale(2,2);g.fillStyle='#000';g.fillRect(0,0,512,333);ny27Back(g,true,512,333,y=>(1.53-y)*512);});gt.wrapS=T.RepeatWrapping;gt.offset.x=0.5;return{emissive:0xffffff,emissiveMap:gt,emissiveIntensity:0.6,roughness:0.45,metalness:0.15};})():{})));tor.scale.z=0.68;
  if(S==='ny27'){const mp=M('#141416',{roughness:0.42,metalness:0.12}),mgS=M('#e6b422',{metalness:0.8,roughness:0.28,emissive:'#5a3c00',emissiveIntensity:0.35}),O=new T.Group();O.scale.z=0.68;G.add(O);
-  for(let y=0.97;y<1.47;y+=0.1){const IN=new T.Group();IN.rotation.y=-Math.PI/2;O.add(IN);const rg=add(new T.TorusGeometry(rad(y)*1.02,0.017,8,40,Math.PI*2-0.72),mp,0,y,0,IN);rg.rotation.x=Math.PI/2;rg.rotation.z=0.36;}
+  for(let y=0.97;y<1.47;y+=0.1)for(const th of[0.36,-1.56]){const IN=new T.Group();IN.rotation.y=-Math.PI/2;O.add(IN);const rg=add(new T.TorusGeometry(rad(y)*1.02,0.017,8,24,1.2),mp,0,y,0,IN);rg.rotation.x=Math.PI/2;rg.rotation.z=th;}
   const hm=add(new T.TorusGeometry(rad(0.9)*1.03,0.02,8,40),mgS,0,0.9,0,O);hm.rotation.x=Math.PI/2;
   const cl=add(new T.TorusGeometry(0.1,0.036,10,28),mp,0,1.52,0);cl.rotation.x=Math.PI/2+0.2;
   const mh=M('#3a3b40',{side:DS,roughness:0.85});const hr=add(new T.TorusGeometry(0.1,0.038,10,28),mh,0,1.49,-0.03);hr.rotation.x=Math.PI/2;hr.scale.set(1.1,0.85,1);
-  const hb=add(new T.SphereGeometry(0.12,20,12,0,Math.PI*2,0,Math.PI/2),mh,0,1.48,-0.12);hb.rotation.x=-1.9;hb.scale.set(1.05,1,0.7);
+  const hb=add(new T.SphereGeometry(0.12,20,12,0,Math.PI*2,0,Math.PI/2),mh,0,1.51,-0.1);hb.rotation.x=-1.9;hb.scale.set(0.95,0.75,0.55);
   for(const s2 of[-1,1]){add(new T.CylinderGeometry(0.006,0.006,0.13,6),M('#eeeeee'),s2*0.035,1.41,0.13);add(new T.CylinderGeometry(0.009,0.009,0.02,8),mgS,s2*0.035,1.335,0.132);}}
  if(HOOD.includes(S)){const hcol=S==='founder'?shade(sh.c,1.9):shade(sh.c,0.8),mh=M(hcol,{side:DS});
   const hr=add(new T.TorusGeometry(0.1,0.04,10,28),mh,0,1.5,-0.01);hr.rotation.x=Math.PI/2;hr.scale.set(1.1,0.85,1);
@@ -3016,7 +3016,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=113;
+window.DD_VER=114;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=109"></script>
