@@ -112,6 +112,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .playb:active{transform:translateY(4px);box-shadow:0 0 18px rgba(255,43,214,.6),0 2px 0 #8a1470}
 .pmode{font:800 12px Barlow,sans-serif;color:#ffd1f5;opacity:.85;margin:-2px 0 0}
 .evbtn{background:linear-gradient(90deg,#b3202a,#1f7a3a);box-shadow:0 0 16px rgba(255,77,109,.45)}
+.nybtn{background:linear-gradient(90deg,#0d0b2a,#2a1d6e 45%,#b8860b);box-shadow:0 0 16px rgba(245,197,66,.45)}
 .mus{position:absolute;right:12px;top:calc(64px + env(safe-area-inset-top));width:40px;height:40px;border-radius:50%;border:1px solid rgba(0,240,255,.5);background:rgba(10,12,30,.75);color:#fff;font-size:18px;z-index:2;box-shadow:0 0 10px rgba(0,240,255,.25);padding:0}
 .evdays{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:520px}
 .evd{background:var(--panel);border-radius:10px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;border:1px solid rgba(255,255,255,.08)}
@@ -182,6 +183,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">🎵 MÚSICA</h2><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
   <button class="season" id="mSeason"><span>🔥 TEMPORADA 1 · CIUDAD DE FUEGO</span><small id="mSeasonT"></small></button>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
+  <button class="season nybtn hidden" id="mNY"><span>🕛 EVENTO MEDIANOCHE 2027</span><small id="mNYT"></small></button>
   <div class="stage">
     <div class="side">
       <button class="nb" id="bPass" style="--nc:#c13bd6;font-size:9.5px;line-height:1.05;text-align:center;gap:2px;background:linear-gradient(160deg,rgba(193,59,214,.35),rgba(10,12,30,.85))"><i class="ic" style="font-size:21px">🔥</i>Pase de<br>Temporada<i class="dot hidden" id="dPass"></i></button>
@@ -543,6 +545,15 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <div class="evdays" id="evDays"></div>
   <button class="b" id="evLB"></button>
   <button class="b alt" id="bBackEv">VOLVER</button>
+</div>
+<div class="screen top hidden" id="nyev">
+  <h2 style="color:#ffd54a">🕛 EVENTO MEDIANOCHE 2027</h2>
+  <p class="sub" id="nyT"></p>
+  <canvas id="nyAv" width="300" height="380" style="width:150px;height:190px;margin:0 auto;display:block"></canvas>
+  <p class="note">Completa las misiones y gana el set Medianoche 2027 pieza por pieza. Al terminar el evento ya no se puede conseguir.</p>
+  <div class="ssec"><span>🎯 MISIONES DEL EVENTO</span></div>
+  <div class="list" id="nyMis"></div>
+  <button class="b alt" id="bBackNY">VOLVER</button>
 </div>
 <style>
 .shSec{display:contents}
@@ -1626,7 +1637,7 @@ function recordFx(d,prev){const fx=$('recFx');$('recD').textContent=d.toLocaleSt
  for(const o of fx.querySelectorAll('i'))o.remove();const C=['#ffd54a','#ff2bd6','#00f0ff','#39ff88','#ff7a1a','#ffffff'];for(let k=0;k<40;k++){const o=document.createElement('i');o.style.left=Math.random()*100+'%';o.style.background=C[k%6];o.style.animationDelay=(Math.random()*0.8)+'s';o.style.animationDuration=(1.8+Math.random()*1.4)+'s';fx.appendChild(o);}
  fx.classList.remove('on');void fx.offsetWidth;fx.classList.add('on');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,0.18,'triangle'),i*120));try{navigator.vibrate&&navigator.vibrate([60,40,60,40,120])}catch(e){}
  fx.onclick=()=>fx.classList.remove('on');clearTimeout(recordFx.h);recordFx.h=setTimeout(()=>fx.classList.remove('on'),3000);}
-function bank(extra=0){if(run.banked)return;run.banked=true;const d=Math.floor(run.dist);if(CSRV())coinOp({op:'run',dist:d,got:run.coins,prize:extra},r=>{if(r.capped)setTimeout(()=>showBanner('🪙 LLEGASTE AL LÍMITE DE MONEDAS DE HOY'),900);},null,true);else save.coins+=run.coins+extra;save.best=Math.max(save.best,d);gainXP(Math.floor(d/10));save.games++;if(EVT){save.ev.gifts+=run.gifts||0;save.ev.runs++;save.ev.dist+=d;if(mode==='room')save.ev.rooms++;}
+function bank(extra=0){if(run.banked)return;run.banked=true;const d=Math.floor(run.dist);if(CSRV())coinOp({op:'run',dist:d,got:run.coins,prize:extra},r=>{if(r.capped)setTimeout(()=>showBanner('🪙 LLEGASTE AL LÍMITE DE MONEDAS DE HOY'),900);},null,true);else save.coins+=run.coins+extra;save.best=Math.max(save.best,d);gainXP(Math.floor(d/10));save.games++;if(EVT){save.ev.gifts+=run.gifts||0;save.ev.runs++;save.ev.dist+=d;if(mode==='room')save.ev.rooms++;}try{if(nyOn()||save.creator){const N=NY();N.runs++;N.dist+=d;N.coins+=run.coins||0;if(mode==='room')N.rooms++;}}catch(e){}
  ensureWeek();save.week.best=Math.max(save.week.best,d);prog('runs');prog('dist1',d,true);addPassXP(Math.floor(d/3));persist();}
 
 /* ---------- dibujo ---------- */
@@ -1806,8 +1817,8 @@ function useBoard(){if(state==='play'&&run.charge>=1&&run.board<=0){run.board=bo
 $('ability').addEventListener('pointerdown',e=>{e.stopPropagation();useBoard()});
 
 /* ---------- pantallas ---------- */
-const screens=['menu','over','ad','lobby','intro','rover','ward','prof','miss','pass','buy','rank','mail','shop','lab','event','find'];
-function show(id){
+const screens=['menu','over','ad','lobby','intro','rover','ward','prof','miss','pass','buy','rank','mail','shop','lab','event','nyev','find'];
+function show(id){if(id==='menu')try{nyMenu()}catch(e){}
  for(const s of screens)$(s).classList.toggle('hidden',s!==id);
  const playing=id===null;$('ability').classList.toggle('hidden',!playing);$('hud').style.opacity=playing?1:0;
  $('lb').classList.toggle('hidden',!(playing&&mode==='room'));
@@ -2349,7 +2360,7 @@ function anioPic(g,w,h){const bg=g.createRadialGradient(w/2,h*0.42,0,w/2,h/2,w*0
  g.lineCap='round';g.strokeStyle='#ffd54a';g.lineWidth=w*0.045;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx,cy-R*0.62);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,w*0.025,0,7);g.fill();
  g.textAlign='center';g.textBaseline='middle';g.font=`${Math.round(h*0.14)}px Bungee,Impact,sans-serif`;g.fillStyle='#ffd54a';g.fillText('2027',w/2,h*0.8);g.textBaseline='alphabetic';
  const C=['#ff4fa3','#4fd1ff','#ffffff'];for(let i=0;i<9;i++){g.save();g.translate(w*0.15+r()*w*0.7,h*0.12+r()*h*0.7);g.rotate(r()*6.3);g.fillStyle=C[i%3];g.fillRect(-w*0.02,-w*0.007,w*0.04,w*0.014);g.restore();}}
-BANS.push({id:'anio',n:'Año Nuevo 2027',bn:anioBan()||'linear-gradient(180deg,#05041a,#1b1750)',req:'own',ev:'Evento Año Nuevo',soon:'31 dic'});
+BANS.push({id:'anio',n:'Año Nuevo 2027',bn:anioBan()||'linear-gradient(180deg,#05041a,#1b1750)',req:'own',ev:'Evento Año Nuevo',soon:new Date()<new Date(2026,11,31)?'31 dic':undefined});
 BANS.push({id:'valentin',n:'San Valentín',bn:'radial-gradient(circle at 25% 40%,#ff6b9a 0 9%,transparent 10%),radial-gradient(circle at 70% 60%,#ff2b6b 0 7%,transparent 8%),radial-gradient(circle at 85% 25%,#ffc1d6 0 4%,transparent 5%),linear-gradient(135deg,#3a0718,#c2185b)',req:'own',ev:'Evento San Valentín',soon:'Febrero'});
 {const S={navidad:{ev:'Evento Navidad'},pandilla:{inv:3},fenix:{el:1},escenario:{el:1}};for(const b of BANS)Object.assign(b,S[b.id]||{});}
 function lavaBan(){try{const W=480,H=220,c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d'),r=seeded('lava-ban');g.scale(2,2);
@@ -2436,7 +2447,7 @@ const PICS=[
  {id:'sakura',n:'Pionero',e:'🌸',bg:['#ffe0ea','#e0607e'],req:'pio'},
  {id:'fuegoel',n:'Fuego Élite',e:'☄️',bg:['#c13bd6','#9e1119'],req:'elite'},
  {id:'navidad',n:'Navidad',e:'🎄',bg:['#c0392b','#0f5a2e'],ev:'Evento Navidad'},
- {id:'anio',n:'Año Nuevo 2027',ev:'Evento Año Nuevo',soon:'31 dic',draw:(g,w,h)=>anioPic(g,w,h)},
+ {id:'anio',n:'Año Nuevo 2027',ev:'Evento Año Nuevo',soon:new Date()<new Date(2026,11,31)?'31 dic':undefined,draw:(g,w,h)=>anioPic(g,w,h)},
  {id:'campeon',n:'Campeón',e:'🏆',bg:['#ffd54a','#ff7a1a'],ev:'Top 1 semanal'},
  {id:'calavera',n:'Calavera de Fuego',e:'☠️',bg:['#ff7a1a','#2a0a05'],ps:1},
  {id:'boombox',n:'Boombox',e:'📻',bg:['#e6b422','#141414'],ps:2},
@@ -2861,6 +2872,23 @@ function renderEvent(){const E=save.ev,now=new Date(),end=now.getMonth()===11?ne
  for(const b of $('evMis').querySelectorAll('button[data-m]'))b.onclick=()=>{const i=+b.dataset.m,m=EV_MIS[i];if(E.mc.includes(i)||E[m.k]<m.x)return;E.gifts+=m.g;E.mc.push(i);persist();beep(1200,0.15,'triangle');renderEvent();};
 }
 $('mEvent').onclick=()=>{renderEvent();show('event');$('event').scrollTop=0;};$('bBackEv').onclick=()=>show('menu');
+/* ---------- Evento Medianoche 2027 (31 dic – 7 ene): misiones que dan el set pieza por pieza ---------- */
+function nyS(){return new Date(2026,11,31)}function nyE(){return new Date(2027,0,8)}
+function nyOn(){const n=new Date();return n>=nyS()&&n<nyE()}
+function NY(){return save.ny=Object.assign({runs:0,dist:0,coins:0,rooms:0,cl:[]},save.ny)}
+const NY_MIS=[{k:'runs',x:1,n:'Juega 1 carrera durante el evento',r:[{t:'item',id:'h_ny27'}]},{k:'dist',x:5000,n:'Corre 5,000 m en total',r:[{t:'item',id:'z_ny27'}]},{k:'coins',x:300,n:'Recoge 300 monedas en carreras',r:[{t:'item',id:'p_ny27'}]},{k:'rooms',x:3,n:'Juega 3 carreras en sala con amigos',r:[{t:'item',id:'c_ny27'}]},{k:'all',x:4,n:'Completa las 4 misiones anteriores',r:[{t:'item',id:'s_ny27'},{t:'ban',id:'anio'},{t:'pic',id:'anio'}]}];
+function nyVal(m){const N=NY();return m.k==='all'?N.cl.filter(i=>i<4).length:N[m.k]}
+function nyReady(){const N=NY();return NY_MIS.some((m,i)=>!N.cl.includes(i)&&nyVal(m)>=m.x)}
+function nyMenu(){const b=$('mNY');if(!b)return;const on=nyOn()||!!save.creator;b.classList.toggle('hidden',!on);if(!on)return;const N=NY(),n=new Date();$('mNYT').textContent=(nyReady()?'🎁 ¡Premio listo! · ':'')+(n<nyS()?'Empieza en '+untilTxt(nyS()-n):n<nyE()?N.cl.length+'/5 misiones':'Terminado');}
+function renderNY(){const N=NY(),n=new Date(),on=nyOn();
+ $('nyT').textContent='31 dic – 7 ene · '+(n<nyS()?'Empieza en '+untilTxt(nyS()-n)+(save.creator?' (vista previa del Creador)':''):n<nyE()?'Termina en '+untilTxt(nyE()-n):'Evento terminado');
+ try{const L=Object.assign(myLook(),{mask:'m_none'},suitLook(SUITS.find(x=>x.id==='ny27')));avatar($('nyAv'),L);}catch(e){}
+ $('nyMis').innerHTML=NY_MIS.map((m,i)=>{const v=Math.min(nyVal(m),m.x),got=N.cl.includes(i),can=v>=m.x&&(on||save.creator);return`<div class="mis${got?' done':''}"><div style="flex:1"><b>${esc(m.n)}</b><br><small>${v.toLocaleString('es')}/${m.x.toLocaleString('es')}</small><div class="rws" style="margin-top:4px">${m.r.map(rwChip).join('')}</div><div class="pbar"><i style="width:${v/m.x*100}%"></i></div></div>${got?'<span class="tag">✓ RECLAMADO</span>':`<button class="b" data-ny="${i}" ${can?'':'disabled'}>${can?'RECLAMAR':'🔒'}</button>`}</div>`}).join('');
+ for(const c of $('nyMis').querySelectorAll('.rwc[data-rt]'))c.onclick=()=>rewardPop(c.dataset.rt,c.dataset.rid);
+ for(const b of $('nyMis').querySelectorAll('button[data-ny]'))b.onclick=()=>{const i=+b.dataset.ny,m=NY_MIS[i];if(N.cl.includes(i)||nyVal(m)<m.x)return;for(const r of m.r)evGrant(r);N.cl.push(i);persist();beep(1568,0.2,'triangle');showBanner(i===4?'🕛 ¡SET MEDIANOCHE 2027 COMPLETO!':'🕛 ¡PREMIO DE AÑO NUEVO!');renderNY();};
+}
+$('mNY').onclick=()=>{renderNY();show('nyev');$('nyev').scrollTop=0;};$('bBackNY').onclick=()=>show('menu');
+
 /* ---------- tienda ---------- */
 const rarOf=p=>p<=150?'Común':p<=400?'Especial':'Épica';
 const catOf=id=>Object.keys(ITEMS).find(k=>ITEMS[k].some(i=>i.id===id));
@@ -2988,7 +3016,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=112;
+window.DD_VER=113;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=109"></script>
