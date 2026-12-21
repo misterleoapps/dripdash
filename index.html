@@ -655,6 +655,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <p class="sub" id="psEnd"></p>
   <div style="width:100%;max-width:520px"><b id="psLv"></b> <small id="psXp" style="color:#9aa0ad"></small><div class="pbar"><i id="psBar"></i></div></div>
   <button class="b elite" id="bElite">DESBLOQUEAR PASE ÉLITE · $4.99</button>
+  <button class="b hidden" id="bPassAll">🎁 RECLAMAR TODO</button>
   <button class="b alt" id="bLvDemo">+1 NIVEL (DEMO)</button>
   <p class="note">⭐ Los emotes, banners, imágenes de perfil y rastros de cada pase son exclusivos: cuando termina la temporada ya nadie los puede conseguir.</p>
   <div class="phead"><span>Nivel</span><span>Gratis</span><span>Élite</span></div>
@@ -2672,7 +2673,7 @@ function rwHtml(r,l,track,lv,pre){if(!r)return`<div class="rw${track==='e'?' el'
  const got=!pre&&(track==='f'?save.pass.cf:save.pass.ce).includes(l),open=!pre&&l<=lv&&(track==='f'||save.pass.elite);
  const lab=rwLabel(r);if(lab===null)return'';
  return`<div class="rw${track==='e'?' el':''}">${lab}${got?'<span class="lock">✓ Reclamado</span>':open?`<button data-l="${l}" data-t="${track}">Reclamar</button>`:`<span class="lock">${pre?'Próximamente':track==='e'&&!save.pass.elite?'🔒 Élite':'🔒 Nivel '+l}</span>`}</div>`}
-function renderPass(){ensurePass();const lv=passLv(),now=new Date(),end=new Date(now.getFullYear(),now.getMonth()+1,1);
+function renderPass(){ensurePass();if(paBusy)return;updPassAll();const lv=passLv(),now=new Date(),end=new Date(now.getFullYear(),now.getMonth()+1,1);
  $('psEnd').textContent='La temporada termina en '+untilTxt(end-now);
  $('psLv').textContent='Nivel '+lv+' de '+PMAX;$('psXp').textContent=lv>=PMAX?'¡Pase completo!':`${save.pass.xp%PSTEP} / ${PSTEP} XP para el nivel ${lv+1}`;
  $('psBar').style.width=(lv>=PMAX?100:(save.pass.xp%PSTEP)/PSTEP*100)+'%';
@@ -2684,12 +2685,28 @@ function renderPass(){ensurePass();const lv=passLv(),now=new Date(),end=new Date
  if(pre){$('psEnd').textContent='Empieza cuando termine Ciudad de Fuego · Puedes probarte la ropa en el Vestidor';$('psLv').textContent='Temporada 2 · Estilo hip hop';$('psXp').textContent='';$('psBar').style.width='0%';}
  let h='';for(let l=1;l<=PMAX;l++)h+=`<div class="prow"><div class="lv${!pre&&l<=lv?' ok':''}">${l}</div>${rwHtml(Fs[l],l,'f',lv,pre)}${rwHtml(Es[l],l,'e',lv,pre)}</div>`;
  $('psList').innerHTML=h;drawThumbs($('psList'));for(const cv of $('psList').querySelectorAll('canvas[data-pc]'))drawIcon(cv.getContext('2d'),cv.width,cv.height,PICS.find(p=>p.id===cv.dataset.pc));
- for(const b of $('psList').querySelectorAll('button'))b.onclick=()=>{const l=+b.dataset.l,t=b.dataset.t,r=(t==='f'?FREE:ELITE)[l];
+ for(const b of $('psList').querySelectorAll('button'))b.onclick=()=>{const l=+b.dataset.l,t=b.dataset.t,r=(t==='f'?FREE:ELITE)[l];if(paBusy)return;
   const K={i:'owned',e:'ownedEmotes',t:'ownedTrails',b:'ownedBans',pic:'ownedPics'};
   if(r[0]==='c'&&CSRV()){coinOp({op:'pass',t,l,s:save.pass.season},()=>{const cl=t==='f'?save.pass.cf:save.pass.ce;if(!cl.includes(l))cl.push(l);beep(1200,0.15,'triangle');renderPass();});return;}
   if(r[0]==='c')save.coins+=r[1];else{const a=save[K[r[0]]]=save[K[r[0]]]||[];if(!a.includes(r[1]))a.push(r[1]);}
   (t==='f'?save.pass.cf:save.pass.ce).push(l);persist();beep(1200,0.15,'triangle');if(r[0]!=='c')showBanner({i:'NUEVA ROPA EN EL VESTIDOR',e:'NUEVO EMOTE EN EL VESTIDOR',t:'NUEVO RASTRO EN EL VESTIDOR',b:'NUEVO BANNER EN TU PERFIL',pic:'NUEVA IMAGEN DE PERFIL'}[r[0]]);renderPass()};
 }
+// 🎁 Reclamar todo: los premios de monedas se piden al servidor uno por uno; si se corta el internet, lo que falta queda para después
+let paBusy=false;
+function passPend(){ensurePass();const lv=passLv(),L=[];for(let l=1;l<=lv;l++){if(FREE[l]&&!save.pass.cf.includes(l))L.push(['f',l]);if(save.pass.elite&&ELITE[l]&&!save.pass.ce.includes(l))L.push(['e',l]);}return L}
+function updPassAll(){const b=$('bPassAll');if(!b||paBusy)return;const n=passPend().length;b.classList.toggle('hidden',psView===1||n<2);b.disabled=false;b.textContent='🎁 RECLAMAR TODO ('+n+')';}
+async function claimPassAll(){if(paBusy||cBusy)return;const L=passPend();if(!L.length)return;paBusy=true;cBusy=1;const b=$('bPassAll');b.disabled=true;
+ const K={i:'owned',e:'ownedEmotes',t:'ownedTrails',b:'ownedBans',pic:'ownedPics'};let n=0,coins=0,err=null;
+ try{for(const[t,l]of L){const w=(t==='f'?FREE:ELITE)[l],cl=t==='f'?save.pass.cf:save.pass.ce;b.textContent='⏳ RECLAMANDO '+(n+1)+' DE '+L.length+'…';
+  if(cl.includes(l)){n++;continue;}
+  if(w[0]==='c'&&CSRV()){try{await window.DDEco.call({op:'pass',t,l,s:save.pass.season});coins+=w[1];}catch(e){if(!(e&&e.message==='Ya reclamaste este premio'))throw e;}}
+  else if(w[0]==='c'){save.coins+=w[1];coins+=w[1];}
+  else{const a=save[K[w[0]]]=save[K[w[0]]]||[];if(!a.includes(w[1]))a.push(w[1]);}
+  if(!cl.includes(l))cl.push(l);n++;persist();}}catch(e){err=e;}
+ paBusy=false;cBusy=0;persist();ecoRefresh();renderPass();
+ if(n){beep(1200,0.15,'triangle');setTimeout(()=>beep(1568,0.2,'triangle'),120);showBanner('🎁 ¡'+n+' PREMIOS RECLAMADOS!'+(coins?' +🪙'+coins.toLocaleString('es'):''));}
+ if(err)ecoErr({message:(n?'Reclamaste '+n+' de '+L.length+'. ':'')+(err.message||'Error')+' Lo que falta sigue ahí: toca Reclamar todo otra vez.'});}
+$('bPassAll').onclick=claimPassAll;
 $('bPass').onclick=()=>{psView=0;renderPass();show('pass')};$('mSeason').onclick=$('bPass').onclick;
 for(const b of $('psTabs').querySelectorAll('button'))b.onclick=()=>{psView=+b.dataset.s;renderPass()};$('bBackPs').onclick=()=>show('menu');
 const DEMO_OK=()=>!SRV||!!save.creator; // pagos y niveles de prueba: solo en la demo o para el Creador
@@ -3053,7 +3070,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=133;
+window.DD_VER=134;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=132"></script>
