@@ -525,12 +525,29 @@ async function testerCheck(uid) {
   } catch (e) { return 0; }
 }
 // 🎟️ Regalo de la beta: el servidor deja el Pase Élite en el buzón de los 17 (una sola vez por cuenta)
+let betaErr = "";
 async function betaGift(uid) {
-  const fk = "dd_beta1_" + uid, f = getFlag(fk);
-  if (window.DD_ADMIN || f === "1" || f === dayId()) return;
-  try { const r = await window.DDEco.call({ op: "beta" }); if (r && "beta" in r) setFlag(fk, r.beta ? "1" : dayId()); }
-  catch (e) { console.warn("[DripDash] regalo beta:", e.message || e); }
+  const fk = "dd_beta2_" + uid;
+  if (!uid || getFlag(fk) === "1") return;
+  try {
+    const r = await window.DDEco.call({ op: "beta" });
+    if (!r || !("beta" in r)) throw new Error("el servidor no respondió");
+    betaErr = "";
+    if (r.beta) setFlag(fk, "1");
+    if (window.DD_ADMIN && !getFlag("dd_betaok")) { setFlag("dd_betaok", "1"); cloudToast("🎟️ Servidor listo: el regalo de la beta está activo"); }
+  } catch (e) {
+    const m = String(e.message || e); console.warn("[DripDash] regalo beta:", m);
+    if (window.DD_ADMIN) cloudToast("⚠️ Regalo de la beta: " + (m === "Operación inválida" ? "falta publicar (Deploy) el Worker nuevo" : m), true);
+    else if (m !== betaErr && window.DDLogErr) window.DDLogErr("Regalo beta: " + m);
+    betaErr = m;
+  }
 }
+// Al abrir el Buzón se vuelve a buscar (máximo cada 15 s): así un corte de internet al entrar no te deja sin tu regalo
+let mailAt = 0;
+window.DDMail = async () => {
+  if (!curUid || !synced || Date.now() - mailAt < 15000) return;
+  mailAt = Date.now(); await betaGift(curUid); await checkMail();
+};
 async function ensureSetup(uid) {
   const G = window.DDG; if (!G) return;
   const ref = doc(db, "users", uid);
@@ -757,6 +774,7 @@ async function loadRank() {
   // 3) Plan B (si el servidor falla): leer el ranking directo como antes
   try {
     const q = await waitMax(getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200))), 9000);
+    if (q.empty && q.metadata && q.metadata.fromCache) throw new Error("sin conexión");   // sin red, Firebase devuelve una lista vacía sin avisar
     useList(q.docs.map(d => { const x = d.data(); return { id: d.id, n: x.name, s: x.score, f: x.f, reg: x.reg, u: x.pid, cr: x.cr, v: x.v }; })); return;
   } catch (e) { bad("C", e); }
   if (old) { useList(old); return; }                   // mejor una lista de hace rato que ninguna

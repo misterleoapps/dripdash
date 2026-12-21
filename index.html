@@ -2793,7 +2793,7 @@ $('maSend').onclick=()=>{const to=$('maTo').value,uid=$('maId').value.replace(/\
  if(c>0)rw.push({t:'coins',v:c});{const gm=Math.max(0,Math.min(100000,parseInt($('maG').value,10)||0));if(gm>0)rw.push({t:'gems',v:gm});}if(sel){const[tt,id]=sel.split(':');if(tt==='suit'){const su=SUITS.find(x=>x.id===id);if(su)for(const it of su.items)rw.push({t:'item',id:it});}else rw.push({t:tt,id});}
  save.mail.unshift({id:Date.now(),from:$('maF').value==='t'?'Equipo Drip Dash':'👑 Mister Leo · Creador',title:t,body:bd,rewards:rw,date:new Date().toLocaleDateString('es',{day:'numeric',month:'short'})});persist();
  $('maT').value='';$('maB').value='';beep(988,0.1,'triangle');renderMail();$('mail').scrollTop=0;showBanner('📤 ENVIADO');};
-$('bMail').onclick=()=>{renderMail();show('mail');$('mail').scrollTop=0;};$('bBackMail').onclick=()=>show('menu');$('bMail2').onclick=$('bMail').onclick;
+$('bMail').onclick=()=>{renderMail();show('mail');$('mail').scrollTop=0;try{window.DDMail&&window.DDMail()}catch(e){}};$('bBackMail').onclick=()=>show('menu');$('bMail2').onclick=$('bMail').onclick;
 /* ---------- buscar jugador ---------- */
 let fdFrom='menu',fdAvL=null;
 {const fl=now=>{requestAnimationFrame(fl);if(!fdAvL||$('find').classList.contains('hidden'))return;const cv=$('fdAv');if(!cv)return;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.35;g.clearRect(0,0,cv.width,cv.height);g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(cv.width/2,cv.height-u*0.12,0.4*u,0.07*u,0,0,7);g.fill();if(init3D())drawFront(g,cv.width/2,cv.height-u*0.12,u,fdAvL,t*0.6,{idle:t});else avatar(cv,fdAvL);};requestAnimationFrame(fl);}
@@ -3044,8 +3044,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=130;
+window.DD_VER=131;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=130"></script>
+<script type="module" src="dd-firebase.js?v=131"></script>
 </body></html>
