@@ -778,7 +778,11 @@ if(!save.v4){save.v4=1;if(save.creator){save.look.shirt='s_creator';save.look.ch
 for(const k of['shirt','pants','shoes','hat','chain','mask']){const it=ITEMS[k].find(i=>i.id===save.look[k]);if(!it||!owns(it))save.look[k]=ITEMS[k][0].id;}
 const myLook=()=>Object.assign({},save.look,{pio:save.pioMonths,emote:save.emote&&ownE(save.emote)?save.emote:'e_none',trail:save.trail&&ownT(save.trail)?save.trail:'t_none'});
 save.pass=Object.assign({season:'',xp:0,elite:false,cf:[],ce:[]},save.pass);save.week=Object.assign({id:'',best:0},save.week);save.region=save.region||'Estados Unidos';
-const boardDur=()=>2+save.board*0.7,boardCost=()=>save.board>=5?0:200*save.board;
+// Patineta nueva: dura más pero aguanta UN choque. Empieza sola con la semana del 21 dic 2026, 00:00 de California
+// (el Creador la puede probar antes). BOARD_CD = segundos de recarga
+const BOARD2_AT=Date.UTC(2026,11,21,8),BOARD_CD=20;
+const board2=()=>!SRV||!!window.DD_ADMIN||realNow()>=BOARD2_AT;
+const boardDur=()=>board2()?6.5+save.board*1.5:2+save.board*0.7,boardCost=()=>save.board>=5?0:200*save.board;
 
 let AC=null;function beep(fr,d=0.07,type='square',v=0.05){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=fr;g.gain.value=v;g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 
@@ -1562,7 +1566,7 @@ function animAvatar(cv,L,o,dur,done){
 /* ---------- estado ---------- */
 let state='menu',mode='solo',run,zoneIdx=0,room=null;
 const blds=Array.from({length:30},(_,i)=>({w:0.6+((i*37)%7)/7,h:0.35+((i*53)%11)/11*0.65}));
-function newRun(){setLanes(mode==='room'?4:3);run={dist:0,u:0,speed:15,coins:0,objs:[],spawn:30,lane:NL===4?0.5:0,x:NL===4?0.5*LANE:0,y:0,vy:0,slide:0,board:0,charge:0.5,revived:false,t:0,banked:false,lbT:0,lastAlone:false,trail:[],tt:0,gifts:0};zoneIdx=0;}
+function newRun(){setLanes(mode==='room'?4:3);run={dist:0,u:0,speed:15,coins:0,objs:[],spawn:30,lane:NL===4?0.5:0,x:NL===4?0.5*LANE:0,y:0,vy:0,slide:0,board:0,boardMax:1,safe:0,b2:board2(),charge:0.5,revived:false,t:0,banked:false,lbT:0,lastAlone:false,trail:[],tt:0,gifts:0};zoneIdx=0;}
 newRun();
 
 function spawnRow(z){
@@ -1583,7 +1587,8 @@ function update(dt){
  run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);
  if(run.y>0||run.vy>0){run.vy-=32*dt;run.y+=run.vy*dt;if(run.y<=0){run.y=0;run.vy=0}}
  if(run.slide>0)run.slide-=dt;
- if(run.board>0)run.board-=dt;else run.charge=Math.min(1,run.charge+dt/12);
+ if(run.safe>0)run.safe-=dt;
+ if(run.board>0)run.board-=dt;else run.charge=Math.min(1,run.charge+dt/(run.b2?BOARD_CD:12));
  if(mode==='room')updateBots(dt);
  updTrail(dt,dz);
  const pl=Math.round(run.x/LANE-LOFF)+LOFF;
@@ -1592,14 +1597,15 @@ function update(dt){
   if(o.dead||Math.abs(o.z)>0.6||o.lane!==pl)continue;
   if(o.type==='coin'){o.dead=true;run.coins++;beep(988,0.05);prog('coins')}
   else if(o.type==='gift'){o.dead=true;run.gifts=(run.gifts||0)+1;beep(1318,0.06,'triangle');}
-  else if(run.board<=0){
+  else if((run.board<=0||run.b2)&&run.safe<=0){
    const hit=o.type==='car'||(o.type==='barrier'&&run.y<0.8)||(o.type==='beam'&&run.slide<=0);
+   if(hit&&run.board>0){run.board=0;run.safe=1.5;o.dead=true;showBanner('💥 ¡PATINETA ROTA!');beep(170,0.25,'sawtooth',0.07);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}continue;}
    if(hit){die();return}
   }
  }
  run.objs=run.objs.filter(o=>o.z>-1.5&&!o.dead);
  {const dv=Math.floor(run.dist),pb=save.best||0,up=pb>0&&dv>pb;$('hDv').textContent=dv+' m';const t=pb<=0?'':up?'🔥 ¡NUEVO RÉCORD!':'🏆 Récord: '+pb.toLocaleString('es')+' m';if(run.hbT!==t){run.hbT=t;$('hBest').textContent=t;$('hDist').classList.toggle('rec',up);if(up&&!run.recShown){run.recShown=true;showBanner('🔥 ¡SUPERASTE TU RÉCORD!');beep(1047,0.15,'triangle');}}}$('hCoins').textContent='🪙 '+run.coins;$('hGifts').textContent='🎁 '+(run.gifts||0);
- const a=$('ability');a.style.background=`conic-gradient(var(--acc) ${run.board>0?100:run.charge*100}%,rgba(255,255,255,.12) 0%)`;a.classList.toggle('ready',run.charge>=1&&run.board<=0);
+ const a=$('ability');a.style.background=`conic-gradient(var(--acc) ${run.board>0?(run.b2?Math.max(0,run.board/run.boardMax*100):100):run.charge*100}%,rgba(255,255,255,.12) 0%)`;a.classList.toggle('ready',run.charge>=1&&run.board<=0);
 }
 function updateBots(dt){
  if(room.online){let alive=0;for(const b of room.players){if(b.me||b.dead)continue;b.dist+=run.speed*0.5*dt;if(b.td!=null&&b.dist>b.td+run.speed*0.6)b.dist=b.td+run.speed*0.6;b.x+=(b.lane*LANE-b.x)*Math.min(1,dt*10);alive++;}if(alive===0&&!run.lastAlone&&room.players.length>1){run.lastAlone=true;showBanner('¡Eres el último en pie!');}run.lbT-=dt;if(run.lbT<=0){run.lbT=0.25;renderLB();}return;}
@@ -1782,7 +1788,8 @@ function drawTrail(k){for(const p of run.trail){if(p.k!==k)continue;const[x,y,s]
 function drawPlayer(){
  const[gx,gy,s]=P(run.x,0,0),[px,py]=P(run.x,run.y,0);
  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(gx,gy,0.45*s*(1-Math.min(run.y,1.6)*0.25),0.12*s,0,0,7);ctx.fill();
- drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.slide>0&&run.y===0&&run.board<=0,myLook(),run.board>0);
+ if(run.safe>0)ctx.globalAlpha=Math.floor(run.safe*10)%2?0.35:0.9;
+ drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.slide>0&&run.y===0&&(run.board<=0||run.b2),myLook(),run.board>0);ctx.globalAlpha=1;
  if(run.board>0){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.lineCap='round';for(let i=0;i<4;i++){const yy=py-(0.25+i*0.35)*s,xo=(0.42+((run.u*2+i*0.37)%1)*0.18)*s;for(const sx of[-1,1]){ctx.beginPath();ctx.moveTo(px+sx*xo,yy);ctx.lineTo(px+sx*xo,yy+0.22*s);ctx.stroke();}}}
 }
 function draw(){
@@ -1815,7 +1822,7 @@ cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;fired=false});
 cv.addEventListener('pointermove',e=>{if(fired)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.hypot(dx,dy)<28)return;fired=true;if(Math.abs(dx)>Math.abs(dy))act(dx>0?'right':'left');else act(dy<0?'up':'down');});
 cv.addEventListener('pointerup',()=>{fired=true});
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'up'}[e.key];if(k){e.preventDefault();act(k)}if(e.key==='Shift')useBoard();});
-function useBoard(){if(state==='play'&&run.charge>=1&&run.board<=0){run.board=boardDur();run.charge=0;prog('board');beep(260,0.25,'triangle',0.06);showBanner('¡PATINETA!')}}
+function useBoard(){if(state==='play'&&run.charge>=1&&run.board<=0){run.board=run.boardMax=run.b2?6.5+save.board*1.5:2+save.board*0.7;run.charge=0;prog('board');beep(260,0.25,'triangle',0.06);showBanner('¡PATINETA!')}}
 $('ability').addEventListener('pointerdown',e=>{e.stopPropagation();useBoard()});
 
 /* ---------- pantallas ---------- */
@@ -1869,7 +1876,7 @@ $('mAv').onclick=()=>{const L=myLook();if(L.emote==='e_none'&&L.trail==='t_none'
 $('bRetry').onclick=()=>{bank();startSolo()};
 $('bMenu1').onclick=()=>{bank();toMenu()};
 function toMenu(){mode='solo';newRun();state='menu';show('menu')}
-$('bRevive').onclick=()=>ddRewarded(()=>{run.revived=true;run.objs=run.objs.filter(o=>o.z>14);run.board=2;run.y=0;run.vy=0;state='play';show(null);showBanner('¡DE VUELTA!')},'over');
+$('bRevive').onclick=()=>ddRewarded(()=>{run.revived=true;run.objs=run.objs.filter(o=>o.z>14);if(run.b2)run.safe=2.5;else run.board=2;run.y=0;run.vy=0;state='play';show(null);showBanner('¡DE VUELTA!')},'over');
 
 /* ---------- sala ---------- */
 const BOTN=['ShadowFF','Valeria_07','ElTigre','Luna_Star','DarkKing','Camila.rx','ZeroX','Andres19','NenaPro','Rayo_MX','Kira','Santi_GG'];
@@ -1989,7 +1996,7 @@ function renderWard(){
   for(const b of wb.querySelectorAll('[data-tr]'))b.onclick=()=>{const su=SUITS[+b.dataset.tr];if(tri(su))wPrev={};else wPrev=su.full?suitLook(su):Object.fromEntries(su.items.map(id=>[catOf(id),id]));renderWard();};
   for(const b of wb.querySelectorAll('[data-shop]'))b.onclick=()=>{shTab='traje';renderShop();show('shop');$('shop').scrollTop=0;};
  }else if(tab==='extra'){
-  wb.innerHTML=`<div class="row"><div><b>🛹 Patineta</b><br><small>Nivel ${save.board}/5 · dura ${boardDur().toFixed(1)} s</small></div><button class="b" id="bBoard" ${save.board>=5?'disabled':''}>${save.board>=5?'MÁXIMO':'🪙 '+boardCost()}</button></div>
+  wb.innerHTML=`<div class="row"><div><b>🛹 Patineta</b><br><small>Nivel ${save.board}/5 · dura ${boardDur().toFixed(1)} s${board2()?' · aguanta 1 choque':''}</small></div><button class="b" id="bBoard" ${save.board>=5?'disabled':''}>${save.board>=5?'MÁXIMO':'🪙 '+boardCost()}</button></div>
   <div class="row"><div><b><i class="rg">💎</i> Gemas Rojas</b><br><small>Se compran en la Tienda con dinero real · Tienes ${save.gems||0}</small></div><button class="b alt" id="bGoShop">IR A LA TIENDA</button></div>
   <div class="row"><div><b>Premios sin anuncios</b><br><small>Recibe los premios de los anuncios sin verlos · pago único (app final)</small></div><button class="b alt" disabled>$2.99</button></div>`;
   $('bGoShop').onclick=()=>{renderShop();show('shop');$('shop').scrollTop=0;};const bb=$('bBoard');bb.onclick=()=>{if(CSRV()){if(save.board>=5)return;if(save.coins<boardCost()){bb.textContent='Faltan '+(boardCost()-save.coins);beep(150,0.12);return}coinOp({op:'board',cur:save.board},()=>{beep(1200,0.15,'triangle');renderWard();},'⏳ COMPRANDO…');return;}if(save.coins>=boardCost()){save.coins-=boardCost();save.board++;persist();beep(1200,0.15,'triangle');renderWard()}else{bb.textContent='Faltan '+(boardCost()-save.coins);beep(150,0.12)}};
@@ -3046,7 +3053,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=132;
+window.DD_VER=133;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=132"></script>
