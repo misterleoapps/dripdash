@@ -2888,7 +2888,7 @@ function renderEvent(){const E=save.ev,now=new Date(),end=now.getMonth()===11?ne
  const canL=E.lastLogin!==td&&E.login<7;
  $('evDays').innerHTML=EV_LOGIN.map((d,i)=>`<div class="evd ${i<E.login?'got':i===E.login&&canL?'now':''}"><small>Día ${i+1}</small><b>${d.g?'🎁 '+d.g:'🪙 '+d.c}</b><small>${i<E.login?'✓':i===E.login&&canL?'HOY':'🔒'}</small></div>`).join('');
  const lb=$('evLB');lb.textContent=canL?'🎁 RECLAMAR DÍA '+(E.login+1):E.login>=7?'✓ COMPLETADO':'Vuelve mañana';lb.disabled=!canL;
- lb.onclick=()=>{if(!canL)return;const d=EV_LOGIN[E.login];if(!d.g&&CSRV()){coinOp({op:'evlogin',n:E.login},()=>{E.login++;E.lastLogin=td;beep(1200,0.15,'triangle');showBanner('🎁 ¡PREMIO DIARIO!');renderEvent();});return;}if(d.g)E.gifts+=d.g;else save.coins+=d.c;E.login++;E.lastLogin=td;persist();beep(1200,0.15,'triangle');showBanner('🎁 ¡PREMIO DIARIO!');renderEvent();};
+ lb.onclick=()=>{if(!canL)return;const d=EV_LOGIN[E.login];if(!d.g&&CSRV()){coinOp({op:'evlogin',n:E.login},r=>{E.login++;if(r&&r.already){renderEvent();return;}E.lastLogin=td;beep(1200,0.15,'triangle');showBanner('🎁 ¡PREMIO DIARIO!');renderEvent();});return;}if(d.g)E.gifts+=d.g;else save.coins+=d.c;E.login++;E.lastLogin=td;persist();beep(1200,0.15,'triangle');showBanner('🎁 ¡PREMIO DIARIO!');renderEvent();};
  for(const b of $('evTrack').querySelectorAll('button[data-t]'))b.onclick=()=>{const i=+b.dataset.t,[need,r]=EV_TRACK[i];if(E.gifts<need||E.cl.includes(i))return;if(r.t==='coins'&&CSRV()){coinOp({op:'evtrack',i},()=>{E.cl.push(i);beep(1568,0.2,'triangle');showBanner('¡PREMIO DE NAVIDAD!');renderEvent();});return;}evGrant(r);E.cl.push(i);persist();beep(1568,0.2,'triangle');showBanner('¡PREMIO DE NAVIDAD!');renderEvent();};
  for(const b of $('evMis').querySelectorAll('button[data-m]'))b.onclick=()=>{const i=+b.dataset.m,m=EV_MIS[i];if(E.mc.includes(i)||E[m.k]<m.x)return;E.gifts+=m.g;E.mc.push(i);persist();beep(1200,0.15,'triangle');renderEvent();};
 }
@@ -2928,7 +2928,10 @@ function ecoRefresh(){try{if($('mGems'))$('mGems').textContent=save.gems||0;if($
 function ecoErr(e){beep(150,0.12);ask(`<b>No se pudo completar</b><p>${esc((e&&e.message)||'Error')}</p>`,'ENTENDIDO',null);}
 function gemBuy(spec,price,local){if(SRV&&window.DDEco){showBanner('⏳ COMPRANDO…');window.DDEco.call(Object.assign({op:'buy'},spec)).then(()=>{local();persist();beep(1200,0.15,'triangle');showBanner('¡COMPRADO!');ecoRefresh();}).catch(ecoErr);return;}save.gems=(save.gems||0)-price;local();persist();}
 const CSRV=()=>!!(SRV&&window.DDEco&&save.coinSrv);let cBusy=0;
-function coinOp(body,ok,busy,quiet){if(cBusy&&!quiet)return;if(!quiet)cBusy=1;if(busy)showBanner(busy);window.DDEco.call(body).then(r=>{if(ok)ok(r||{});persist();ecoRefresh();}).catch(e=>{if(!quiet)ecoErr(e);else console.warn('[DripDash] monedas:',e&&e.message);}).finally(()=>{if(!quiet)cBusy=0;});}
+function coinOp(body,ok,busy,quiet){if(cBusy&&!quiet)return;if(!quiet)cBusy=1;if(busy)showBanner(busy);window.DDEco.call(body).then(r=>{if(ok)ok(r||{});persist();ecoRefresh();}).catch(e=>{
+  // El servidor ya había pagado este premio pero la respuesta no llegó (se cortó el internet): se marca como reclamado y listo
+  if(ok&&e&&e.message==='Ya reclamaste este premio'){ok({already:true});persist();ecoRefresh();showBanner('✓ ESTE PREMIO YA ESTABA SUMADO');return window.DDEco.call({op:'wallet'}).then(ecoRefresh).catch(()=>{});}
+  if(!quiet)ecoErr(e);else console.warn('[DripDash] monedas:',e&&e.message);}).finally(()=>{if(!quiet)cBusy=0;});}
 function coinBuy(spec,price,local){coinOp(Object.assign({op:'cbuy'},spec),()=>{local();beep(1200,0.15,'triangle');showBanner('¡COMPRADO!');},'⏳ COMPRANDO…');}
 function payGems(price,name,fn,spec){const gm=save.gems||0;ask(`<b>¿Comprar ${esc(name)}?</b><p>Precio: <i class="rg">💎</i> ${price} Gemas Rojas</p><p class="note">Tienes <i class="rg">💎</i> ${gm}</p>`,'COMPRAR',()=>{if(gm<price){beep(150,0.12);ask(`<b>Te faltan <i class="rg">💎</i> ${price-gm} Gemas Rojas</b><p>Consíguelas en la sección Gemas Rojas de la tienda.</p>`,'VER GEMAS',()=>{shopTab('gem')});return}if(SRV&&window.DDEco){if(!spec){ecoErr({message:'Este artículo todavía no se puede comprar'});return}gemBuy(spec,price,fn);return}save.gems=gm-price;fn();persist();beep(1200,0.15,'triangle');showBanner('¡COMPRADO!');renderShop();});}
 function bundlePrev(i){const bu=BUNDLES[i],its=bu.items.map(byId).filter(Boolean),miss=its.filter(it=>!owns(it)),pr=Math.round(miss.reduce((s,it)=>s+it.p,0)*0.7/10)*10,L=myLook();for(const it of its)L[catOf(it.id)]=it.id;const cv=$('rPopCv');$('rPopBan').classList.add('hidden');cv.classList.remove('hidden');rPopS={L};
@@ -3038,7 +3041,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=127;
+window.DD_VER=128;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=127"></script>
