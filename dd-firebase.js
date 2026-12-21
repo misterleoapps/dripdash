@@ -684,6 +684,18 @@ function lbFields(sv) {
     f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
     pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, v: !!sv.influencer, updatedAt: serverTimestamp() };
 }
+// Lo que se ve junto al puntaje (nombre, V dorada de influencer, ★ de Fundador, país)
+const lbTag = x => JSON.stringify([x.name || "", !!x.v, x.f | 0, x.reg || ""]);
+// Si eso cambió después de tu récord (p. ej. te aprobaron como influencer), se actualiza sin esperar a que lo superes
+async function lbRefreshTag(uid, st) {
+  if (window.DD_ADMIN || !st || st.uid !== uid || !(st.score > 0) || !st.runAt) return;
+  const f = lbFields(window.DDG ? window.DDG.save : {}), tag = lbTag(f);
+  if (st.tag === tag || st.tagBad === tag) return;
+  const wait = st.runAt + st.score * MS_PER_M - srvNow();
+  if (wait > 0) { scoreLater(wait + 2000); return; }   // las reglas piden el mismo tiempo que para un récord
+  try { await setDoc(doc(db, "leaderboard", st.w, "scores", uid), { ...f, score: st.score }, { merge: true }); st.tag = tag; }
+  catch (e) { st.tagBad = tag; console.warn("[DripDash] insignia del ranking:", e.code || e); }
+}
 // Deja listo el documento de la semana. Primero se LEE: actualizar uno que no existe da
 // "permission-denied" (no "not-found") y así los jugadores nuevos nunca entraban al ranking.
 async function lbEnsure(wid) {
@@ -692,10 +704,11 @@ async function lbEnsure(wid) {
   const ref = doc(db, "leaderboard", wid, "scores", uid), sn = await getDoc(ref);
   if (sn.exists()) {
     const x = sn.data();
-    lb = { uid, w: wid, score: x.score | 0, runAt: x.runAt && x.runAt.toMillis ? x.runAt.toMillis() : 0 };
+    lb = { uid, w: wid, score: x.score | 0, runAt: x.runAt && x.runAt.toMillis ? x.runAt.toMillis() : 0, tag: lbTag(x) };
   } else {
-    await setDoc(ref, { ...lbFields(window.DDG ? window.DDG.save : {}), score: 0, runAt: serverTimestamp() });
-    lb = { uid, w: wid, score: 0, runAt: srvNow(), fresh: true };
+    const f = lbFields(window.DDG ? window.DDG.save : {});
+    await setDoc(ref, { ...f, score: 0, runAt: serverTimestamp() });
+    lb = { uid, w: wid, score: 0, runAt: srvNow(), fresh: true, tag: lbTag(f) };
   }
   return lb;
 }
@@ -721,7 +734,8 @@ function pushScore() {
 }
 window.DDScore = pushScore;                            // el juego lo llama al terminar cada carrera
 async function pushScoreInner() {
-  if (!curUid || !window.DDWeek || !scorePending()) return;
+  if (!curUid || !window.DDWeek) return;
+  if (!scorePending()) { if (lb && lb.w === window.DDWeek().id) await lbRefreshTag(curUid, lb); return; }
   await adminReady;
   const uid = curUid, w = window.DDWeek(), best = Math.floor(w.best || 0);
   if (!w.id) return;
@@ -729,7 +743,7 @@ async function pushScoreInner() {
     if (!window.DD_ADMIN) {
       const st = await lbEnsure(w.id);
       if (uid !== curUid) return;
-      if (st.score >= best) { sentWeek = w.id; sentBest = st.score; return; }
+      if (st.score >= best) { sentWeek = w.id; sentBest = st.score; await lbRefreshTag(uid, st); return; }
       const wait = st.runAt + best * MS_PER_M - srvNow();
       if (st.runAt && wait > 0) { scoreLater(wait + 2000); return; }   // todavía no lo aceptan: se sube solo más tarde
       if (!st.runAt) {
@@ -737,9 +751,10 @@ async function pushScoreInner() {
         st.runAt = srvNow(); scoreLater(best * MS_PER_M + 2000); return;
       }
     }
-    await setDoc(doc(db, "leaderboard", w.id, "scores", uid), { ...lbFields(window.DDG ? window.DDG.save : {}), score: best }, { merge: true });
+    const f = lbFields(window.DDG ? window.DDG.save : {});
+    await setDoc(doc(db, "leaderboard", w.id, "scores", uid), { ...f, score: best }, { merge: true });
     if (uid !== curUid) return;
-    if (lb) lb.score = best;
+    if (lb) { lb.score = best; lb.tag = lbTag(f); }
     sentWeek = w.id; sentBest = best; scoreTries = 0;
   } catch (e) {
     lb = null; console.warn("[DripDash] ranking:", e.code || e);
