@@ -277,6 +277,7 @@ async function syncOnLoginInner(uid) {
 }
 async function syncOnLogin(uid) {
   synced = false; clearTimeout(pushTimer);
+  if (curUid !== uid || !lb || lb.uid !== uid) { lb = null; sentWeek = ""; sentBest = 0; clearTimeout(scoreTimer); }
   curUid = uid;
   const r = await syncOnLoginInner(uid);
   if (r === null) return true;                         // no se pudo leer: no tocar nada
@@ -603,40 +604,78 @@ onAuthStateChanged(auth, user => {
 // ---------- Ranking semanal real (Paso 7) ----------
 // Cada jugador sube su MEJOR carrera de la semana. El ranking muestra los 200 mejores.
 const CREATOR_UID = "2lRS8iVYUUeUSFwHvZ0T4bisaYn2";
-let sentWeek = "", sentBest = 0, runWeek = "";
-// Al empezar cada carrera se marca la hora en el servidor (runAt). Las reglas solo aceptan
-// un récord si pasó el tiempo suficiente para correrlo (máximo 25 m por segundo).
+let sentWeek = "", sentBest = 0;
+// Reglas: el documento de la semana se crea con score 0 y la hora (runAt); después solo se acepta
+// un récord si ya pasó el tiempo para correrlo (40 ms por metro desde runAt).
+const MS_PER_M = 40;
+let lb = null;                                         // { uid, w, score, runAt } de esta semana
+let scoreBusy = null, scoreTimer = 0, scoreTries = 0;
+function lbFields(sv) {
+  return { name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
+    f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
+    pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, v: !!sv.influencer, updatedAt: serverTimestamp() };
+}
+// Deja listo el documento de la semana. Primero se LEE: actualizar uno que no existe da
+// "permission-denied" (no "not-found") y así los jugadores nuevos nunca entraban al ranking.
+async function lbEnsure(wid) {
+  const uid = curUid;
+  if (lb && lb.uid === uid && lb.w === wid) return lb;
+  const ref = doc(db, "leaderboard", wid, "scores", uid), sn = await getDoc(ref);
+  if (sn.exists()) {
+    const x = sn.data();
+    lb = { uid, w: wid, score: x.score | 0, runAt: x.runAt && x.runAt.toMillis ? x.runAt.toMillis() : 0 };
+  } else {
+    await setDoc(ref, { ...lbFields(window.DDG ? window.DDG.save : {}), score: 0, runAt: serverTimestamp() });
+    lb = { uid, w: wid, score: 0, runAt: srvNow(), fresh: true };
+  }
+  return lb;
+}
+const scorePending = () => { const w = window.DDWeek(), b = Math.floor(w.best || 0); return b > 0 && !(w.id === sentWeek && b <= sentBest); };
 window.DDRunStart = async () => {
   if (!curUid || !window.DDWeek || window.DD_ADMIN) return;
-  const w = window.DDWeek(); if (!w.id) return;
-  const ref = doc(db, "leaderboard", w.id, "scores", curUid);
-  try { await updateDoc(ref, { runAt: serverTimestamp() }); runWeek = w.id; }
-  catch (e) {
-    if (e.code !== "not-found") { console.warn("[DripDash] inicio de carrera:", e.code || e); return; }
-    const sv = window.DDG ? window.DDG.save : {};
-    try {
-      await setDoc(ref, { score: 0, name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
-        f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
-        pid: String(sv.uid || ""), cr: false, v: !!sv.influencer, runAt: serverTimestamp(), updatedAt: serverTimestamp() });
-      runWeek = w.id; if (sentWeek !== w.id) { sentWeek = w.id; sentBest = 0; }
-    } catch (e2) { console.warn("[DripDash] inicio de carrera:", e2.code || e2); }
-  }
-};
-async function pushScore() {
-  if (!curUid || !window.DDWeek) return;
-  const w = window.DDWeek(), best = Math.floor(w.best || 0);
-  if (!w.id || best <= 0) return;
-  if (w.id === sentWeek && best <= sentBest) return;
-  await adminReady;
-  const sv = window.DDG ? window.DDG.save : {};
   try {
-    await setDoc(doc(db, "leaderboard", w.id, "scores", curUid), {
-      score: best, name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
-      f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
-      pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, v: !!sv.influencer, updatedAt: serverTimestamp()
-    }, { merge: true });
-    sentWeek = w.id; sentBest = best;
-  } catch (e) { console.warn("[DripDash] ranking:", e.code || e); }
+    // Un récord sin subir va primero: si se marcara otra hora de inicio, las reglas lo rechazarían
+    if (scorePending()) { await pushScore(); if (scorePending()) return; }
+    const w = window.DDWeek(); if (!w.id) return;
+    const st = await lbEnsure(w.id);
+    if (st.fresh) { st.fresh = false; return; }
+    if (!st.runAt || !scorePending()) {
+      await updateDoc(doc(db, "leaderboard", w.id, "scores", curUid), { runAt: serverTimestamp() });
+      st.runAt = srvNow();
+    }
+  } catch (e) { lb = null; console.warn("[DripDash] inicio de carrera:", e.code || e); }
+};
+function scoreLater(ms) { clearTimeout(scoreTimer); scoreTimer = setTimeout(pushScore, Math.max(1500, ms)); }
+function pushScore() {
+  if (!scoreBusy) scoreBusy = pushScoreInner().finally(() => { scoreBusy = null; });
+  return scoreBusy;
+}
+window.DDScore = pushScore;                            // el juego lo llama al terminar cada carrera
+async function pushScoreInner() {
+  if (!curUid || !window.DDWeek || !scorePending()) return;
+  await adminReady;
+  const uid = curUid, w = window.DDWeek(), best = Math.floor(w.best || 0);
+  if (!w.id) return;
+  try {
+    if (!window.DD_ADMIN) {
+      const st = await lbEnsure(w.id);
+      if (uid !== curUid) return;
+      if (st.score >= best) { sentWeek = w.id; sentBest = st.score; return; }
+      const wait = st.runAt + best * MS_PER_M - srvNow();
+      if (st.runAt && wait > 0) { scoreLater(wait + 2000); return; }   // todavía no lo aceptan: se sube solo más tarde
+      if (!st.runAt) {
+        await updateDoc(doc(db, "leaderboard", w.id, "scores", uid), { runAt: serverTimestamp() });
+        st.runAt = srvNow(); scoreLater(best * MS_PER_M + 2000); return;
+      }
+    }
+    await setDoc(doc(db, "leaderboard", w.id, "scores", uid), { ...lbFields(window.DDG ? window.DDG.save : {}), score: best }, { merge: true });
+    if (uid !== curUid) return;
+    if (lb) lb.score = best;
+    sentWeek = w.id; sentBest = best; scoreTries = 0;
+  } catch (e) {
+    lb = null; console.warn("[DripDash] ranking:", e.code || e);
+    if (++scoreTries <= 5) scoreLater(20000 * scoreTries);
+  }
 }
 let rankAt = { w: "", t: 0 };
 window.DDLoadRank = async () => {
@@ -645,7 +684,7 @@ window.DDLoadRank = async () => {
   await pushScore();
   if (window.DDRANK && rankAt.w === w.id && Date.now() - rankAt.t < 120000) return;
   const useList = list => {
-    window.DDRANK = { list: list.filter(x => x.id !== curUid).map(x => ({
+    window.DDRANK = { list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({
       n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v })) };
     rankAt = { w: w.id, t: Date.now() };
   };
@@ -664,7 +703,7 @@ window.DDLoadRank = async () => {
   try {
     const q = await getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200)));
     window.DDRANK = {
-      list: q.docs.filter(d => d.id !== curUid).map(d => {
+      list: q.docs.filter(d => d.id !== curUid && d.data().score > 0).map(d => {
         const x = d.data();
         return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: !!x.cr || d.id === CREATOR_UID, v: !!x.v };
       })

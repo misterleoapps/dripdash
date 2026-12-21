@@ -1638,7 +1638,7 @@ function recordFx(d,prev){const fx=$('recFx');$('recD').textContent=d.toLocaleSt
  fx.classList.remove('on');void fx.offsetWidth;fx.classList.add('on');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,0.18,'triangle'),i*120));try{navigator.vibrate&&navigator.vibrate([60,40,60,40,120])}catch(e){}
  fx.onclick=()=>fx.classList.remove('on');clearTimeout(recordFx.h);recordFx.h=setTimeout(()=>fx.classList.remove('on'),3000);}
 function bank(extra=0){if(run.banked)return;run.banked=true;const d=Math.floor(run.dist);if(CSRV())coinOp({op:'run',dist:d,got:run.coins,prize:extra},r=>{if(r.capped)setTimeout(()=>showBanner('🪙 LLEGASTE AL LÍMITE DE MONEDAS DE HOY'),900);},null,true);else save.coins+=run.coins+extra;save.best=Math.max(save.best,d);gainXP(Math.floor(d/10));save.games++;if(EVT){save.ev.gifts+=run.gifts||0;save.ev.runs++;save.ev.dist+=d;if(mode==='room')save.ev.rooms++;}try{if(nyOn()||save.creator){const N=NY();N.runs++;N.dist+=d;N.coins+=run.coins||0;if(mode==='room')N.rooms++;}}catch(e){}
- ensureWeek();save.week.best=Math.max(save.week.best,d);prog('runs');prog('dist1',d,true);addPassXP(Math.floor(d/3));persist();}
+ ensureWeek();save.week.best=Math.max(save.week.best,d);prog('runs');prog('dist1',d,true);addPassXP(Math.floor(d/3));persist();try{window.DDScore&&window.DDScore()}catch(e){}}
 
 /* ---------- dibujo ---------- */
 function quad(a,b,c,d,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.closePath();ctx.fill();}
@@ -3021,8 +3021,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=122;
+window.DD_VER=123;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=121"></script>
+<script type="module" src="dd-firebase.js?v=123"></script>
 </body></html>
