@@ -952,7 +952,7 @@ function escH(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<
 // ---------- Salas en vivo (hasta 10 jugadores) ----------
 // Realtime Database: rooms/{CODIGO} = { host, state: lobby|race, round, seed, startAt, players/{uid}, live/{uid} }
 let srvOffset = 0;
-onValue(dref(rtdb, ".info/serverTimeOffset"), s => { srvOffset = s.val() || 0; });
+onValue(dref(rtdb, ".info/serverTimeOffset"), s => { srvOffset = s.val() || 0; setFlag("dd_off", Math.abs(srvOffset) < 5000 ? null : String(Math.round(srvOffset))); });
 const srvNow = () => Date.now() + srvOffset;
 const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {} };
 const CODE_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

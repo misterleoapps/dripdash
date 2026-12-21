@@ -2690,9 +2690,15 @@ setInterval(()=>{const b=$('bLvDemo');if(b){const h=!DEMO_OK();if(b.classList.co
 $('bBuyOk').onclick=()=>{if(!DEMO_OK()){renderPass();show('pass');return;}save.pass.elite=true;persist();beep(1320,0.3,'triangle');renderPass();show('pass');showBanner('¡PASE ÉLITE ACTIVADO!')};
 
 /* ---------- ranking semanal ---------- */
-function weekStart(){const n=new Date(),x=new Date(n.getFullYear(),n.getMonth(),n.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
-const weekId=()=>{const w=weekStart();return w.getFullYear()+'-'+(w.getMonth()+1)+'-'+w.getDate()};
-function ensureWeek(){const id=weekId();if(save.week.id!==id){save.week={id,best:0};persist()}}
+// La semana es la MISMA para todos los países: empieza el lunes a las 00:00 de California (UTC-8), igual que en el servidor de premios.
+// dd_off = diferencia entre el reloj del celular y el del servidor (por si el celular tiene mal la hora)
+const WK_TZ=8*3600e3;
+function realNow(){let o=0;try{o=parseInt(localStorage.getItem('dd_off'),10)||0}catch(e){}return Date.now()+o}
+function weekStart(){const n=new Date(realNow()-WK_TZ);return new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()-(n.getUTCDay()+6)%7)+WK_TZ)}
+const weekId=()=>{const w=new Date(weekStart().getTime()-WK_TZ);return w.getUTCFullYear()+'-'+(w.getUTCMonth()+1)+'-'+w.getUTCDate()};
+const weekNum=id=>{const a=String(id||'').split('-').map(Number);return a.length===3?Date.UTC(a[0],a[1]-1,a[2])||0:0};
+// Si la partida quedó en una semana "adelantada" (otro huso horario), su récord pasa a la semana actual en vez de borrarse
+function ensureWeek(){const id=weekId();if(save.week.id!==id){save.week={id,best:weekNum(save.week.id)>weekNum(id)?save.week.best||0:0};persist()}}
 const REGIONS=['Estados Unidos','México','Guatemala','Honduras','El Salvador','Colombia','Venezuela','Ecuador','Perú','Argentina','Chile','República Dominicana'];
 const NA=['Dark','Luna','Rayo','Neo','King','Nena','Shadow','Zero','Tigre','Lobo','Kira','Santi','Vale','Cami','Max','Sky','Fénix','Toxic','Angel','Brayan','Yeni','Joss'],NB=['_07','GG','X','.rx','Pro','19','MX','_YT','','2K','23','Boss','_TV','HN','01'];
 let rkTab='reg';
@@ -2702,7 +2708,7 @@ const key=reg?save.region:'global',r=seeded(save.week.id+key),N=reg?80:150,cap=r
  const arr=[];for(let i=0;i<N;i++)arr.push({n:NA[Math.floor(r()*NA.length)]+NB[Math.floor(r()*NB.length)],s:Math.floor(200+cap*Math.pow(r(),2.4)),f:r()<0.12});
  const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(meRow.s>0)arr.push(meRow);
  arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
-function renderRank(){ensureWeek();const now=new Date(),next=weekStart();next.setDate(next.getDate()+7);
+function renderRank(){ensureWeek();const now=realNow(),next=weekStart().getTime()+7*864e5;
  $('rkReset').textContent='Se reinicia el lunes · faltan '+untilTxt(next-now);
  $('rkReg').classList.toggle('hidden',rkTab!=='reg');
  const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg');
@@ -3032,8 +3038,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=126;
+window.DD_VER=127;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=125"></script>
+<script type="module" src="dd-firebase.js?v=127"></script>
 </body></html>
