@@ -482,6 +482,7 @@ async function eco(env, uid, b, user) {
     const { w } = await walletTx(env, uid, w => { w.gems += c; if (b.k === "starter") w.coins += 1000; });
     return out(w);
   }
+  if (op === "giftReq" || op === "giftReqList" || op === "giftReqDo") return giftReqs(env, uid, b, op, C);
   if (/^gift(Make|Use|List|Cancel)$/.test(op)) return giftOps(env, uid, b, op, C);
   const co = await coinOps(env, uid, b, op, id, C);
   if (co) return co;
@@ -624,7 +625,9 @@ async function giftOps(env, uid, b, op, C) {
   if (op === "giftList") {
     const rows = await runQuery(tok, "", { from: [{ collectionId: "giftCodes" }], where: { fieldFilter: { field: { fieldPath: "by" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 100 });
     const list = rows.filter(r => r.document).map(r => { const g = fieldsOf(r.document); return { code: r.document.name.split("/").pop(), kind: g.kind, id: g.id, amount: g.amount, unit: g.unit, uses: g.uses, left: g.left, exp: g.exp, at: g.at }; });
-    return { ok: true, list: list.sort((x, y) => y.at - x.at).slice(0, 20) };
+    const rq = await runQuery(tok, "", { from: [{ collectionId: "giftReqs" }], where: { fieldFilter: { field: { fieldPath: "by" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 100 });
+    const reqs = rq.filter(r => r.document).map(r => { const g = fieldsOf(r.document); return { kind: g.kind, ref: g.ref, toPid: g.toPid, toName: g.toName, status: g.status, at: g.at }; });
+    return { ok: true, list: list.sort((x, y) => y.at - x.at).slice(0, 20), reqs: reqs.sort((x, y) => y.at - x.at).slice(0, 10) };
   }
   if (op === "giftCancel") {                       // devuelve las gemas de lo que nadie canjeó
     const { w, res } = await walletTx(env, uid, async (w, tok) => {
@@ -637,6 +640,8 @@ async function giftOps(env, uid, b, op, C) {
     return out(w, res);
   }
   // giftMake: por ID (llega al buzón) o con código
+  // Los influencers regalan gemas; los trajes y demás ítems se piden con giftReq y los aprueba el Creador
+  if (uid !== CREATOR_UID && b.kind !== "gems") fail("Los trajes y otros ítems se piden en PEDIR ÍTEM");
   const gi = giftInfo(b, C), pf = await readDoc(tok, `profiles/${uid}`), name = String((pf && fieldsOf(pf).name) || "Influencer").slice(0, 20);
   const pid = String(b.pid || "").replace(/\D/g, ""), now = Date.now();
   let to = "", toName = "";
@@ -666,6 +671,61 @@ async function giftOps(env, uid, b, op, C) {
     return { code: c, paid: gi.unit * uses, writes: [{ path: `giftCodes/${c}`, fields: enc({ by: uid, name, kind: gi.kind, id: gi.id, amount: gi.amount, unit: gi.unit, keys: gi.keys, uses, left: uses, exp: now + GIFT_DAYS * 864e5, at: now }).mapValue.fields }] };
   });
   return out(w, res);
+}
+
+// ---------- 👕 Solicitudes de premio: el influencer pide un ítem para un ganador y el Creador lo aprueba ----------
+// giftReqs/{id} = { by, byName, to, toPid, toName, kind, ref, note, status: "pend" | "ok" | "no", at }
+const REQ_PER_DAY = 20;
+function reqPrize(kind, ref, C) {
+  if (kind === "suit") { const it = C.suits[ref]; if (!it) fail("Ese traje no existe"); return { rewards: it.map(x => ({ t: "item", id: x })), keys: it.map(x => "i:" + x) }; }
+  if (kind === "item") { if (!C.allItems.includes(ref)) fail("Esa prenda no existe"); return { rewards: [{ t: "item", id: ref }], keys: ["i:" + ref] }; }
+  if (kind === "exc") { if (!C.exc[ref]) fail("Ese set no existe"); return { rewards: [{ t: "ban", id: ref }, { t: "pic", id: ref }], keys: ["b:" + ref, "p:" + ref] }; }
+  fail("Ítem inválido");
+}
+async function commitDocs(tok, writes) {
+  const DB = FS.replace("https://firestore.googleapis.com/v1/", "");
+  const r = await fetch(`${FS}:commit`, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({
+    writes: writes.map(x => ({ update: { name: `${DB}/${x.path}`, fields: x.fields }, currentDocument: x.updateTime ? { updateTime: x.updateTime } : { exists: false } })) }) });
+  if (r.ok) return;
+  if (/FAILED_PRECONDITION|ALREADY_EXISTS|ABORTED/.test(await r.text())) fail("Esa solicitud ya cambió. Vuelve a abrir el Buzón.");
+  throw new Error("guardar solicitud " + r.status);
+}
+async function giftReqs(env, uid, b, op, C) {
+  const tok = await googleToken(env), now = Date.now(), s = v => ({ stringValue: String(v) });
+  if (op === "giftReq") {
+    const gr = await readDoc(tok, `grants/${uid}`);
+    if (uid !== CREATOR_UID && !(gr && fieldsOf(gr).influencer === true)) fail("Solo los influencers verificados pueden pedir premios");
+    const kind = String(b.kind || ""), ref = String(b.ref || "").slice(0, 40), pid = String(b.pid || "").replace(/\D/g, ""), P = reqPrize(kind, ref, C);
+    const pd = pid ? await readDoc(tok, `pids/${pid}`) : null; if (!pd) fail("No existe ningún jugador con ese ID");
+    const to = String(fieldsOf(pd).uid || "");
+    const [tp, me, tw] = await Promise.all([readDoc(tok, `profiles/${to}`), readDoc(tok, `profiles/${uid}`), readDoc(tok, `wallets/${to}`)]);
+    const toName = String((tp && fieldsOf(tp).name) || "Jugador").slice(0, 20), byName = String((me && fieldsOf(me).name) || "Influencer").slice(0, 20);
+    const have = tw ? fieldsOf(tw).items || [] : []; if (P.keys.every(k => have.includes(k))) fail(toName + " ya tiene ese premio");
+    const { res } = await walletTx(env, uid, async w => {
+      const d = utcDay(); if (w.cday.qd !== d) { w.cday.qd = d; w.cday.qn = 0; }
+      if ((w.cday.qn | 0) >= REQ_PER_DAY) fail("Llegaste al límite de " + REQ_PER_DAY + " solicitudes por día");
+      w.cday.qn = (w.cday.qn | 0) + 1;
+      return { toName, writes: [{ path: `giftReqs/${now}_${uid.slice(0, 6)}`, fields: enc({ by: uid, byName, to, toPid: pid, toName, kind, ref, note: String(b.note || "").slice(0, 100), status: "pend", at: now }).mapValue.fields }] };
+    });
+    return { ok: true, toName: res.toName };
+  }
+  if (uid !== CREATOR_UID && !(await isAdmin(env, uid))) fail("Solo el Creador");
+  if (op === "giftReqList") {
+    const rows = await runQuery(tok, "", { from: [{ collectionId: "giftReqs" }], where: { fieldFilter: { field: { fieldPath: "status" }, op: "EQUAL", value: { stringValue: "pend" } } }, limit: 100 });
+    return { ok: true, list: rows.filter(r => r.document).map(r => { const g = fieldsOf(r.document); return { id: r.document.name.split("/").pop(), byName: g.byName, toPid: g.toPid, toName: g.toName, kind: g.kind, ref: g.ref, note: g.note, at: g.at }; }).sort((x, y) => x.at - y.at) };
+  }
+  const rid = String(b.id || ""); if (!/^[A-Za-z0-9_-]{5,60}$/.test(rid)) fail("Solicitud inválida");
+  const d = await readDoc(tok, `giftReqs/${rid}`); if (!d) fail("Esa solicitud ya no existe");
+  const g = fieldsOf(d); if (g.status !== "pend") fail("Esa solicitud ya la resolviste");
+  const yes = b.ok === true, label = String(b.label || "un premio").slice(0, 60), at = { timestampValue: new Date().toISOString() };
+  g.status = yes ? "ok" : "no";
+  const W = [{ path: `giftReqs/${rid}`, fields: enc(g).mapValue.fields, updateTime: d.updateTime }];
+  if (yes) W.push({ path: `mail/${g.to}/items/req_${rid}`, fields: { from: s("Equipo Drip Dash"), title: s(`🎉 ¡Ganaste un premio con ${g.byName}!`),
+    body: s(`Ganaste ${label} en una dinámica de ${g.byName}, influencer verificado de Drip Dash. ¡Reclámalo y lúcelo!`), rewards: enc(reqPrize(g.kind, g.ref, C).rewards), createdAt: at, by: s("servidor") } });
+  W.push({ path: `mail/${g.by}/items/reqr_${rid}`, fields: { from: s("Equipo Drip Dash"), title: s(yes ? "✅ Premio enviado a tu ganador" : "🎬 Sobre tu solicitud de premio"),
+    body: s(yes ? `Ya le mandamos ${label} a ${g.toName} (ID ${g.toPid}). Dile que revise su Buzón.` : `Esta vez no pudimos aprobar ${label} para ${g.toName} (ID ${g.toPid}). Escríbenos si tienes dudas.`), rewards: enc([]), createdAt: at, by: s("servidor") } });
+  await commitDocs(tok, W);
+  return { ok: true, toName: g.toName };
 }
 
 // =====================================================================
