@@ -331,6 +331,16 @@ async function walletTx(env, uid, mutate) {
     const res = (await mutate(w, tok)) || {};
     if (raw && res.noWrite) return { w, res };
     const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), elite: enc(w.elite), updatedAt: { timestampValue: new Date().toISOString() } } };
+    if (res.writes) {                              // billetera + otros documentos en UNA sola operación: o se guarda todo o nada
+      const DB = FS.replace("https://firestore.googleapis.com/v1/", "");
+      const wr = [{ update: { name: `${DB}/wallets/${uid}`, fields: body.fields }, currentDocument: raw ? { updateTime: raw.updateTime } : { exists: false } }]
+        .concat(res.writes.map(x => ({ update: { name: `${DB}/${x.path}`, fields: x.fields }, currentDocument: x.updateTime ? { updateTime: x.updateTime } : { exists: false } })));
+      const c = await fetch(`${FS}:commit`, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ writes: wr }) });
+      if (c.ok) { delete res.writes; return { w, res }; }
+      const ct = await c.text();
+      if (/FAILED_PRECONDITION|ALREADY_EXISTS|ABORTED/.test(ct)) { await new Promise(z => setTimeout(z, 80 + Math.random() * 300)); continue; }
+      throw new Error("guardar regalo " + c.status);
+    }
     const pre = raw ? "currentDocument.updateTime=" + encodeURIComponent(raw.updateTime) : "currentDocument.exists=false";
     const r = await fetch(`${FS}/wallets/${uid}?${pre}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.ok) return { w, res };
@@ -472,6 +482,7 @@ async function eco(env, uid, b, user) {
     const { w } = await walletTx(env, uid, w => { w.gems += c; if (b.k === "starter") w.coins += 1000; });
     return out(w);
   }
+  if (/^gift(Make|Use|List|Cancel)$/.test(op)) return giftOps(env, uid, b, op, C);
   const co = await coinOps(env, uid, b, op, id, C);
   if (co) return co;
   fail("Operación inválida");
@@ -509,7 +520,7 @@ async function coinOps(env, uid, b, op, id, C) {
     const prize = [0, 15, 40, 60, 100].includes(Math.floor(Number(b.prize))) ? Math.floor(Number(b.prize)) : 0;
     const want = Math.min(got, Math.floor(dist * 0.85) + 5) + prize;   // no se pueden traer más monedas de las que caben en esa distancia
     return done(w => {
-      const d = utcDay(); if (w.cday.d !== d) w.cday = { d, n: 0 };
+      const d = utcDay(); if (w.cday.d !== d) { w.cday.d = d; w.cday.n = 0; }
       const give = Math.max(0, Math.min(want, DAILY_RUN_COINS - (w.cday.n | 0)));
       w.cday.n = (w.cday.n | 0) + give; w.coins += give;
       return { given: give, capped: give < want };
@@ -574,6 +585,88 @@ async function coinOps(env, uid, b, op, id, C) {
   return null;
 }
 
+
+// =====================================================================
+// 🎬 REGALOS DE INFLUENCERS: salen de SUS gemas (se cobran al crear el regalo)
+// giftCodes/{CÓDIGO} = { by, name, kind, id, amount, unit, uses, left, exp, at }. Solo el servidor lee y escribe aquí.
+// =====================================================================
+const GIFT_DAYS = 30, GIFT_MAX_USES = 50, GIFT_PER_DAY = 10;
+const cleanCode = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+function giftInfo(b, C) {                          // qué se regala y cuánto cuesta cada uno
+  const kind = String(b.kind || ""), id = String(b.id || "").slice(0, 40);
+  if (kind === "gems") { const n = Math.floor(Number(b.amount) || 0); if (n < 10 || n > 2000) fail("Puedes regalar de 10 a 2,000 gemas por persona"); return { kind, id: "", amount: n, unit: n, keys: [], rewards: [{ t: "gems", v: n }] }; }
+  if (kind === "conj") { const c = C.conj[id]; if (!c || c.soon) fail("Ese traje todavía no está a la venta"); return { kind, id, amount: 0, unit: c.price, keys: c.items.map(x => "i:" + x), rewards: c.items.map(x => ({ t: "item", id: x })) }; }
+  if (kind === "item") { const g = C.items[id]; if (!g) fail("Esa prenda no se puede regalar"); return { kind, id, amount: 0, unit: g, keys: ["i:" + id], rewards: [{ t: "item", id }] }; }
+  if (kind === "exc") { const g = C.exc[id]; if (!g) fail("Ese set no se puede regalar"); return { kind, id, amount: 0, unit: g, keys: ["b:" + id, "p:" + id], rewards: [{ t: "ban", id }, { t: "pic", id }] }; }
+  fail("Regalo inválido");
+}
+async function giftOps(env, uid, b, op, C) {
+  const tok = await googleToken(env), code = cleanCode(b.code);
+  if (op === "giftUse") {                          // cualquier jugador canjea un código
+    if (code.length < 4) fail("Escribe el código completo");
+    const { w, res } = await walletTx(env, uid, async (w, tok) => {
+      if (w.claims.includes("gc:" + code)) fail("Ya canjeaste este código");
+      const d = await readDoc(tok, `giftCodes/${code}`); if (!d) fail("Ese código no existe. Revísalo bien.");
+      const g = fieldsOf(d);
+      if (g.by === uid) fail("Es tu propio código: es para tus seguidores");
+      if (Number(g.exp) < Date.now()) fail("Este código ya venció");
+      if (!(Number(g.left) > 0)) fail("Este código ya se usó todas las veces");
+      const keys = (g.keys || []).map(String);
+      if (keys.length && keys.every(k => has(w, k))) fail("Ya tienes este premio, así que no se gastó el código");
+      if (g.kind === "gems") w.gems += Math.floor(Number(g.amount) || 0);
+      addKeys(w, keys); w.claims.push("gc:" + code); g.left = Number(g.left) - 1;
+      return { gift: { kind: g.kind, id: g.id, amount: g.amount, name: g.name, keys }, writes: [{ path: `giftCodes/${code}`, fields: enc(g).mapValue.fields, updateTime: d.updateTime }] };
+    });
+    return out(w, res);
+  }
+  const gr = uid === CREATOR_UID ? null : await readDoc(tok, `grants/${uid}`);
+  if (uid !== CREATOR_UID && !(gr && fieldsOf(gr).influencer === true)) fail("Solo los influencers verificados pueden regalar");
+  if (op === "giftList") {
+    const rows = await runQuery(tok, "", { from: [{ collectionId: "giftCodes" }], where: { fieldFilter: { field: { fieldPath: "by" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 100 });
+    const list = rows.filter(r => r.document).map(r => { const g = fieldsOf(r.document); return { code: r.document.name.split("/").pop(), kind: g.kind, id: g.id, amount: g.amount, unit: g.unit, uses: g.uses, left: g.left, exp: g.exp, at: g.at }; });
+    return { ok: true, list: list.sort((x, y) => y.at - x.at).slice(0, 20) };
+  }
+  if (op === "giftCancel") {                       // devuelve las gemas de lo que nadie canjeó
+    const { w, res } = await walletTx(env, uid, async (w, tok) => {
+      const d = await readDoc(tok, `giftCodes/${code}`); if (!d) fail("Ese código no existe");
+      const g = fieldsOf(d); if (g.by !== uid) fail("Ese código no es tuyo");
+      const back = Math.max(0, Number(g.left) || 0) * (Number(g.unit) || 0); if (!back) fail("Ya no queda nada por devolver");
+      w.gems += back; g.left = 0;
+      return { back, writes: [{ path: `giftCodes/${code}`, fields: enc(g).mapValue.fields, updateTime: d.updateTime }] };
+    });
+    return out(w, res);
+  }
+  // giftMake: por ID (llega al buzón) o con código
+  const gi = giftInfo(b, C), pf = await readDoc(tok, `profiles/${uid}`), name = String((pf && fieldsOf(pf).name) || "Influencer").slice(0, 20);
+  const pid = String(b.pid || "").replace(/\D/g, ""), now = Date.now();
+  let to = "", toName = "";
+  if (pid) {
+    const pd = await readDoc(tok, `pids/${pid}`); if (!pd) fail("No existe ningún jugador con ese ID");
+    to = String(fieldsOf(pd).uid || ""); if (!to || to === uid) fail("No te puedes regalar a ti mismo");
+    const tp = await readDoc(tok, `profiles/${to}`); toName = String((tp && fieldsOf(tp).name) || "jugador");
+    if (gi.keys.length) { const tw = await readDoc(tok, `wallets/${to}`), it = tw ? fieldsOf(tw).items || [] : []; if (gi.keys.every(k => it.includes(k))) fail(toName + " ya tiene ese premio"); }
+  }
+  const uses = to ? 1 : Math.floor(Number(b.uses) || 0);
+  if (!to && !(uses >= 1 && uses <= GIFT_MAX_USES)) fail("El código puede ser para 1 a " + GIFT_MAX_USES + " personas");
+  if (!to && b.code && code.length < 4) fail("El código debe tener de 4 a 16 letras o números");
+  if (!to && uid !== CREATOR_UID && /DRIPDASH|MISTERLEO|CREADOR|ADMIN|OFICIAL/.test(code)) fail("Ese código está reservado, elige otro");
+  const { w, res } = await walletTx(env, uid, async (w, tok) => {
+    const d = utcDay(); if (w.cday.gd !== d) { w.cday.gd = d; w.cday.gn = 0; }
+    if (uid !== CREATOR_UID && (w.cday.gn | 0) >= GIFT_PER_DAY) fail("Llegaste al límite de " + GIFT_PER_DAY + " regalos por día");
+    pay(w, gi.unit * uses); w.cday.gn = (w.cday.gn | 0) + 1;
+    if (to) {
+      const s = v => ({ stringValue: String(v) });
+      return { sent: toName, paid: gi.unit, writes: [{ path: `mail/${to}/items/gift_${now}_${uid.slice(0, 6)}`, fields: {
+        from: s("🎬 " + name + " · Influencer"), title: s("🎁 ¡" + name + " te mandó un regalo!"), body: s("Un influencer verificado de Drip Dash te regaló esto de sus propias gemas. ¡Reclámalo y disfrútalo!"),
+        rewards: enc(gi.rewards), createdAt: { timestampValue: new Date().toISOString() }, by: s(uid) } }] };
+    }
+    let c = code;
+    if (c) { if (await readDoc(tok, `giftCodes/${c}`)) fail("Ese código ya existe, elige otro"); }
+    else { const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; for (const x of crypto.getRandomValues(new Uint8Array(8))) c += A[x % A.length]; }
+    return { code: c, paid: gi.unit * uses, writes: [{ path: `giftCodes/${c}`, fields: enc({ by: uid, name, kind: gi.kind, id: gi.id, amount: gi.amount, unit: gi.unit, keys: gi.keys, uses, left: uses, exp: now + GIFT_DAYS * 864e5, at: now }).mapValue.fields }] };
+  });
+  return out(w, res);
+}
 
 // =====================================================================
 // 🎭 TESTER BETA (12 cuentas)

@@ -2482,7 +2482,8 @@ async function ecoCall(body) {
 // Una operación a la vez (evita doble toque)
 window.DDEco = {
   call: body => { const p = (ecoBusy || Promise.resolve()).catch(() => {}).then(() => ecoCall(body)); ecoBusy = p; return p; },
-  load: () => ecoLoad()
+  load: () => ecoLoad(),
+  catalog: () => ecoCatalog()
 };
 async function ecoLoad() { try { await window.DDEco.call({ op: "wallet" }); } catch (e) { console.warn("[DripDash] gemas:", e.message || e); } }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && curUid && synced) ecoLoad(); });
