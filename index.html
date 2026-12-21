@@ -638,7 +638,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
     <div id="maLim" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-weight:800;font-size:13px;color:#c3c7d1">👥 Solo cuentas creadas hasta<input id="maJ" type="date" aria-label="Solo cuentas creadas hasta" style="margin-top:4px"></label><label style="font-weight:800;font-size:13px;color:#c3c7d1">⏳ Se puede reclamar hasta<input id="maU" type="date" aria-label="Se puede reclamar hasta" style="margin-top:4px"></label><small style="grid-column:1/-1;color:#9aa0ad">Déjalos vacíos para que no tenga límite. Ej.: regalo de lanzamiento → "Solo cuentas creadas hasta" = el día del lanzamiento.</small></div>
     <button class="b" id="maSend" style="min-width:0">📤 ENVIAR A TODOS</button>
     <p class="note hidden" id="maMsg" style="text-align:left;font-weight:800"></p>
-    <p class="note" style="text-align:left">Demo: el mensaje llega a tu propio buzón para que veas cómo lo recibirían. En la versión real se envía desde el servidor a todas las cuentas.</p>
+    <p class="note" style="text-align:left">El regalo llega al buzón del jugador que elijas (o al de todos). Revisa bien antes de enviar: no se puede deshacer.</p>
   </div>
   <button class="b alt" id="bBackMail">VOLVER</button>
 </div>
@@ -2749,11 +2749,16 @@ $('bClaimAll').onclick=async()=>{let bad=null;for(const m of (save.mail||[]).sli
 {const CE={shirt:['👕','Camisas'],pants:['👖','Pantalones'],shoes:['👟','Tenis'],hat:['🧢','Gorras'],mask:['🎭','Máscaras']};$('maI').innerHTML='<option value="">Sin objeto</option>'+'<optgroup label="🦹 Trajes completos (las 4 piezas juntas)">'+SUITS.map(su=>`<option value="suit:${su.id}">${su.e} Traje ${esc(su.n)}</option>`).join('')+'</optgroup>'+Object.entries(CE).map(([k,[e,n]])=>`<optgroup label="${e} ${n}">`+ITEMS[k].filter(it=>(it.p>0||it.p===-8)&&!SETOF[it.id]).map(it=>`<option value="item:${it.id}">${e} ${esc(it.n)}${it.p===-8?' 💎':''}</option>`).join('')+'</optgroup>').join('')+'<optgroup label="🖼️ Imágenes de perfil">'+PICS.filter(p=>p.p>0||p.g||p.pre||p.ex).map(p=>`<option value="pic:${p.id}">🖼️ ${esc(p.n)}${p.g?' 💎':''}${p.ex?' 🎄 Exclusivo':''}${p.pre?' ⭐ Pre-registro':''}</option>`).join('')+'</optgroup><optgroup label="🏙️ Banners">'+BANS.filter(b=>b.g||b.pre||b.ex).map(b=>`<option value="ban:${b.id}">🏙️ ${esc(b.n)}${b.ex?' 🎄 Exclusivo':''}${b.pre?' ⭐ Pre-registro':' 💎'}</option>`).join('')+'</optgroup>';}
 const DEMO_PL=[{uid:'482915307',name:'Luna_Star',verified:true,founder:7,xp:5200,region:'México',pic:'estrella',ban:'estrella'},{uid:'731004558',name:'ShadowFF',founder:0,xp:1800,region:'Honduras',pic:'skull',ban:'noche'},{uid:'219874430',name:'Camila.rx',founder:23,xp:3900,region:'Guatemala',pic:'sakura',ban:'sakura'}];
 function findPlayer(uid){if(uid===save.uid)return{self:true,uid,name:save.name,verified:!!save.influencer,creator:!!save.creator,founder:save.founder,xp:save.xp,region:save.region,pic:save.pic};if(SRV)return(window.DDP&&window.DDP[uid])||(save.frData&&save.frData[uid])||null;return DEMO_PL.find(p=>p.uid===uid)||GEN[uid]||(save.frData&&save.frData[uid])||null;}
-function renderFound(){const uid=$('maId').value.replace(/\D/g,''),el=$('maFound');if(uid.length<6){el.innerHTML='<p class="note" style="text-align:left;margin:0">Escribe el ID completo para buscar al jugador. Demo: prueba tu ID ('+save.uid+') o 482915307, 731004558, 219874430.</p>';return}
- const p=findPlayer(uid);if(!p){el.innerHTML='<p class="note" style="text-align:left;margin:0;color:#ff6b6b;font-weight:800">❌ No se encontró ningún jugador con ese ID.</p>';return}
+let maSeq=0,maTm=0;
+function renderFound(done){const uid=$('maId').value.replace(/\D/g,''),el=$('maFound');q=++maSeq;clearTimeout(maTm);if(uid.length<(SRV?9:6)){el.innerHTML='<p class="note" style="text-align:left;margin:0">Escribe el ID completo (9 números) para ver al jugador.'+(SRV?'':' Demo: prueba tu ID ('+save.uid+') o 482915307, 731004558, 219874430.')+'</p>';return}
+ const p=findPlayer(uid);
+ if(!p&&SRV&&!done){el.innerHTML='<p class="note" style="text-align:left;margin:0">⏳ Buscando jugador…</p>';
+  // Se pregunta al servidor; si mientras tanto cambió el ID, se ignora la respuesta vieja
+  maTm=setTimeout(()=>{(window.DDFindPid?window.DDFindPid(uid):Promise.resolve(null)).catch(()=>null).then(()=>{if(q===maSeq)renderFound(true);});},350);return}
+ if(!p){el.innerHTML='<p class="note" style="text-align:left;margin:0;color:#ff6b6b;font-weight:800">❌ No se encontró ningún jugador con ese ID.'+(SRV?' Revisa los números y tu internet.':'')+'</p>';return}
  el.innerHTML=`<div class="mis" style="align-items:center;border:1px solid rgba(57,255,136,.45)"><canvas id="maFc" width="112" height="112" style="width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2a2160,#0b0c1e);flex:none"></canvas><div><b class="${p.creator?'gname':''}">${p.creator?'':''}${esc(p.name)}${p.verified?VCHK:''}</b><br><small>${rankOf(p.xp).name} · 📍 ${esc(p.region)} · ID ${uid}</small><div>${p.creator?'<span class="tag creator">CREADOR</span>':''}${p.founder||p.creator?`<span class="tag gold">FUNDADOR #${String(p.creator?0:p.founder).padStart(3,'0')}</span>`:''}${p.verified?'<span class="tag infl">🎬 INFLUENCER</span>':''}</div><small style="color:#39ff88;font-weight:800">✓ Jugador encontrado${p.self?' (eres tú)':''}</small></div></div>`;
  const cv=$('maFc');if(p.self)drawPicTo(cv,g=>{const u=cv.height*0.9;drawFront(g,cv.width/2,cv.height*0.5+1.42*u,u,myLook())});else{const pc=PICS.find(x=>x.id===p.pic);if(pc)drawIcon(cv.getContext('2d'),cv.width,cv.height,pc);}}
-$('maId').addEventListener('input',renderFound);
+$('maId').addEventListener('input',()=>renderFound());
 $('maTo').onchange=()=>{const one=$('maTo').value==='one';$('maId').classList.toggle('hidden',!one);$('maFound').classList.toggle('hidden',!one);if(one)renderFound();$('maLim').classList.toggle('hidden',$('maTo').value!=='all');$('maSend').textContent=one?'📤 ENVIAR AL JUGADOR':$('maTo').value==='infl'?'📤 ENVIAR A LOS INFLUENCERS':'📤 ENVIAR A TODOS';$('maMsg').classList.add('hidden');};
 $('maSend').onclick=()=>{const to=$('maTo').value,uid=$('maId').value.replace(/\D/g,''),mm=$('maMsg');mm.classList.remove('hidden');
  if(to==='one'&&!/^\d{6,12}$/.test(uid)){mm.style.color='#ff6b6b';mm.textContent='Escribe un ID válido (solo números). Cada jugador ve su ID en su Perfil.';beep(150,0.12);return}
@@ -3016,7 +3021,7 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=121;
+window.DD_VER=122;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=121"></script>
