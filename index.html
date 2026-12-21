@@ -1631,12 +1631,14 @@ function die(){
  if(Math.floor(run.dist)>save.best&&run.dist>=30)recordFx(Math.floor(run.dist),save.best);
   $('oRec').textContent=run.dist>save.best?'¡Nuevo récord!':'Récord: '+Math.floor(Math.max(save.best,run.dist))+' m';
  $('bRevive').classList.toggle('hidden',run.revived);
- show('over');
+ saveRec();show('over');
 }
 function recordFx(d,prev){const fx=$('recFx');$('recD').textContent=d.toLocaleString('es')+' m';$('recP').textContent=prev>0?'Tu récord anterior: '+prev.toLocaleString('es')+' m':'¡Tu primera marca!';
  for(const o of fx.querySelectorAll('i'))o.remove();const C=['#ffd54a','#ff2bd6','#00f0ff','#39ff88','#ff7a1a','#ffffff'];for(let k=0;k<40;k++){const o=document.createElement('i');o.style.left=Math.random()*100+'%';o.style.background=C[k%6];o.style.animationDelay=(Math.random()*0.8)+'s';o.style.animationDuration=(1.8+Math.random()*1.4)+'s';fx.appendChild(o);}
  fx.classList.remove('on');void fx.offsetWidth;fx.classList.add('on');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,0.18,'triangle'),i*120));try{navigator.vibrate&&navigator.vibrate([60,40,60,40,120])}catch(e){}
  fx.onclick=()=>fx.classList.remove('on');clearTimeout(recordFx.h);recordFx.h=setTimeout(()=>fx.classList.remove('on'),3000);}
+// El récord se guarda al caerse, aunque el jugador cierre el juego sin tocar MENÚ (las monedas se suman en bank)
+function saveRec(){try{const d=Math.floor(run.dist);ensureWeek();if(d>save.best||d>save.week.best){save.best=Math.max(save.best,d);save.week.best=Math.max(save.week.best,d);persist();if(window.DDScore)window.DDScore();}}catch(e){}}
 function bank(extra=0){if(run.banked)return;run.banked=true;const d=Math.floor(run.dist);if(CSRV())coinOp({op:'run',dist:d,got:run.coins,prize:extra},r=>{if(r.capped)setTimeout(()=>showBanner('🪙 LLEGASTE AL LÍMITE DE MONEDAS DE HOY'),900);},null,true);else save.coins+=run.coins+extra;save.best=Math.max(save.best,d);gainXP(Math.floor(d/10));save.games++;if(EVT){save.ev.gifts+=run.gifts||0;save.ev.runs++;save.ev.dist+=d;if(mode==='room')save.ev.rooms++;}try{if(nyOn()||save.creator){const N=NY();N.runs++;N.dist+=d;N.coins+=run.coins||0;if(mode==='room')N.rooms++;}}catch(e){}
  ensureWeek();save.week.best=Math.max(save.week.best,d);prog('runs');prog('dist1',d,true);addPassXP(Math.floor(d/3));persist();try{window.DDScore&&window.DDScore()}catch(e){}}
 
@@ -3015,14 +3017,15 @@ window.DDRestoreCreator=o=>{const add=(k,ids)=>{const a=save[k]=save[k]||[];for(
  ensurePass();save.pass.elite=true;save.mail=[];ensureWeek();save.week={id:save.week.id,best:0};if(o.look)save.look=Object.assign({},save.look,o.look);
  persist();};
 window.DDR={get room(){return room},set room(v){room=v},get run(){return run},get state(){return state},renderSlots,startIntro,countdown,finishRoom,roverList,renderLB,show,me,ask,toMenu:()=>{room=null;toMenu()}};
+window.DDBusy=()=>state!=='menu';
 window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,renderInv,mailOpen:()=>!$('mail').classList.contains('hidden')};
 show('menu');
 }
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=123;
-(function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
+window.DD_VER=124;
+(function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script type="module" src="dd-firebase.js?v=123"></script>
 </body></html>
