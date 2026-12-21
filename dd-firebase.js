@@ -185,6 +185,35 @@ function adoptCloud(uid, cloudSave, cloudRev, why) {
   return true;                                         // aunque no recargue, NO seguimos con datos mezclados
 }
 
+// ---------- Cortes de internet ----------
+// La partida siempre queda en el celular. Si la nube no responde, se reintenta solo (5 s, 10 s, 20 s… máx. 60 s)
+// y se avisa hasta el segundo intento seguido, para no asustar por un corte de un segundo.
+const NET_ERR = new Set(["unavailable", "deadline-exceeded", "cancelled", "aborted", "internal", "unknown"]);
+let netFails = 0, netWarned = false, loginTimer = 0;
+const netWait = () => Math.min(60000, 5000 * 2 ** Math.max(0, netFails - 1));
+function cloudFail(e) {
+  netFails++;
+  if (!NET_ERR.has(e.code)) { cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true); return; }
+  if (netFails >= 2 && !netWarned) { netWarned = true; cloudToast("📶 Conexión débil. Tu partida está guardada en tu celular; se subirá sola.", true); }
+}
+function cloudOk() {
+  if (netWarned) cloudToast("☁️ Conexión recuperada. Partida guardada.");
+  netFails = 0; netWarned = false;
+}
+window.addEventListener("online", () => {
+  if (!curUid || frozen) return;
+  if (!synced) { if (loginTimer) { clearTimeout(loginTimer); loginTimer = 0; retryLogin(curUid); } }
+  else if (getFlag("dd_dirty")) { clearTimeout(pushTimer); pushNow(); }
+});
+// No se reintenta a media carrera: si la nube tiene una partida más nueva, el juego se recarga
+function retryLogin(uid) {
+  loginTimer = 0;
+  if (uid !== curUid || synced || frozen) return;
+  if (window.DDBusy && window.DDBusy()) { loginTimer = setTimeout(retryLogin, 5000, uid); return; }
+  adminReady = checkAdmin(uid);                        // también se vuelve a preguntar si es el Creador
+  loginFlow(uid);
+}
+
 async function pushNow() {
   if (!curUid || !synced || frozen) return;            // nunca subir antes de leer la nube ni mientras recarga
   const data = getFlag(KEY);
@@ -206,9 +235,11 @@ async function pushNow() {
     });
   } catch (e) {
     console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e);
-    cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
+    cloudFail(e);
+    if (uid === curUid && NET_ERR.has(e.code)) { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, netWait()); }
     return;
   }
+  cloudOk();
   allowIdentity = false;
   if (uid !== curUid) return;                          // cambió la sesión mientras tanto
   if (conflict) {                                      // otro dispositivo guardó después → gana la nube
@@ -249,7 +280,7 @@ async function syncOnLoginInner(uid) {
   try { snap = await getDoc(doc(db, "users", uid)); }
   catch (e) {
     console.warn("[DripDash] No se pudo leer la nube:", e.code || e);
-    cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true);
+    cloudFail(e);
     return null;                                       // sin leer la nube NO se sube nada
   }
 
@@ -280,7 +311,11 @@ async function syncOnLogin(uid) {
   if (curUid !== uid || !lb || lb.uid !== uid) { lb = null; sentWeek = ""; sentBest = 0; clearTimeout(scoreTimer); }
   curUid = uid;
   const r = await syncOnLoginInner(uid);
-  if (r === null) return true;                         // no se pudo leer: no tocar nada
+  if (r === null) {                                    // no se pudo leer: no tocar nada y probar otra vez
+    if (uid === curUid) { clearTimeout(loginTimer); loginTimer = setTimeout(retryLogin, netWait(), uid); }
+    return true;
+  }
+  if (!r) cloudOk();
   if (!r) { synced = true; if (getFlag("dd_dirty") || !getFlag("dd_rev") || localRev() === 0) schedulePush(); }
   return r;
 }
@@ -572,6 +607,16 @@ async function enforceFlags(uid) {
 
 
 // ---------- Estado de la sesión ----------
+function loginFlow(uid) {
+  syncOnLogin(uid).then(async reloading => {
+    if (reloading) return;
+    await ensureSetup(uid);
+    await enforceFlags(uid);
+    pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
+    makeBackup(uid);
+    ecoLoad();
+  });
+}
 onAuthStateChanged(auth, user => {
   if (user) {
     window.DD_USER = {
@@ -583,14 +628,8 @@ onAuthStateChanged(auth, user => {
     box.classList.remove("wait");
     box.classList.add("hide");
     adminReady = checkAdmin(user.uid);
-    syncOnLogin(user.uid).then(async reloading => {
-      if (reloading) return;
-      await ensureSetup(user.uid);
-      await enforceFlags(user.uid);
-      pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
-      makeBackup(user.uid);
-      ecoLoad();
-    });
+    clearTimeout(loginTimer); loginTimer = 0;
+    loginFlow(user.uid);
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
     curUid = null; synced = false; clearTimeout(pushTimer);
