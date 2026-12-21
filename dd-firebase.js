@@ -447,6 +447,7 @@ async function checkAdmin(uid) {
 }
 window.DDSend = async ({ to, pid, from, title, body, rewards, maxJoin, until }) => {
   if (!window.DD_ADMIN) throw new Error("Tu cuenta no tiene permiso de Creador en el servidor.");
+  if ((rewards || []).some(r => r.t === "elite") && !window.DDEliteSrv) throw new Error("Primero pega el Worker nuevo en Cloudflare y vuelve a abrir el juego.");
   const msg = { from, title, body, rewards: cleanRewards(rewards), createdAt: serverTimestamp(), by: curUid };
   // Límites (solo para "Todos"): maxJoin = solo cuentas creadas hasta esa fecha; until = se puede reclamar hasta esa fecha
   if (to === "all") { if (maxJoin > 0) msg.maxJoin = maxJoin; if (until > 0) msg.until = until; }
@@ -522,6 +523,13 @@ async function testerCheck(uid) {
     try { localStorage.setItem(k, "1"); } catch (e) {}
     return j.tester || 0;
   } catch (e) { return 0; }
+}
+// 🎟️ Regalo de la beta: el servidor deja el Pase Élite en el buzón de los 17 (una sola vez por cuenta)
+async function betaGift(uid) {
+  const fk = "dd_beta1_" + uid, f = getFlag(fk);
+  if (window.DD_ADMIN || f === "1" || f === dayId()) return;
+  try { const r = await window.DDEco.call({ op: "beta" }); if (r && "beta" in r) setFlag(fk, r.beta ? "1" : dayId()); }
+  catch (e) { console.warn("[DripDash] regalo beta:", e.message || e); }
 }
 async function ensureSetup(uid) {
   const G = window.DDG; if (!G) return;
@@ -612,7 +620,7 @@ function loginFlow(uid) {
     if (reloading) return;
     await ensureSetup(uid);
     await enforceFlags(uid);
-    pushProfile(); checkMail(); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
+    pushProfile(); betaGift(uid).finally(checkMail); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
     makeBackup(uid);
     ecoLoad();
   });
@@ -2425,6 +2433,8 @@ async function applyWallet(w) {
     if (sv.look) for (const [cat, id] of Object.entries(sv.look)) if (P.i.includes(id) && !mine.i.has(id)) { if (DEF[cat]) sv.look[cat] = DEF[cat]; else delete sv.look[cat]; }
   }
   if (w.wheel) sv.wheel = Object.assign({}, w.wheel);
+  // 🎟️ Pase Élite: solo vale el que está registrado en el servidor
+  if (Array.isArray(w.elite)) { window.DDEliteSrv = true; if (sv.pass && !window.DD_ADMIN && !sv.creator) sv.pass.elite = w.elite.includes(sv.pass.season || "T1"); }
   X.persist();
   try { X.ecoRefresh(); } catch (e) {}
 }

@@ -325,12 +325,12 @@ async function walletTx(env, uid, mutate) {
   for (let n = 0; n < 6; n++) {
     const raw = await readDoc(tok, `wallets/${uid}`);
     const w = raw ? fieldsOf(raw) : { gems: uid === CREATOR_UID ? CREATOR_START : 0 };
-    w.gems = Math.max(0, Math.floor(Number(w.gems) || 0)); w.items = w.items || []; w.claims = w.claims || []; w.wheel = w.wheel || {};
+    w.gems = Math.max(0, Math.floor(Number(w.gems) || 0)); w.items = w.items || []; w.claims = w.claims || []; w.wheel = w.wheel || {}; w.elite = Array.isArray(w.elite) ? w.elite : [];
     w.coins = Number.isFinite(Number(w.coins)) && w.coins !== null ? Math.max(0, Math.floor(Number(w.coins))) : (uid === CREATOR_UID ? CREATOR_COINS : START_COINS);
     w.cday = w.cday || {}; w.board = Number(w.board) >= 1 ? Math.min(5, Math.floor(Number(w.board))) : null;
     const res = (await mutate(w, tok)) || {};
     if (raw && res.noWrite) return { w, res };
-    const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), updatedAt: { timestampValue: new Date().toISOString() } } };
+    const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), elite: enc(w.elite), updatedAt: { timestampValue: new Date().toISOString() } } };
     const pre = raw ? "currentDocument.updateTime=" + encodeURIComponent(raw.updateTime) : "currentDocument.exists=false";
     const r = await fetch(`${FS}/wallets/${uid}?${pre}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.ok) return { w, res };
@@ -351,6 +351,8 @@ function pay(w, price) {
 const rwKeys = rewards => (rewards || []).flatMap(r => r && (r.t === "item" ? ["i:" + r.id] : r.t === "ban" ? ["b:" + r.id] : r.t === "pic" ? ["p:" + r.id] : []));
 const rwCoins = rewards => (rewards || []).reduce((s, r) => s + (r && r.t === "coins" ? Math.max(0, Math.min(1e6, Math.floor(Number(r.v) || 0))) : 0), 0);
 const rwGems = rewards => (rewards || []).reduce((s, r) => s + (r && r.t === "gems" ? Math.max(0, Math.min(1e6, Math.floor(Number(r.v) || 0))) : 0), 0);
+// 🎟️ Pase Élite de una temporada (ej. "T1")
+const addElite = (w, rewards) => { for (const r of rewards || []) if (r && r.t === "elite" && /^T\d{1,2}$/.test(r.id || "") && !w.elite.includes(r.id)) w.elite.push(r.id); };
 function prizeKeys(e, C) {
   if (e.kind === "suit") { const it = C.suits[e.ref]; if (!it) fail("Ese traje no existe"); return it.map(x => "i:" + x); }
   if (e.kind === "item") { if (!C.allItems.includes(e.ref)) fail("Esa prenda no existe"); return ["i:" + e.ref]; }
@@ -367,11 +369,12 @@ async function loadEvent(tok, id) {
   if (Number(e.start) > now + 60e3) fail("El evento todavía no empieza");
   return e;
 }
-const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins, board: w.board, items: w.items, wheel: w.wheel, claims: w.claims.slice(-300) }, extra || {});
+const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins, board: w.board, items: w.items, wheel: w.wheel, elite: w.elite, claims: w.claims.slice(-300) }, extra || {});
 
 async function eco(env, uid, b, user) {
   const op = String(b.op || ""), id = String(b.id || "").slice(0, 80);
   if (op === "tester") return testerSetup(env, uid, user || {});
+  if (op === "beta") return betaGift(env, uid, user || {});
   const C = await catalog();
   if (op === "wallet") { const { w } = await walletTx(env, uid, () => ({ noWrite: true })); return out(w); }
 
@@ -440,7 +443,7 @@ async function eco(env, uid, b, user) {
         const born = at && at.timestampValue ? Date.parse(at.timestampValue) : 0;
         if (born && born > Number(m.maxJoin)) fail("Este regalo era solo para los jugadores que ya estaban");
       }
-      w.gems += gems; w.coins += rwCoins(m.rewards); addKeys(w, rwKeys(m.rewards)); w.claims.push(key);
+      w.gems += gems; w.coins += rwCoins(m.rewards); addKeys(w, rwKeys(m.rewards)); addElite(w, m.rewards); w.claims.push(key);
       if (w.claims.length > 2000) w.claims = w.claims.slice(-2000);
       return { got: gems };
     });
@@ -583,6 +586,27 @@ async function patchDoc(tok, path, fields, mask) {
   const q = mask.map(m => "updateMask.fieldPaths=" + encodeURIComponent(m)).join("&");
   const r = await fetch(`${FS}/${path}?${q}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
   if (!r.ok) throw new Error("guardar " + path.split("/")[0] + " " + r.status);
+}
+// 🎟️ REGALO DE LA BETA: Pase Élite de la Temporada 1 para los 12 testers (TESTERS) y los 5 de reserva (RESERVA)
+// RESERVA es otra variable secreta: ["correo1@gmail.com","correo2@gmail.com", ...]
+// Llega solo al buzón cuando entran al juego. El mensaje tiene un id fijo: nadie lo recibe dos veces.
+async function betaGift(env, uid, user) {
+  let t = {}, r = [];
+  try { t = JSON.parse(env.TESTERS || "{}"); } catch (e) { throw new Error("TESTERS mal escrito"); }
+  try { r = JSON.parse(env.RESERVA || "[]"); } catch (e) { throw new Error("RESERVA mal escrito"); }
+  const em = String(user.email || "").trim().toLowerCase();
+  const all = Object.keys(t).concat(Array.isArray(r) ? r : []).map(x => String(x).trim().toLowerCase());
+  if (!user.email_verified || !em || !all.includes(em)) return { ok: true, beta: false };
+  const tok = await googleToken(env), s = v => ({ stringValue: String(v) });
+  await createDoc(tok, `mail/${uid}/items`, "beta_elite_t1", {
+    from: s("Equipo Drip Dash"),
+    title: s("🎟️ ¡Te regalamos el Pase Élite!"),
+    body: s("Gracias por ser parte de la beta de Drip Dash. Te regalamos el Pase Élite de la Temporada 1: Ciudad de Fuego. Al reclamarlo se activa en tu Pase de Temporada y puedes reclamar los premios Élite de todos los niveles que ya pasaste. Es tuyo también en el lanzamiento. ¡Disfrútalo!"),
+    rewards: { arrayValue: { values: [{ mapValue: { fields: { t: s("elite"), id: s("T1") } } }] } },
+    createdAt: { timestampValue: new Date().toISOString() },
+    by: s("servidor")
+  });
+  return { ok: true, beta: true };
 }
 async function testerSetup(env, uid, user) {
   let list = {}; try { list = JSON.parse(env.TESTERS || "{}"); } catch (e) { throw new Error("TESTERS mal escrito"); }
