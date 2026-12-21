@@ -193,6 +193,7 @@ let netFails = 0, netWarned = false, loginTimer = 0;
 const netWait = () => Math.min(60000, 5000 * 2 ** Math.max(0, netFails - 1));
 function cloudFail(e) {
   netFails++;
+  if (/^(permission-denied|unauthenticated)$/.test(e.code) && netFails < 3) return;   // se reintenta antes de avisar
   if (!NET_ERR.has(e.code)) { cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true); return; }
   if (netFails >= 2 && !netWarned) { netWarned = true; cloudToast("📶 Conexión débil. Tu partida está guardada en tu celular; se subirá sola.", true); }
 }
@@ -236,7 +237,11 @@ async function pushNow() {
   } catch (e) {
     console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e);
     cloudFail(e);
-    if (uid === curUid && NET_ERR.has(e.code)) { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, netWait()); }
+    // Permiso rechazado justo al iniciar sesión: a veces la llave de Google todavía no está lista → se renueva y se reintenta
+    if (uid === curUid && (e.code === "permission-denied" || e.code === "unauthenticated") && netFails <= 3) {
+      try { await u.getIdToken(true); } catch (e2) {}
+      if (uid === curUid) { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, netWait()); }
+    } else if (uid === curUid && NET_ERR.has(e.code)) { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, netWait()); }
     return;
   }
   cloudOk();
