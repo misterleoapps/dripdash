@@ -725,39 +725,45 @@ async function pushScoreInner() {
   }
 }
 let rankAt = { w: "", t: 0 };
-window.DDLoadRank = async () => {
+const waitMax = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("tardó demasiado"), { code: "lento" })), ms))]);
+let rankBusy = null;
+// Tres caminos independientes: si uno falla, se prueba el siguiente. Si fallan todos, DDRANK.err dice por qué
+// (antes se quedaba vacío y el juego decía "eres el único" aunque hubiera más jugadores).
+window.DDLoadRank = () => { if (!rankBusy) rankBusy = loadRank().finally(() => { rankBusy = null; }); return rankBusy; };
+async function loadRank() {
   if (!curUid || !window.DDWeek) return;
-  const w = window.DDWeek();
-  await pushScore();
-  if (window.DDRANK && rankAt.w === w.id && Date.now() - rankAt.t < 120000) return;
+  try { await waitMax(pushScore(), 5000); } catch (e) {}   // subir tu récord nunca debe frenar la lista
+  const w = window.DDWeek(), R = window.DDRANK;
+  if (R && R.w === w.id && !R.err && Date.now() - rankAt.t < 120000) return;
   const useList = list => {
-    window.DDRANK = { list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({
+    window.DDRANK = { w: w.id, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({
       n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v })) };
     rankAt = { w: w.id, t: Date.now() };
   };
+  const errs = []; let old = null;
+  const bad = (n, e) => { errs.push(n + ":" + (e.code || e.message || e)); console.warn("[DripDash] ranking " + n + ":", e.message || e.code || e); };
   // 1) Top ya calculado por el servidor: 1 sola lectura
   try {
-    const t = await getDoc(doc(db, "rankTop", w.id));
-    if (t.exists() && Date.now() - (t.data().at || 0) < 6 * 60e3) { useList(t.data().list || []); return; }
-    // 2) Viejo o no existe: el servidor lo vuelve a armar (máximo cada 5 min)
-    const tok = await auth.currentUser.getIdToken();
-    const r = await fetch(PRIZE_URL + "/rank", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ w: w.id }) });
-    const j = await r.json();
-    if (r.ok && Array.isArray(j.list)) { useList(j.list); return; }
-    throw new Error(j.error || r.status);
-  } catch (e) { console.warn("[DripDash] ranking del servidor:", e.message || e.code || e); }
+    const t = await waitMax(getDoc(doc(db, "rankTop", w.id)), 6000);
+    if (t.exists()) { old = t.data().list || []; if (Math.abs(srvNow() - (t.data().at || 0)) < 6 * 60e3) { useList(old); return; } }
+  } catch (e) { bad("A", e); }
+  // 2) Viejo o no existe: el servidor lo vuelve a armar (máximo cada 5 min)
+  try {
+    const tok = await waitMax(auth.currentUser.getIdToken(), 6000);
+    const j = await waitMax(fetch(PRIZE_URL + "/rank", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ w: w.id }) })
+      .then(async r => { const j = await r.json(); if (!r.ok || !Array.isArray(j.list)) throw new Error(j.error || r.status); return j; }), 9000);
+    useList(j.list); return;
+  } catch (e) { bad("B", e); }
   // 3) Plan B (si el servidor falla): leer el ranking directo como antes
   try {
-    const q = await getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200)));
-    window.DDRANK = {
-      list: q.docs.filter(d => d.id !== curUid && d.data().score > 0).map(d => {
-        const x = d.data();
-        return { n: String(x.name || "Jugador"), s: x.score | 0, f: !!x.f, reg: x.reg || "", u: x.pid || "", cr: !!x.cr || d.id === CREATOR_UID, v: !!x.v };
-      })
-    };
-    rankAt = { w: w.id, t: Date.now() };
-  } catch (e) { console.warn("[DripDash] leer ranking:", e.code || e); window.DDRANK = window.DDRANK || { list: [] }; }
-};
+    const q = await waitMax(getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200))), 9000);
+    useList(q.docs.map(d => { const x = d.data(); return { id: d.id, n: x.name, s: x.score, f: x.f, reg: x.reg, u: x.pid, cr: x.cr, v: x.v }; })); return;
+  } catch (e) { bad("C", e); }
+  if (old) { useList(old); return; }                   // mejor una lista de hace rato que ninguna
+  if (R && R.w === w.id && R.list.length) return;      // conserva la última lista buena
+  window.DDRANK = { w: w.id, list: [], err: errs.join(" · ").slice(0, 160) };
+  if (window.DDLogErr) window.DDLogErr("Ranking: " + window.DDRANK.err);
+}
 
 // ---------- Reportar jugadores ----------
 // reports/{miUid}_{suUid}: un reporte por pareja; solo el Creador los lee y los resuelve

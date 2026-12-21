@@ -2708,7 +2708,9 @@ const key=reg?save.region:'global',r=seeded(save.week.id+key),N=reg?80:150,cap=r
  const arr=[];for(let i=0;i<N;i++)arr.push({n:NA[Math.floor(r()*NA.length)]+NB[Math.floor(r()*NB.length)],s:Math.floor(200+cap*Math.pow(r(),2.4)),f:r()<0.12});
  const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(meRow.s>0)arr.push(meRow);
  arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
-function renderRank(){ensureWeek();const now=realNow(),next=weekStart().getTime()+7*864e5;
+let rkTry=0,rkTm=0;
+function loadRk(){clearTimeout(rkTm);if(!window.DDLoadRank)return;const see=()=>!$('rank').classList.contains('hidden');window.DDLoadRank().then(()=>{if(!see())return;renderRank();if(window.DDRANK&&window.DDRANK.err&&rkTry++<6)rkTm=setTimeout(()=>{if(see())loadRk();},8000);}).catch(()=>{});}
+function renderRank(){ensureWeek();if(SRV&&window.DDRANK&&window.DDRANK.w!==save.week.id)window.DDRANK=null;const now=realNow(),next=weekStart().getTime()+7*864e5;
  $('rkReset').textContent='Se reinicia el lunes · faltan '+untilTxt(next-now);
  $('rkReg').classList.toggle('hidden',rkTab!=='reg');
  const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg');
@@ -2717,7 +2719,8 @@ function renderRank(){ensureWeek();const now=realNow(),next=weekStart().getTime(
  if(pos>=20)h+=`<p class="note">…</p>`+row(meRow,pos);
  if(meRow.s<=0)h+=`<p class="sub">Aún no tienes carreras esta semana. ¡Corre para entrar al ranking!</p>`;
  if(SRV&&rkTab!=='fri'&&!window.DDRANK)h='<p class="sub">⏳ Cargando ranking…</p>'+h;
- if(SRV&&rkTab!=='fri'&&window.DDRANK&&arr.length<=1&&meRow.s>0)h+=`<p class="sub">Por ahora eres el único en este ranking. ¡Invita a tus amigos!</p>`;
+ if(SRV&&rkTab!=='fri'&&window.DDRANK&&window.DDRANK.err)h='<p class="sub" style="color:#ffd54a">📶 No se pudo cargar el ranking. Reintentando…<br><small style="opacity:.7">'+esc(window.DDRANK.err)+'</small></p>'+h;
+ else if(SRV&&rkTab!=='fri'&&window.DDRANK&&arr.length<=1&&meRow.s>0)h+=`<p class="sub">Por ahora eres el único en este ranking. ¡Invita a tus amigos!</p>`;
  document.querySelector('#rank .prize').classList.toggle('hidden',rkTab==='fri');
  if(rkTab==='fri'&&!save.fr.list.length)h='<p class="sub">Aún no tienes amigos. Agrégalos en 🤝 Amigos para competir con ellos.</p>';
  $('rkList').innerHTML=h;
@@ -2726,7 +2729,7 @@ function renderRank(){ensureWeek();const now=realNow(),next=weekStart().getTime(
 $('rkReg').innerHTML=REGIONS.map(x=>`<option${x===save.region?' selected':''}>${esc(x)}</option>`).join('');
 $('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');if(SRV&&$('fdDemo'))$('fdDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
 for(const b of $('rkTabs').querySelectorAll('button'))b.onclick=()=>{rkTab=b.dataset.r;for(const x of $('rkTabs').querySelectorAll('button'))x.classList.toggle('on',x===b);renderRank()};
-$('bRank').onclick=()=>{renderRank();show('rank');if(window.DDLoadRank)window.DDLoadRank().then(()=>{if(!$('rank').classList.contains('hidden'))renderRank();});};$('bBackR').onclick=()=>show('menu');
+$('bRank').onclick=()=>{rkTry=0;renderRank();show('rank');loadRk();};$('bBackR').onclick=()=>show('menu');
 
 function grantR(r){const K={i:'owned',e:'ownedEmotes',t:'ownedTrails',b:'ownedBans',pic:'ownedPics'};if(!r||r[0]==='c'||!K[r[0]])return;const a=save[K[r[0]]]=save[K[r[0]]]||[];if(!a.includes(r[1]))a.push(r[1]);}
 function syncPass(){ensurePass();for(const l of save.pass.cf)grantR(FREE[l]);for(const l of save.pass.ce)grantR(ELITE[l]);persist();}
@@ -3041,8 +3044,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=129;
+window.DD_VER=130;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=129"></script>
+<script type="module" src="dd-firebase.js?v=130"></script>
 </body></html>
