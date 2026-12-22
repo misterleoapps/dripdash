@@ -439,7 +439,7 @@ async function checkMail() {
     console.warn("[DripDash] buzón:", e.code || e);
   } finally { mailBusy = false; }
 }
-setInterval(() => { if (document.hidden) return; checkMail(); if (window.DDFrPeek) window.DDFrPeek(); }, 120000);
+setInterval(() => { if (document.hidden || (window.DDR && window.DDR.state === "play")) return; checkMail(); if (window.DDFrPeek) window.DDFrPeek(); }, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkMail(); if (window.DDFrPeek) window.DDFrPeek(); } });
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#bMail,#bMail2")) checkMail(); }, true);
 
@@ -1437,6 +1437,46 @@ async function sqRejoin(d) {
   } catch (e) { console.warn("[DripDash] volver a la escuadra:", e.code || e); return false; }
 }
 const SQMAX = 3;
+
+// ---------- 🟢 Amigos en línea ----------
+// Realtime Database presence/{uid}/{sesión} = "on" | "race". Se borra solo al cerrar el juego, perder la conexión o pasar a otra app.
+// Solo se escribe cuando cambia, y solo se escucha a los amigos mientras se ve la lista.
+window.DDPR = {};
+const PRS = { key: "s" + Math.random().toString(36).slice(2, 12), last: "", busy: false, retry: 0, armed: false };
+async function prTick() {
+  if (!curUid || !synced || PRS.busy || Date.now() < PRS.retry) return;
+  const st = window.DDR ? window.DDR.state : "", sv = window.DDG ? window.DDG.save : {};
+  const want = document.hidden || sv.hideOn ? "" : ["play", "count", "intro"].includes(st) ? "race" : "on";
+  if (want === PRS.last) return;
+  const ref = dref(rtdb, "presence/" + curUid + "/" + PRS.key); PRS.busy = true;
+  try {
+    if (!PRS.armed) { await onDisconnect(ref).remove(); PRS.armed = true; }
+    if (want) await dset(ref, want); else await dremove(ref);
+    PRS.last = want;
+  } catch (e) { PRS.retry = Date.now() + 300000; console.warn("[DripDash] estado en línea:", e.code || e); }   // p. ej. faltan las reglas: no molesta al jugador
+  finally { PRS.busy = false; }
+}
+window.DDPrTick = prTick;
+setInterval(prTick, 2000);
+document.addEventListener("visibilitychange", prTick);
+onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.last = ""; PRS.armed = false; prTick(); } });
+const PRW = { subs: {}, sorted: false, t: 0 };
+function prWatch() {
+  const vis = id => { const el = document.getElementById(id); return !!el && !el.classList.contains("hidden") && el.style.display !== "none"; };
+  const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop"));
+  const want = new Set(open && sv && sv.fr ? sv.fr.list.map(String) : []);
+  for (const pid of Object.keys(PRW.subs)) if (!want.has(pid)) { try { PRW.subs[pid](); } catch (e) {} delete PRW.subs[pid]; }
+  if (!open) { PRW.sorted = false; return; }
+  for (const pid of want) {
+    const p = window.DDP[pid]; if (PRW.subs[pid] || !p || !p.fuid) continue;
+    PRW.subs[pid] = onValue(dref(rtdb, "presence/" + p.fuid), s => {
+      const v = Object.values(s.val() || {}); window.DDPR[pid] = v.includes("race") ? "race" : v.length ? "on" : "off";
+      clearTimeout(PRW.t);
+      PRW.t = setTimeout(() => { if (!PRW.sorted) { PRW.sorted = true; if (window.DDPrRender) window.DDPrRender(); } if (window.DDPrPaint) window.DDPrPaint(); }, 250);
+    }, () => { delete window.DDPR[pid]; });
+  }
+}
+setInterval(prWatch, 1000);
 const SQLOG = [];
 function sqLog(msg, e) {
   const code = e ? String(e.code || e.message || e).replace(/^.*\//, "") : "";
@@ -1586,7 +1626,8 @@ function openSquadPop() {
   if (!pop) { pop = document.createElement("div"); pop.id = "ddSqPop"; pop.style.cssText = "position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px"; document.body.appendChild(pop); }
   const d = SQ.data, mem = d && d.members ? d.members : {}, lead = !d || d.leader === curUid, n = Object.keys(mem).length || 1;
   const inSq = new Set(Object.values(mem).map(x => String(x.pid || "")));
-  const fr = ((sv.fr && sv.fr.list) || []).filter(pid => !inSq.has(String(pid)));
+  const fr = ((sv.fr && sv.fr.list) || []).filter(pid => !inSq.has(String(pid)))
+    .sort((a, b) => ({ on: 0, race: 1 }[window.DDPR[a]] ?? 2) - ({ on: 0, race: 1 }[window.DDPR[b]] ?? 2));
   const nameOf = pid => { const p = window.DDP[pid] || (sv.frData && sv.frData[pid]); return p ? String(p.name || "Jugador") : "Jugador " + pid; };
   const bt = "border:0;border-radius:12px;padding:8px 12px;font:800 13px Barlow,sans-serif";
   pop.innerHTML = `<div style="background:#10122a;border:2px solid rgba(57,255,136,.5);border-radius:18px;padding:16px;width:100%;max-width:380px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-family:Barlow,sans-serif;color:#fff">
@@ -1594,10 +1635,10 @@ function openSquadPop() {
     <details style="background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px"><summary style="color:#ffd54a;font-weight:800;font-size:13px">🔧 Estado de la escuadra</summary><button id="sqCopyUid" style="${bt};background:#2a2d3a;color:#ffd54a;margin-top:4px;width:100%">📋 Copiar mi UID</button><small style="color:#c3c7d1;display:block;white-space:pre-wrap;font-family:monospace;font-size:11px;margin-top:4px">v${window.DD_VER || "?"} · Escuadra: ${SQ.id || "ninguna"} · ${n}/${SQMAX}\nYo: ${String(curUid)} ${curUid === CREATOR_UID ? "(UID de Creador ✔)" : window.DD_ADMIN ? "(admin, UID distinto ✖)" : ""}\n${Object.entries(mem).map(([f, x]) => evEsc(String(x.name || "?")) + ": " + f.slice(0, 8) + "… ocultas=" + evEsc(JSON.stringify(x.hide || []))).join("\n")}\n${SQLOG.map(evEsc).join("\n") || "sin eventos"}</small></details>
     <small style="color:#c3c7d1;text-align:center">Tus amigos aparecen a tu lado en el lobby, hablan por micrófono y, cuando el líder toca JUGAR, corren todos juntos.</small>
     ${d ? Object.entries(mem).map(([f, x]) => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px"><span style="flex:1;font-weight:800">${evEsc(x.name || "Jugador")}${f === curUid ? " (tú)" : ""}${f === d.leader ? ' <span style="color:#ffd54a">· LÍDER</span>' : ""}</span>${lead && f !== curUid ? `<button data-kick="${evEsc(f)}" style="${bt};background:#3a1f28;color:#ff6b81">Sacar</button>` : ""}</div>`).join("") : ""}
-    ${n < SQMAX ? `<b style="margin-top:6px">Invitar amigos</b>` + (fr.length ? fr.map(pid => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border-radius:12px;padding:8px"><span style="flex:1;font-weight:700">${evEsc(nameOf(pid))}</span><button data-inv="${evEsc(pid)}" style="${bt};background:#39ff88;color:#04210f">INVITAR</button></div>`).join("") : `<small style="color:#9aa0ad">Agrega amigos con su ID en 🤝 Amigos para invitarlos.</small>`) : `<small style="color:#ffd54a">Tu escuadra está completa.</small>`}
+    ${n < SQMAX ? `<b style="margin-top:6px">Invitar amigos</b>` + (fr.length ? fr.map(pid => `<div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border-radius:12px;padding:8px"><span style="flex:1;font-weight:700">${evEsc(nameOf(pid))}<br><small data-pr="${evEsc(pid)}"></small></span><button data-inv="${evEsc(pid)}" style="${bt};background:#39ff88;color:#04210f">INVITAR</button></div>`).join("") : `<small style="color:#9aa0ad">Agrega amigos con su ID en 🤝 Amigos para invitarlos.</small>`) : `<small style="color:#ffd54a">Tu escuadra está completa.</small>`}
     ${d ? `<button id="sqLeave" style="${bt};background:#2a2d3a;color:#ff6b81;margin-top:6px">Salir de la escuadra</button>` : ""}
     <button id="sqX" style="${bt};background:#2a2d3a;color:#fff">CERRAR</button></div>`;
-  pop.style.display = "flex";
+  pop.style.display = "flex"; prWatch(); if (window.DDPrPaint) window.DDPrPaint();
   const close = () => { pop.style.display = "none"; };
   pop.onclick = e => { if (e.target === pop) close(); };
   pop.querySelector("#sqX").onclick = close;
@@ -2214,6 +2255,7 @@ window.ddLogout = async () => {
   if (getFlag("dd_dirty") && synced) {
     try { await Promise.race([pushNow(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
   }
+  if (PRS.last) { try { await Promise.race([dremove(dref(rtdb, "presence/" + curUid + "/" + PRS.key)), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
   curUid = null; synced = false; clearTimeout(pushTimer); frozen = true;
   try { await Promise.race([signOut(auth), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
   try { if (window.DDNative) window.DDNative.signOut(); } catch (e) {}

@@ -1,5 +1,14 @@
 {
   "rules": {
+    "presence": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        "$session": {
+          ".validate": "newData.val() === 'on' || newData.val() === 'race'"
+        }
+      }
+    },
     "rooms": {
       "$code": {
         ".read": "auth != null",
