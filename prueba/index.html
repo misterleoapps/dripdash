@@ -506,7 +506,7 @@ input.name[readonly]{border-color:transparent;background:transparent}
     <div class="stat"><b id="pPos">—</b><small>Puesto semanal (país)</small></div>
   </div>
   <p class="psec">ATUENDO ACTUAL</p>
-  <div class="outfit"><canvas id="pFull" width="140" height="180"></canvas><small id="pOutfit"></small></div>
+  <div class="outfit"><canvas id="pFull" width="280" height="360"></canvas><small id="pOutfit"></small></div>
   <div class="row" style="max-width:420px"><div><b>🌸 Camisa Pionero · Mes</b><br><small>Se entrega sola según el mes en que creaste tu cuenta. Es tuya para siempre.</small></div><button class="b alt" id="pioMinus" aria-label="Menos meses" style="min-width:44px;padding:8px">−</button><b id="pioN" style="font:22px Bungee,sans-serif;flex:none">1</b><button class="b alt" id="pioPlus" aria-label="Más meses" style="min-width:44px;padding:8px">+</button></div>
   <p class="note">Durante los primeros 6 meses, cada jugador nuevo recibe automáticamente la Camisa Pionero con el número del mes en que entró. Nadie lo elige ni lo puede cambiar. Después del mes 6 ya no se entrega.</p>
   <button class="b" id="pEditBot" style="background:#39ff88;border-color:#39ff88;color:#04210f">✏️ EDITAR PERFIL</button>
@@ -2612,6 +2612,9 @@ function drawIcon(g,w,h,pc){g.clearRect(0,0,w,h);if(g.canvas)animCV().delete(g.c
 function drawPlPic(cv,p){if(!cv||!p)return;const g=cv.getContext('2d'),pc=PICS.find(x=>x.id===p.pic)||PICS[0];if(pc.id==='char'&&p.look){try{animCV().delete(cv);g.clearRect(0,0,cv.width,cv.height);const u=cv.height*0.9;drawFront(g,cv.width/2,cv.height*0.5+1.42*u,u,Object.assign(baseLook(),p.look));return;}catch(e){}}drawIcon(g,cv.width,cv.height,pc);}
 function drawPicTo(cv,fallback){animCV().delete(cv);const g=cv.getContext('2d'),pc=PICS.find(x=>x.id===save.pic);g.clearRect(0,0,cv.width,cv.height);if(pc&&pc.id!=='char'&&picOk(pc))drawIcon(g,cv.width,cv.height,pc);else fallback(g);}
 function openProf(){nwFlush();pEditing=false;pSelPic=null;pSelBan=null;$('infoPop').classList.add('hidden');renderProf();show('prof');$('prof').scrollTop=0;}
+// Puesto semanal del Perfil: primero carga el ranking. Sin la lista no se sabe el puesto (antes ponía #1 a todos)
+let pPosT=0;
+function pPosPaint(){const R=window.DDRANK;if(SRV&&(!R||R.err)){$('pPos').textContent=R?'—':'…';return;}const rk=rkData(true);$('pPos').textContent=rk.pos>=0?'#'+(rk.pos+1):'—';}
 function renderProf(){
  ensurePass();
  $('pioN').textContent=save.pioMonths>=1?save.pioMonths:'7+';
@@ -2630,7 +2633,7 @@ function renderProf(){
  {const n=[...nwSet()].filter(k=>k[0]==='p'||k[0]==='b').length;$('pEditBig').innerHTML='✏️ EDITAR PERFIL'+(n?NWB(n):'');}
  $('pCountry').textContent='📍 '+save.region;$('pUid').textContent='ID: '+save.uid;$('pUid2').textContent=save.uid;$('pUidTxt').textContent=save.creator?'Tu ID de Creador. Los jugadores lo usan para encontrarte y agregarte':'Compártelo para que los demás te encuentren';
  $('pOutfit').innerHTML=['shirt','pants','shoes','hat','chain','mask'].map(k=>get(k,L[k])).filter(it=>!it.id.endsWith('_none')).map(it=>esc(it.n)).join('<br>');
- const rk=rkData(true);$('pPos').textContent=rk.pos>=0?'#'+(rk.pos+1):'—';
+ pPosPaint();if(SRV&&window.DDLoadRank&&Date.now()-pPosT>60000){pPosT=Date.now();window.DDLoadRank().then(pPosPaint).catch(()=>{});}
  if(pEditing){
   {const cur=save.rkBadge===undefined?ri:save.rkBadge;$('pRkSel').innerHTML=RBADGE.map((R,i)=>{const ok=i<=ri,on=ok&&cur===i;return`<button data-rk="${i}" class="${on?'on':''}${ok?'':' lk'}"><canvas width="96" height="110" style="width:48px;height:55px;border-radius:0;background:none"></canvas><b>${esc(RANKS[i][1])}</b><small>${on?'✓ PUESTA':ok?'PONER':'🔒 '+RANKS[i][0].toLocaleString('es')+' XP'}</small></button>`}).join('')+`<button data-rk="-1" class="${cur===-1?'on':''}"><span style="font-size:30px;line-height:55px">🚫</span><b>Ninguna</b><small>${cur===-1?'✓ PUESTA':'OCULTAR'}</small></button>`;
    $('pRkSel').querySelectorAll('button').forEach(b=>{const i=+b.dataset.rk,cv=b.querySelector('canvas');if(cv){const g=cv.getContext('2d');if(i>ri)g.globalAlpha=0.45;rankBadge(g,4,4,cv.width-8,cv.height-8,i);}b.onclick=()=>{if(i>ri){beep(150,0.1);return;}save.rkBadge=i;persist();beep(900,0.06,'triangle');renderProf();};});}
@@ -3241,8 +3244,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=148;
+window.DD_VER=149;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=148"></script>
+<script type="module" src="dd-firebase.js?v=149"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
