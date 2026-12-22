@@ -883,14 +883,14 @@ function skate(c,u){c.save();
  c.fillStyle='#ffd54a';c.font='800 '+Math.max(8,0.06*u)+'px Bungee,Impact,sans-serif';c.textAlign='center';c.fillText('DD',0,(bot-0.045)*u);
  c.fillStyle='#9aa0ad';c.fillRect(-0.2*u,(bot+0.035)*u,0.4*u,0.03*u);wh(-0.23,bot+0.075,0.05);wh(0.23,bot+0.075,0.05);
  c.restore();}
-function drawPerson(c,px,py,u,ph,air,slide,L,board){
+function drawPerson(c,px,py,u,ph,air,slide,L,board,fall=0,land=0){
  const sh=get('shirt',L.shirt),pa=get('pants',L.pants),zo=get('shoes',L.shoes),S=sh.st,sk=SKIN[L.skin]||SKIN[0],hc=HAIRCOL[L.hc]||HAIRCOL[0],fem=L.g==='f';
  c.save();c.translate(px,py);slide=+slide||0;
  const F=(x,y,w,h,col,r=0)=>{c.fillStyle=col;c.beginPath();if(r&&c.roundRect)c.roundRect(x*u,y*u,w*u,h*u,r*u);else c.rect(x*u,y*u,w*u,h*u);c.fill();};
  let sw=air?0.6:Math.sin(ph);
  if(board){sw=0.12;c.translate(0,-0.1*u);skate(c,u);}
- if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,air:air,slide:slide})){c.restore();return;}
- if(slide)c.scale(1+0.12*slide,1-0.48*slide); // sin 3D: versión sencilla
+ if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,air:air,slide:slide,fall,land})){c.restore();return;}
+ if(slide)c.scale(1+0.12*slide,1-0.48*slide);else if(land)c.scale(1+0.08*land,1-0.18*land); // sin 3D: versión sencilla
  const lL=Math.max(0,sw)*0.22,lR=Math.max(0,-sw)*0.22;
  for(const[x,l]of[[-0.25,lL],[0.05,lR]]){
   legs(F,c,u,sk,pa,zo,x,-0.86,-l,x<0?-1:1);
@@ -1055,6 +1055,13 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;
    const d=0.035+0.055*pump,sh=Math.sin(b/2);
    U.legs.forEach((l,i)=>{const di=d*(1+0.4*sh*(i?1:-1)),a=Math.acos(Math.max(-1,1-di/0.86));l.rotation.set(-a,0,(i?1:-1)*0.04);U.knees[i].rotation.set(2*a,0,0);U.feet[i].rotation.set(-a,0,0);});
    m.position.x=0.02*sh;m.position.y=-d*(1-0.4*Math.abs(sh));m.rotation.z=0;m.rotation.y=ry+0.2*Math.sin(b/4);if(U.head)U.head.rotation.set(0.1+0.18*Math.abs(Math.sin(b)),0.2*Math.sin(b/2),0);}
+  // 🪂 Caída: al bajar abre los brazos; al tocar el piso dobla las rodillas para amortiguar y se levanta corriendo
+  const mxr=(o,x,y,z,q)=>o.set(o.x+(x-o.x)*q,o.y+(y-o.y)*q,o.z+(z-o.z)*q),fl=run?p.fall||0:0,ld=run?p.land||0:0;
+  if(fl>0){U.arms.forEach((a,i)=>mxr(a.rotation,-0.35,0,(i?1:-1)*1.75,fl));U.elbows.forEach(e=>mxr(e.rotation,-0.35,0,0,fl));
+   mxr(U.legs[0].rotation,-0.75,0,-0.08,fl);mxr(U.knees[0].rotation,1.1,0,0,fl);mxr(U.legs[1].rotation,-0.2,0,0.08,fl);mxr(U.knees[1].rotation,0.45,0,0,fl);}
+  if(ld>0){const a=0.9,th=-0.38*ld;U.legs.forEach((l,i)=>{mxr(l.rotation,-(a+0.38),0,(i?1:-1)*0.16,ld);mxr(U.knees[i].rotation,2*a,0,0,ld);mxr(U.feet[i].rotation,-a,0,0,ld);});
+   U.arms.forEach((o,i)=>mxr(o.rotation,0.35,0,(i?1:-1)*0.95,ld));U.elbows.forEach(e=>mxr(e.rotation,-0.5,0,0,ld));
+   m.rotation.x=th;m.position.y=m.position.y*(1-ld)+0.86*(1+(Math.cos(a)-1)*ld)-0.86*Math.cos(th);m.position.z=-0.86*Math.sin(th);}
   // 🛝 Barrida: se echa hacia atrás, una pierna estirada, la otra doblada y una mano al piso. k va de 0 a 1 para entrar y salir suave
   const k=run&&p.slide>0?Math.min(1,p.slide):0;
   if(k>0){const mx=(o,x,y,z)=>o.set(o.x+(x-o.x)*k,o.y+(y-o.y)*k,o.z+(z-o.z)*k),th=0.8;
@@ -1615,7 +1622,10 @@ function update(dt){
  const zi=Math.floor(run.dist/600)%4;if(zi!==zoneIdx){zoneIdx=zi;showBanner('ZONA: '+ZONES[zi].n);beep(520,0.2,'triangle')}
  run.spawn-=dz;if(run.spawn<=0){spawnRow(FAR);run.spawn=(mode==='room'&&room&&room.rng)?Math.max(12,21-Math.floor(run.dist/50)*0.6)+room.rng()*6:Math.max(12,21-run.t*0.08)+Math.random()*6;}
  run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);
- if(run.y>0||run.vy>0){run.vy-=32*dt;run.y+=run.vy*dt;if(run.y<=0){run.y=0;run.vy=0}}
+ if(run.y>0||run.vy>0){run.vy-=32*dt;run.y+=run.vy*dt;if(run.y<=0){run.y=0;run.vy=0;run.ld=run.slide>0?0:0.001;}}
+ // caída: fl = brazos arriba al bajar; ld = segundos desde que tocó el piso (dobla rodillas y se levanta en 0.32 s). Solo es visual
+ run.fl=(run.fl||0)+((run.y>0&&run.vy<2?1:0)-(run.fl||0))*Math.min(1,dt*(run.y>0?9:16));if(run.fl<0.01)run.fl=0;
+ if(run.ld){run.ld+=dt;if(run.ld>0.32||run.y>0||run.slide>0)run.ld=0;}
  if(run.slide>0)run.slide-=dt;
  run.sk=(run.sk||0)+((run.slide>0.09&&run.y===0?1:0)-(run.sk||0))*Math.min(1,dt*20);if(run.sk<0.01)run.sk=0;
  if(run.safe>0)run.safe-=dt;
@@ -1830,8 +1840,10 @@ function drawPlayer(){
  const[gx,gy,s]=P(run.x,0,0),[px,py]=P(run.x,run.y,0);
  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(gx,gy,0.45*s*(1-Math.min(run.y,1.6)*0.25),0.12*s,0,0,7);ctx.fill();
  if(run.sk>0.3&&run.y===0&&run.board<=0){ctx.fillStyle='#d9d4c8';for(let i=0;i<6;i++){const q=(run.u*0.35+i*0.17)%1,sd=i%2?1:-1;ctx.globalAlpha=(1-q)*0.4*run.sk;ctx.beginPath();ctx.arc(px+sd*(0.15+q*0.5)*s,py+0.04*s-q*0.12*s,(0.05+q*0.1)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo de la barrida
+ const lt=run.ld||0,lk=lt?(lt<0.07?lt/0.07:1-Math.pow((lt-0.07)/0.25,1.5)):0;
+ if(lt){const q=lt/0.32;ctx.fillStyle='#d9d4c8';for(let i=0;i<8;i++){const sd=i%2?1:-1,o=(i>>1)*0.12;ctx.globalAlpha=(1-q)*0.5;ctx.beginPath();ctx.arc(px+sd*(0.15+o+q*0.55)*s,py+0.03*s-q*(0.04+o*0.25)*s,(0.04+q*0.09)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo al caer
  if(run.safe>0)ctx.globalAlpha=Math.floor(run.safe*10)%2?0.35:0.9;
- drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.y>0||(run.board>0&&!run.b2)?0:run.sk||0,myLook(),run.board>0);ctx.globalAlpha=1;
+ drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.y>0||(run.board>0&&!run.b2)?0:run.sk||0,myLook(),run.board>0,run.fl||0,Math.max(0,lk)*(run.board>0?0.5:1));ctx.globalAlpha=1;
  if(run.board>0){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.lineCap='round';for(let i=0;i<4;i++){const yy=py-(0.25+i*0.35)*s,xo=(0.42+((run.u*2+i*0.37)%1)*0.18)*s;for(const sx of[-1,1]){ctx.beginPath();ctx.moveTo(px+sx*xo,yy);ctx.lineTo(px+sx*xo,yy+0.22*s);ctx.stroke();}}}
 }
 function draw(){
@@ -3209,8 +3221,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=144;
+window.DD_VER=145;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=144"></script>
+<script type="module" src="dd-firebase.js?v=145"></script>
 </body></html>
