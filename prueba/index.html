@@ -538,6 +538,17 @@ input.name[readonly]{border-color:transparent;background:transparent}
 .rkr{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:10px;padding:8px 12px;font-weight:700;text-align:left}
 .rkr .p{width:34px;font:15px Bungee,sans-serif}.rkr .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rkr.me{outline:2px solid var(--acc)}.rkr.g1 .p{color:#ffd54a}.rkr.g2 .p{color:#d7dde6}.rkr.g3 .p{color:#e0915a}
+/* Podio del ranking semanal: insignia, marco y nombre de oro, plata y bronce */
+.rkr.top{position:relative;overflow:hidden;gap:12px;padding:9px 14px 9px 10px;font-size:18px;border:2px solid var(--m);background:linear-gradient(100deg,var(--bg1),rgba(14,16,28,.92) 72%);box-shadow:0 0 14px var(--gl)}
+.rkr.top1{--m:#ffcf3f;--bg1:rgba(255,190,30,.42);--gl:rgba(255,200,50,.45);--n1:#fff6c9;--n2:#ffc928;font-size:21px;padding-top:13px;padding-bottom:13px}
+.rkr.top2{--m:#cfd8e6;--bg1:rgba(190,205,230,.34);--gl:rgba(200,215,240,.28);--n1:#fff;--n2:#b4c2d8}
+.rkr.top3{--m:#e08a4c;--bg1:rgba(214,120,60,.36);--gl:rgba(224,138,76,.28);--n1:#ffe0c4;--n2:#ec9254}
+.rkr.top .med{flex:none;width:44px;height:50px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55))}.rkr.top1 .med{width:54px;height:61px}
+.rkr.top .tn{font-weight:900;color:var(--n2);background:linear-gradient(180deg,var(--n1) 20%,var(--n2) 80%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.rkr.top .s{color:var(--n1);font-weight:900;white-space:nowrap}
+.rkr.top.me{outline-offset:2px}
+.rkr.top1::after{content:"";position:absolute;top:0;bottom:0;left:0;width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:translateX(-120%);animation:rkShine 4s ease-in-out infinite;pointer-events:none}
+@keyframes rkShine{0%,45%{transform:translateX(-120%)}100%{transform:translateX(420%)}}
 select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;background:#171a22;color:#fff;border:2px solid rgba(255,255,255,.25)}
 .prize{width:100%;max-width:520px;background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.4);border-radius:12px;padding:10px;font-size:14px;font-weight:700;text-align:left;line-height:1.6}
 </style>
@@ -2905,11 +2916,16 @@ const key=reg?R:'global',r=seeded(save.week.id+key),N=reg?80:150,cap=reg?6000:95
  arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
 let rkTry=0,rkTm=0;
 function loadRk(){clearTimeout(rkTm);if(!window.DDLoadRank)return;const see=()=>!$('rank').classList.contains('hidden');window.DDLoadRank().then(()=>{if(!see())return;renderRank();if(window.DDRANK&&window.DDRANK.err&&rkTry++<6)rkTm=setTimeout(()=>{if(see())loadRk();},8000);}).catch(()=>{});}
+// Insignia del podio: escudo con alas de laurel y número (1 oro con corona, 2 plata, 3 bronce)
+function podMedal(n){const[a,b,c,d]=[['#fff3b0','#ffc31f','#b26a00','#5a3200'],['#ffffff','#b9c6da','#67758c','#2b3445'],['#ffd9b8','#d97b3d','#84401a','#451d08']][n-1];
+ const leaf=[[9,40,-50],[6,31,-25],[7,22,5],[12,14,30]].map(([x,y,g])=>`<ellipse cx="${x}" cy="${y}" rx="3" ry="6" transform="rotate(${g} ${x} ${y})"/>`).join('');
+ return`<svg class="med" viewBox="0 0 60 68" role="img" aria-label="Puesto ${n}"><defs><linearGradient id="pm${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><g fill="url(#pm${n})" stroke="${d}" stroke-width="1"><g>${leaf}</g><g transform="translate(60 0) scale(-1 1)">${leaf}</g><path d="M30 13L47 19V37Q47 53 30 63Q13 53 13 37V19Z" stroke-width="2"/>${n===1?'<path d="M19 13L17 2L24.500 7L30 0L35.500 7L43 2L41 13Z"/>':''}</g><path d="M30 18L42.500 22.500V37Q42.500 49.500 30 57.500Q17.500 49.500 17.500 37V22.500Z" fill="${d}" opacity=".88"/><text x="30" y="46" text-anchor="middle" font-family="Bungee,sans-serif" font-size="23" fill="url(#pm${n})">${n}</text></svg>`;}
 function renderRank(){ensureWeek();if(SRV&&window.DDRANK&&window.DDRANK.w!==save.week.id)window.DDRANK=null;const now=realNow(),next=weekStart().getTime()+7*864e5;
  $('rkReset').textContent='Se reinicia el lunes · faltan '+untilTxt(next-now);
  $('rkReg').classList.toggle('hidden',rkTab!=='reg');
  const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg',rkView||save.region),other=rkTab==='reg'&&!!rkView&&rkView!==save.region;$('rkReg').value=rkView||save.region;
- const row=(p,i)=>`<div class="rkr g${i+1}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer"><span class="p">${i+1}</span><span class="n ${(p.me&&save.creator)||p.cr?'gname':''}">${(p.me&&save.creator)||p.cr?'':''}${esc(p.n)}${(p.me?save.influencer:p.v)?VCHK:''}${p.f?' ★':''}${p.me?' (tú)':''}</span><span>${p.s} m</span></div>`;
+ const pod=(p,i)=>i<3&&p.s>0; // solo entra al podio quien ya corrió esta semana
+ const row=(p,i)=>`<div class="rkr g${i+1}${pod(p,i)?' top top'+(i+1):''}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer">${pod(p,i)?podMedal(i+1):`<span class="p">${i+1}</span>`}<span class="n ${(p.me&&save.creator)||p.cr?'gname':''}">${pod(p,i)&&!((p.me&&save.creator)||p.cr)?`<span class="tn">${esc(p.n)}</span>`:esc(p.n)}${(p.me?save.influencer:p.v)?VCHK:''}${p.f?' ★':''}${p.me?' (tú)':''}</span><span class="s">${p.s} m</span></div>`;
  let h=arr.slice(0,20).map(row).join('');
  if(pos>=20)h+=`<p class="note">…</p>`+row(meRow,pos);
  if(other)h=`<p class="sub">👀 Estás mirando ${esc(rkView)}. Tú compites en ${esc(save.region)}.</p>`+(h||'<p class="sub">Todavía no hay corredores de este país esta semana.</p>');
@@ -3313,8 +3329,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=150;
+window.DD_VER=151;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=150"></script>
+<script type="module" src="dd-firebase.js?v=151"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
