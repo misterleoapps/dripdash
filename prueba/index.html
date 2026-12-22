@@ -465,7 +465,7 @@ input.name[readonly]{border-color:transparent;background:transparent}
     <div class="pbody">
       <div style="display:flex;align-items:center;justify-content:center;gap:2px"><input class="name" id="pName" maxlength="14" aria-label="Nombre de jugador"><span id="pVer" style="font-size:22px"></span></div>
       <div class="ptitle" id="pTitle"></div>
-      <small style="color:#9aa0ad;font-weight:700" id="pCountry"></small>
+      <div style="display:flex;gap:6px;align-items:center;justify-content:center"><small style="color:#9aa0ad;font-weight:700" id="pCountry"></small><button id="pRgB" style="border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:12px;padding:4px 10px;font:800 12px Barlow,sans-serif">Cambiar país</button></div>
       <div style="display:flex;gap:6px;align-items:center"><small id="pUid" style="color:#c3c7d1;font-weight:800;letter-spacing:.5px"></small><button id="pUidCp" style="border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:8px;font:800 12px Barlow,sans-serif;padding:4px 8px;min-height:30px">📋 Copiar</button></div>
       <div><b id="pRank"></b> <small id="pXp" style="color:#9aa0ad"></small></div>
       <div class="bar"><i id="pBar"></i></div>
@@ -474,8 +474,8 @@ input.name[readonly]{border-color:transparent;background:transparent}
   <button class="b" id="pEditBig" style="position:relative;background:#39ff88;border-color:#39ff88;color:#04210f;width:100%;max-width:420px">✏️ EDITAR PERFIL</button>
   <div id="pEdit" class="hidden">
     <p class="psec">NOMBRE DE JUGADOR</p>
-    <input class="name" id="pName2" maxlength="14" style="width:100%;text-align:left" aria-label="Nombre de jugador">
-    <p class="note" style="text-align:left;width:100%;margin-top:-2px">De 3 a 14 caracteres: letras, números, punto, guion y guion bajo. Así te ven en el ranking y en las salas.</p>
+    <div style="display:flex;gap:8px;width:100%;align-items:center"><b id="pName2" style="flex:1;text-align:left;font-size:18px;overflow:hidden;text-overflow:ellipsis"></b><button class="b" id="pNmB" style="min-width:0;width:auto;min-height:42px;padding:6px 14px;font-size:14px">🪪 CAMBIAR</button></div>
+    <p class="note" style="text-align:left;width:100%;margin-top:-2px"><span id="pNmL"></span> · Así te ven en el ranking y en las salas.</p>
     <p class="psec">IMAGEN DE PERFIL</p>
     <p class="note" id="pPicNote" style="text-align:left;width:100%"></p>
     <div class="pics" id="pPics"></div>
@@ -581,6 +581,8 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <div class="bnd" id="shBox"></div>
   <div class="ssec"><span>🗓️ TIENDA DIARIA</span><span id="shT2"></span></div>
   <div class="sgrid" id="shDaily"></div>
+  <div class="ssec"><span>🪪 TARJETAS</span></div>
+  <div class="bnd" id="shCard"></div>
 </div><div class="shSec" data-sc="traje">
   <div class="ssec"><span>🥷 CONJUNTOS COMPLETOS</span><span>🔍 Toca para ver</span></div>
   <div id="shConj" style="width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px"></div>
@@ -2625,7 +2627,7 @@ function renderProf(){
  const all=bansAll();let bn=all.find(b=>b.id===save.banner);if(!bn||!banOk(bn))bn=BANS[0];$('pBan').style.setProperty('--bn',bn.bn);{const l=banLeft(bn.id),t=$('pTmp');t.textContent=l?l.replace('⏳ ','⏳ Temporal · '):'';t.classList.toggle('hidden',!l);}
  const pa=$('pAv');drawPicTo(pa,g=>{const u=pa.height*0.9;drawFront(g,pa.width/2,pa.height*0.5+1.42*u,u,L)});
  avatar($('pFull'),L);$('pVer').innerHTML=save.influencer?VCHK:'';$('pInfl').classList.toggle('hidden',!save.creator);$('pInfl').textContent=save.influencer?'🎬 QUITAR VISTA INFLUENCER (DEMO)':'🎬 VER MI CUENTA COMO INFLUENCER (DEMO)';
- $('pName').value=save.name;if($('pName2')&&document.activeElement!==$('pName2'))$('pName2').value=save.name;$('pName').classList.toggle('gname',!!save.creator);$('pName').readOnly=!pEditing;
+ $('pName').value=save.name;$('pName2').textContent=save.name;$('pNmL').textContent=nmLeft();$('pName').classList.toggle('gname',!!save.creator);$('pName').readOnly=true;
  const tg=tags(me());$('pTags').innerHTML=tg||'<p class="note" style="text-align:left">No tienes insignias visibles. Toca ✏️ Editar perfil para mostrarlas.</p>';
  $('pTitle').textContent=save.creator&&!hid('creator')?'El Creador · Fundador #000':save.founder&&!hid('founder')?'★ Fundador #'+String(save.founder).padStart(3,'0'):(save.pioMonths>=1&&save.pioMonths<=6&&!hid('pio'))?'Pionero · Mes '+save.pioMonths:save.tester&&!hid('tester')?'Tester Beta':r.name;$('pTitle').style.color=save.creator&&!hid('creator')?'#ffd54a':'';$('pTitle').style.textShadow=save.creator&&!hid('creator')?'0 0 10px rgba(255,213,74,.6)':'';
  $('pEditB').textContent=pEditing?'✓ LISTO':'✏️ EDITAR PERFIL';$('pEditB').classList.toggle('on',pEditing);
@@ -2713,8 +2715,35 @@ $('pEditBig').onclick=()=>{pEditing=true;renderProf();$('prof').scrollTop=0};
 $('pEditBot').onclick=$('pEditBig').onclick;
 $('pTagAll').onclick=()=>{save.hideTags=[];persist();renderProf()};
 $('pTagNone').onclick=()=>{save.hideTags=tagList(me()).map(x=>x[0]);persist();renderProf()};
-$('pName2').addEventListener('input',e=>{const v=e.target.value.replace(/[^\wÁÉÍÓÚáéíóúÑñ._-]/g,'').slice(0,14);e.target.value=v;if(v.length>=3){save.name=v;persist();$('pName').value=v;$('mName').textContent=(save.creator?'':'')+v;}});
-$('pName').addEventListener('input',e=>{const v=e.target.value.replace(/[^\wÁÉÍÓÚáéíóúÑñ._-]/g,'').slice(0,14);e.target.value=v;if(v){save.name=v;persist();}});
+// 🪪 Cambio de nombre: 2 gratis; después cada cambio gasta una tarjeta (💎 100). La cuenta la lleva el servidor (Worker)
+const CARDS={nombre:100};
+const nmFree=()=>save.creator?99:Math.max(0,save.nmFree===undefined?2:save.nmFree|0),nmCards=()=>Math.max(0,save.nmCards|0);
+const nmLeft=()=>save.creator?'Tu cuenta de Creador no tiene límite':nmFree()>0?`Te ${nmFree()===1?'queda 1 cambio gratis':'quedan '+nmFree()+' cambios gratis'}`:nmCards()>0?`Tienes ${nmCards()} ${nmCards()===1?'tarjeta':'tarjetas'} de cambio de nombre`:'Ya usaste tus 2 cambios gratis';
+const nmBad=v=>v.length<3?'Usa al menos 3 letras o números.':v===save.name?'Ese ya es tu nombre.':!save.creator&&/(mister\s*leo|misterleo|creador|drip\s*dash|admin|moderador)/i.test(v)?'Ese nombre está reservado. Prueba con otro.':'';
+function nameCard(){payGems(CARDS.nombre,'Tarjeta de cambio de nombre',()=>{if(!(SRV&&window.DDEco))save.nmCards=nmCards()+1;setTimeout(()=>{if(!$('prof').classList.contains('hidden'))renderProf();if(!$('shop').classList.contains('hidden'))renderShop();},50);},{k:'card',id:'nombre'});}
+function askName(txt,err){
+ if(!save.creator&&nmFree()<1&&nmCards()<1){ask(`<b>🪪 Cambiar nombre</b><p>Ya usaste tus 2 cambios gratis. Cada cambio nuevo cuesta una tarjeta de <i class="rg">💎</i> ${CARDS.nombre} Gemas Rojas.</p>`,'COMPRAR TARJETA',nameCard);return;}
+ ask(`<b>🪪 Cambiar nombre</b><p class="note">${esc(nmLeft())}</p><input class="name" id="nmIn" maxlength="14" autocomplete="off" style="width:100%;box-sizing:border-box" value="${esc(txt===undefined?save.name:txt)}" aria-label="Nombre nuevo">${err?`<p style="color:#ff6b81;font-weight:800;margin:6px 0 0">${esc(err)}</p>`:''}<p class="note">De 3 a 14 caracteres: letras, números, punto, guion y guion bajo.</p>`,'CONTINUAR',()=>{
+  const v=$('nmIn').value.replace(/[^\wÁÉÍÓÚáéíóúÑñ._-]/g,'').slice(0,14),bad=nmBad(v);if(bad){beep(150,0.12);askName(v,bad);return;}
+  ask(`<b>¿Llamarte ${esc(v)}?</b><p>${save.creator?'':nmFree()>0?`Usarás 1 cambio gratis. ${nmFree()>1?'Te quedará '+(nmFree()-1)+'.':'Es el último gratis.'}`:'Gastarás 1 tarjeta de cambio de nombre.'}</p>`,'SÍ, CAMBIAR',()=>{
+   const fin=()=>{save.name=v;persist();$('mName').textContent=v;if(!$('prof').classList.contains('hidden'))renderProf();showBanner('🪪 ¡AHORA ERES '+v.toUpperCase()+'!');beep(1200,0.15,'triangle');try{window.DDScore&&window.DDScore()}catch(e){}};
+   if(SRV&&window.DDEco){showBanner('⏳ CAMBIANDO…');window.DDEco.call({op:'rename',n:v}).then(fin).catch(e=>ecoErr(e&&e.message==='Operación inválida'?{message:'El cambio de nombre estará listo en unos minutos. Intenta más tarde.'}:e));return;}
+   if(!save.creator){if(nmFree()>0)save.nmFree=nmFree()-1;else save.nmCards=nmCards()-1;}fin();});});
+ const i=$('nmIn');i.addEventListener('input',()=>{const v=i.value.replace(/[^\wÁÉÍÓÚáéíóúÑñ._-]/g,'').slice(0,14);if(v!==i.value)i.value=v;});}
+$('pName').onclick=()=>askName();$('pNmB').onclick=()=>askName();
+// 📍 País: se pregunta una vez y se cambia desde el Perfil. El primer cambio es libre; después, uno cada 30 días
+const REG_DAYS=30,regWait=()=>save.creator||!save.regN?0:Math.max(0,Math.ceil(((save.regAt||0)+REG_DAYS*864e5-realNow())/864e5));
+const TZR=[[/Mexico_City|Monterrey|Tijuana|Cancun|Merida|Chihuahua|Hermosillo|Mazatlan|Matamoros|Ciudad_Juarez|Ojinaga|Bahia_Banderas/,'México'],[/Guatemala/,'Guatemala'],[/Tegucigalpa/,'Honduras'],[/El_Salvador/,'El Salvador'],[/Managua/,'Nicaragua'],[/Costa_Rica/,'Costa Rica'],[/Panama/,'Panamá'],[/Bogota/,'Colombia'],[/Caracas/,'Venezuela'],[/Guayaquil|Galapagos/,'Ecuador'],[/Lima/,'Perú'],[/La_Paz/,'Bolivia'],[/Asuncion/,'Paraguay'],[/Montevideo/,'Uruguay'],[/Argentina|Buenos_Aires/,'Argentina'],[/Santiago|Punta_Arenas/,'Chile'],[/Santo_Domingo/,'República Dominicana'],[/Puerto_Rico/,'Puerto Rico'],[/Havana/,'Cuba'],[/Sao_Paulo|Manaus|Fortaleza|Recife|Bahia$|Belem|Cuiaba|Porto_Velho|Maceio|Araguaina|Campo_Grande|Boa_Vista|Rio_Branco/,'Brasil'],[/Madrid|Canary|Ceuta/,'España'],[/New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Indiana|Boise|Honolulu|Kentucky|North_Dakota|Menominee|Juneau/,'Estados Unidos']];
+function guessReg(){let z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}const m=TZR.find(([x])=>x.test(z));return m?m[1]:'Otro país';}
+const regSel=(id,cur)=>`<select class="reg" id="${id}" style="width:100%" aria-label="País">${REGIONS.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+function setReg(v){save.region=v;save.regOk=1;persist();rkView='';if(!$('prof').classList.contains('hidden'))renderProf();try{window.DDScore&&window.DDScore()}catch(e){}}
+function askReg(){const w=regWait();
+ if(w>0){ask(`<b>📍 ${esc(save.region)}</b><p>Podrás cambiar de país en ${w} ${w===1?'día':'días'}. Así el ranking de cada país es justo.</p>`,'ENTENDIDO',null);return;}
+ ask(`<b>📍 ¿De qué país eres?</b><p>Competirás en el ranking de ese país. Tu récord de la semana se va contigo.</p>${regSel('rgIn',save.region)}<p class="note">${save.creator?'':save.regN?'Después de cambiarlo tendrás que esperar 30 días para volver a hacerlo.':'Este primer cambio es libre. Los siguientes serán uno cada 30 días.'}</p>`,'GUARDAR',()=>{const v=$('rgIn').value;if(v===save.region){setReg(v);return;}save.regN=(save.regN||0)+1;save.regAt=realNow();setReg(v);showBanner('📍 AHORA COMPITES EN '+v.toUpperCase());beep(1200,0.15,'triangle');});}
+// La pregunta de la primera vez (también a quienes ya jugaban, porque antes todos quedaban en Estados Unidos)
+window.DDAskReg=()=>{if(save.regOk)return true;if(state!=='menu'||$('menu').classList.contains('hidden')||document.querySelector('.modal:not(.hidden)'))return false;
+ ask(`<b>📍 ¿De qué país eres?</b><p>Así compites en el ranking de tu país. Puedes cambiarlo después en tu Perfil.</p>${regSel('rgIn',save.region!=='Estados Unidos'?save.region:guessReg())}`,'LISTO',()=>{setReg($('rgIn').value);showBanner('📍 COMPITES EN '+save.region.toUpperCase());beep(1200,0.15,'triangle');});return true;};
+$('pRgB').onclick=askReg;
 $('pInfl').onclick=()=>{save.influencer=!save.influencer;if(save.influencer){save.banner='estrella';save.pic='estrella';showBanner('✔ VERIFICADO');beep(1318,0.2,'triangle');}else{if(save.banner==='estrella')save.banner='ml';if(save.pic==='estrella')save.pic='ml';}persist();renderProf();miniAv($('mMini'));$('prof').scrollTop=0;};
 $('pUidCp').onclick=()=>{try{navigator.clipboard.writeText(save.uid).then(()=>{$('pUidCp').textContent='✓ Copiado';setTimeout(()=>$('pUidCp').textContent='📋 Copiar',1500)}).catch(()=>{$('pUidCp').textContent=save.uid})}catch(e){$('pUidCp').textContent=save.uid}};
 $('pUidCp2').onclick=()=>{const b=$('pUidCp2');try{navigator.clipboard.writeText(save.uid).then(()=>{b.textContent='✓ Copiado';setTimeout(()=>b.textContent='📋 Copiar',1500)}).catch(()=>{b.textContent='Mantén presionado el ID'})}catch(e){b.textContent='Mantén presionado el ID'}};
@@ -2827,37 +2856,39 @@ const weekId=()=>{const w=new Date(weekStart().getTime()-WK_TZ);return w.getUTCF
 const weekNum=id=>{const a=String(id||'').split('-').map(Number);return a.length===3?Date.UTC(a[0],a[1]-1,a[2])||0:0};
 // Si la partida quedó en una semana "adelantada" (otro huso horario), su récord pasa a la semana actual en vez de borrarse
 function ensureWeek(){const id=weekId();if(save.week.id!==id){save.week={id,best:weekNum(save.week.id)>weekNum(id)?save.week.best||0:0};persist()}}
-const REGIONS=['Estados Unidos','México','Guatemala','Honduras','El Salvador','Colombia','Venezuela','Ecuador','Perú','Argentina','Chile','República Dominicana'];
+const REGIONS=['Estados Unidos','México','Guatemala','Honduras','El Salvador','Colombia','Venezuela','Ecuador','Perú','Argentina','Chile','República Dominicana','Nicaragua','Costa Rica','Panamá','Bolivia','Paraguay','Uruguay','Puerto Rico','Cuba','España','Brasil','Otro país'];
 const NA=['Dark','Luna','Rayo','Neo','King','Nena','Shadow','Zero','Tigre','Lobo','Kira','Santi','Vale','Cami','Max','Sky','Fénix','Toxic','Angel','Brayan','Yeni','Joss'],NB=['_07','GG','X','.rx','Pro','19','MX','_YT','','2K','23','Boss','_TV','HN','01'];
 let rkTab='reg';
-function rkData(reg){ensureWeek();
- if(SRV){const L=(window.DDRANK&&window.DDRANK.list)||[];const arr=L.filter(p=>!reg||p.reg===save.region).map(p=>Object.assign({},p));const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(meRow.s>0)arr.push(meRow);arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
-const key=reg?save.region:'global',r=seeded(save.week.id+key),N=reg?80:150,cap=reg?6000:9500;
+let rkView=''; // país que se está MIRANDO en el ranking ('' = el mío). Mirar otro no cambia el tuyo
+function rkData(reg,R=save.region){ensureWeek();const mine=!reg||R===save.region;
+ if(SRV){const L=(window.DDRANK&&window.DDRANK.list)||[];const arr=L.filter(p=>!reg||p.reg===R).map(p=>Object.assign({},p));const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(mine&&meRow.s>0)arr.push(meRow);arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
+const key=reg?R:'global',r=seeded(save.week.id+key),N=reg?80:150,cap=reg?6000:9500;
  const arr=[];for(let i=0;i<N;i++)arr.push({n:NA[Math.floor(r()*NA.length)]+NB[Math.floor(r()*NB.length)],s:Math.floor(200+cap*Math.pow(r(),2.4)),f:r()<0.12});
- const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(meRow.s>0)arr.push(meRow);
+ const meRow={n:save.name,s:save.week.best,me:true,f:!!save.founder&&!hid('founder')};if(mine&&meRow.s>0)arr.push(meRow);
  arr.sort((a,b)=>b.s-a.s);return{arr,meRow,pos:arr.indexOf(meRow)};}
 let rkTry=0,rkTm=0;
 function loadRk(){clearTimeout(rkTm);if(!window.DDLoadRank)return;const see=()=>!$('rank').classList.contains('hidden');window.DDLoadRank().then(()=>{if(!see())return;renderRank();if(window.DDRANK&&window.DDRANK.err&&rkTry++<6)rkTm=setTimeout(()=>{if(see())loadRk();},8000);}).catch(()=>{});}
 function renderRank(){ensureWeek();if(SRV&&window.DDRANK&&window.DDRANK.w!==save.week.id)window.DDRANK=null;const now=realNow(),next=weekStart().getTime()+7*864e5;
  $('rkReset').textContent='Se reinicia el lunes · faltan '+untilTxt(next-now);
  $('rkReg').classList.toggle('hidden',rkTab!=='reg');
- const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg');
+ const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg',rkView||save.region),other=rkTab==='reg'&&!!rkView&&rkView!==save.region;$('rkReg').value=rkView||save.region;
  const row=(p,i)=>`<div class="rkr g${i+1}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer"><span class="p">${i+1}</span><span class="n ${(p.me&&save.creator)||p.cr?'gname':''}">${(p.me&&save.creator)||p.cr?'':''}${esc(p.n)}${(p.me?save.influencer:p.v)?VCHK:''}${p.f?' ★':''}${p.me?' (tú)':''}</span><span>${p.s} m</span></div>`;
  let h=arr.slice(0,20).map(row).join('');
  if(pos>=20)h+=`<p class="note">…</p>`+row(meRow,pos);
- if(meRow.s<=0)h+=`<p class="sub">Aún no tienes carreras esta semana. ¡Corre para entrar al ranking!</p>`;
+ if(other)h=`<p class="sub">👀 Estás mirando ${esc(rkView)}. Tú compites en ${esc(save.region)}.</p>`+(h||'<p class="sub">Todavía no hay corredores de este país esta semana.</p>');
+ if(!other&&meRow.s<=0)h+=`<p class="sub">Aún no tienes carreras esta semana. ¡Corre para entrar al ranking!</p>`;
  if(SRV&&rkTab!=='fri'&&!window.DDRANK)h='<p class="sub">⏳ Cargando ranking…</p>'+h;
  if(SRV&&rkTab!=='fri'&&window.DDRANK&&window.DDRANK.err)h='<p class="sub" style="color:#ffd54a">📶 No se pudo cargar el ranking. Reintentando…<br><small style="opacity:.7">'+esc(window.DDRANK.err)+'</small></p>'+h;
- else if(SRV&&rkTab!=='fri'&&window.DDRANK&&arr.length<=1&&meRow.s>0)h+=`<p class="sub">Por ahora eres el único en este ranking. ¡Invita a tus amigos!</p>`;
+ else if(SRV&&rkTab!=='fri'&&window.DDRANK&&!other&&arr.length<=1&&meRow.s>0)h+=`<p class="sub">Por ahora eres el único en este ranking. ¡Invita a tus amigos!</p>`;
  document.querySelector('#rank .prize').classList.toggle('hidden',rkTab==='fri');
  if(rkTab==='fri'&&!save.fr.list.length)h='<p class="sub">Aún no tienes amigos. Agrégalos en 🤝 Amigos para competir con ellos.</p>';
  $('rkList').innerHTML=h;
- for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV){if(!p.u)return;if(findPlayer(p.u)){openPlayerPop(p.u);return;}if(window.DDFindPid)window.DDFindPid(p.u).then(pl=>{if(pl)openPlayerPop(pl.uid);else showBanner('NO SE PUDO ABRIR SU PERFIL');});return;}const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?save.region:REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
+ for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV){if(!p.u)return;if(findPlayer(p.u)){openPlayerPop(p.u);return;}if(window.DDFindPid)window.DDFindPid(p.u).then(pl=>{if(pl)openPlayerPop(pl.uid);else showBanner('NO SE PUDO ABRIR SU PERFIL');});return;}const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?(rkView||save.region):REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
 }
 $('rkReg').innerHTML=REGIONS.map(x=>`<option${x===save.region?' selected':''}>${esc(x)}</option>`).join('');
-$('rkReg').onchange=e=>{save.region=e.target.value;persist();renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');if(SRV&&$('fdDemo'))$('fdDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
+$('rkReg').onchange=e=>{rkView=e.target.value;renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');if(SRV&&$('fdDemo'))$('fdDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
 for(const b of $('rkTabs').querySelectorAll('button'))b.onclick=()=>{rkTab=b.dataset.r;for(const x of $('rkTabs').querySelectorAll('button'))x.classList.toggle('on',x===b);renderRank()};
-$('bRank').onclick=()=>{rkTry=0;renderRank();show('rank');loadRk();};$('bBackR').onclick=()=>show('menu');
+$('bRank').onclick=()=>{rkTry=0;rkView='';renderRank();show('rank');loadRk();};$('bBackR').onclick=()=>show('menu');
 
 function grantR(r){const K={i:'owned',e:'ownedEmotes',t:'ownedTrails',b:'ownedBans',pic:'ownedPics'};if(!r||r[0]==='c'||!K[r[0]])return;const a=save[K[r[0]]]=save[K[r[0]]]||[];if(!a.includes(r[1]))a.push(r[1]);}
 function syncPass(){ensurePass();for(const l of save.pass.cf)grantR(FREE[l]);for(const l of save.pass.ce)grantR(ELITE[l]);persist();}
@@ -3166,6 +3197,7 @@ function renderShop(){shopTab(shTab);const d=shopDay(),now=new Date(),tm=new Dat
  const done=save.boxDay===today();
  $('shBox').innerHTML=`<div style="font-size:38px">🎁</div><div style="flex:1"><b>Caja de estilo gratis</b><br><small>${done?'Ya la abriste hoy · vuelve en '+untilTxt(tm-now):'Una prenda al azar · 1 al día'}</small></div><button id="shBoxB" ${done?'disabled':''}>${done?'✓ ABIERTA':save.noAds?'🎁 ABRIR':'▶ VER ANUNCIO'}</button>`;
  $('shBoxB').onclick=()=>watchAd(()=>{save.boxDay=today();const pool=SHOP_POOL().filter(x=>x.p<=400&&!hasThing(x));let got;if(pool.length){got=pool[rnd(pool.length)];grantThing(got)}else{got={n:'¡Ya tienes todo lo de la caja!'}}persist();beep(1568,0.25,'triangle');renderShop();ask(`<div style="font-size:52px">🎁</div><b>¡Te salió!</b><p style="font-size:18px;color:#ffd54a;font-weight:800">${esc(got.n)}</p>`,'¡GENIAL!',null);});
+ $('shCard').innerHTML=`<div style="font-size:32px">🪪</div><div style="flex:1"><b>Cambio de nombre</b><br><small>${nmFree()>0&&!save.creator?esc(nmLeft())+'. Todavía no la necesitas':'Cambia tu nombre una vez. Tienes: '+nmCards()}</small></div><button id="shCardB"><i class="rg">💎</i> ${CARDS.nombre}</button>`;$('shCardB').onclick=nameCard;
  $('shDaily').innerHTML=d.daily.map((x,i)=>{const own=hasThing(x);return`<div class="sitem"><canvas width="152" height="152" ${x.k==='item'?`data-th="${x.id}"`:`data-pic="${x.id}"`}></canvas><b>${esc(x.n)}</b><span class="rar" style="color:${RARC[rarOf(x.p)]}">${rarOf(x.p)}</span><button data-i="${i}" class="${own?'own':''}">${own?'✓ TIENES':'🪙 '+x.p}</button></div>`}).join('');
  drawThumbs($('shDaily'));for(const cv of $('shDaily').querySelectorAll('canvas[data-pic]'))drawIcon(cv.getContext('2d'),cv.width,cv.height,PICS.find(p=>p.id===cv.dataset.pic));
  for(const b of $('shDaily').querySelectorAll('button'))b.onclick=()=>{const x=d.daily[+b.dataset.i];if(hasThing(x))return;payCoins(x.p,x.n,()=>grantThing(x),{k:x.k,id:x.id});};

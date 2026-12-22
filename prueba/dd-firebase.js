@@ -2319,8 +2319,10 @@ async function newsOnEntry() {
   card.querySelector(".ddX").onclick = () => { closeEv(); setTimeout(newsOnEntry, 400); };
   const all = card.querySelector("#nwAll"); if (all) all.onclick = () => { markSeen(L.map(x => x.id)); openNews(); };
 }
-let newsStarted = false;
-onAuthStateChanged(auth, u => { if (u && !newsStarted) { newsStarted = true; setTimeout(newsOnEntry, 3500); } });
+// 📍 Pregunta el país una vez, cuando la partida ya cargó y no hay otro aviso abierto
+const regIv = setInterval(() => { if (!curUid || !synced || document.hidden || !newsStarted2 || !evPop.classList.contains("hide")) return; try { if (window.DDAskReg && window.DDAskReg()) clearInterval(regIv); } catch (e) { clearInterval(regIv); } }, 1500);
+let newsStarted = false, newsStarted2 = false;
+onAuthStateChanged(auth, u => { if (u && !newsStarted) { newsStarted = true; setTimeout(() => newsOnEntry().catch(() => {}).finally(() => { newsStarted2 = true; }), 3500); } });
 setInterval(() => { if (!document.hidden) loadNews(); }, 300000);
 async function openInflForm() {
   const card = evPop.querySelector(".card");
@@ -2519,6 +2521,7 @@ async function applyWallet(w) {
     if (sv.look) for (const [cat, id] of Object.entries(sv.look)) if (P.i.includes(id) && !mine.i.has(id)) { if (DEF[cat]) sv.look[cat] = DEF[cat]; else delete sv.look[cat]; }
   }
   if (w.wheel) sv.wheel = Object.assign({}, w.wheel);
+  if (w.nm) { sv.nmFree = Math.max(0, w.nm.f | 0); sv.nmCards = Math.max(0, w.nm.c | 0); }   // 🪪 cambios de nombre gratis y tarjetas
   // 🎟️ Pase Élite: solo vale el que está registrado en el servidor
   if (Array.isArray(w.elite)) { window.DDEliteSrv = true; if (sv.pass && !window.DD_ADMIN && !sv.creator) sv.pass.elite = w.elite.includes(sv.pass.season || "T1"); }
   X.persist();
