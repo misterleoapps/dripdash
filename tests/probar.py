@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Pruebas automáticas de Drip Dash. Abren el juego en un navegador y lo usan como un jugador.
+
+  python3 tests/probar.py            → prueba el juego publicado (la raíz del repo)
+  python3 tests/probar.py prueba     → prueba la versión de prueba (carpeta prueba/)
+
+Si algo falla, termina con error y NO se debe publicar.
+No tocan Firebase ni Cloudflare: usan una partida inventada dentro del navegador de la prueba.
+DD_THREE=/ruta/three.min.js usa una copia local de la librería 3D (si no hay internet).
+"""
+import functools, http.server, json, os, pathlib, re, subprocess, sys, threading, time
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+ROOT = REPO / (sys.argv[1] if len(sys.argv) > 1 else "")
+fails, total = [], 0
+
+
+def ok(name, cond, extra=""):
+    global total
+    total += 1
+    print(("✅ " if cond else "❌ ") + name + (f"  → {extra}" if extra != "" and not cond else ""), flush=True)
+    if not cond:
+        fails.append(name)
+
+
+# ---------- 1) Archivos ----------
+def archivos():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    ver = (ROOT / "version.txt").read_text().strip()
+    dd = re.search(r"window\.DD_VER=(\d+)", html)
+    src = re.search(r"dd-firebase\.js\?v=(\d+)", html)
+    ok("version.txt, DD_VER y dd-firebase.js?v= son el mismo número",
+       bool(dd and src and ver == dd[1] == src[1]), f"{ver} / {dd and dd[1]} / {src and src[1]}")
+
+    mods = [ROOT / "dd-firebase.js"] + (sorted((REPO / "worker").glob("*.js")) if ROOT == REPO else [])
+    for f in mods:
+        r = subprocess.run(["node", "--check", "--input-type=module"], input=f.read_text(encoding="utf-8"), text=True, capture_output=True)
+        ok(f"{f.name} no tiene errores de escritura", r.returncode == 0, r.stderr[-300:])
+
+    if ROOT != REPO:
+        return
+    try:
+        rules = json.loads((REPO / "database.rules.json").read_text(encoding="utf-8"))["rules"]
+        ok("Reglas de Realtime Database completas", {"presence", "rooms", "invites", "squads"} <= set(rules), list(rules))
+    except Exception as e:
+        ok("Reglas de Realtime Database completas", False, e)
+
+    # Los precios que cobra el servidor deben ser los mismos que enseña el juego
+    pj = REPO / "precios.json"
+    old = pj.read_text(encoding="utf-8")
+    try:
+        subprocess.run(["node", "tools/precios.mjs"], cwd=REPO, check=True, capture_output=True)
+        a, b = json.loads(old), json.loads(pj.read_text(encoding="utf-8"))
+    finally:
+        pj.write_text(old, encoding="utf-8")
+    dif = [k for k in b if k not in ("v", "suits") and a.get(k) != b[k]]
+    ok("precios.json coincide con el juego", not dif, f"cambió {dif}: correr node tools/precios.mjs")
+    falta = [k for k in b["suits"] if a["suits"].get(k) != b["suits"][k]]
+    if falta:
+        print(f"⚠️  Aviso: precios.json no conoce estos trajes: {falta} (correr node tools/precios.mjs)")
+
+    tracked = subprocess.run(["git", "ls-files"], cwd=REPO, text=True, capture_output=True).stdout.split("\n")
+    malos = [f for f in tracked if re.search(r"\.(jks|keystore|pem|p12)$|(^|/)\.env", f)]
+    clave = "-----BEGIN " + "PRIVATE KEY-----"
+    for f in tracked:
+        if f.endswith((".js", ".mjs", ".json", ".html", ".md", ".py", ".yml", ".kt", ".kts")) and (REPO / f).exists():
+            if clave in (REPO / f).read_text(encoding="utf-8", errors="ignore"):
+                malos.append(f)
+    ok("No hay llaves secretas en el proyecto", not malos, malos)
+
+
+# ---------- 2) El juego ----------
+PREMIO = [{"t": "coins", "v": 100}]
+
+
+def mail(i, title, rewards, **k):
+    return dict({"id": i, "from": "Equipo Drip Dash", "title": title, "body": "x", "date": "1 ene", "rewards": rewards, "read": True}, **k)
+
+
+def partida(**k):
+    s = {"coins": 5000, "gems": 0, "best": 900, "xp": 0, "games": 0, "wins": 0, "name": "Prueba", "founder": 0, "tester": False, "creator": False,
+         "board": 1, "v2": 1, "v3": 1, "v4": 1, "v6": 1, "evMail": 1, "mail": [], "banner": "neon", "music": False,
+         "owned": ["s_blanca", "p_jeans", "z_blancos"],
+         "look": {"g": "m", "skin": 1, "hair": "corto", "hc": 0, "shirt": "s_blanca", "pants": "p_jeans", "shoes": "z_blancos", "hat": "h_none", "chain": "c_none", "mask": "m_none"}}
+    s.update(k)
+    return s
+
+
+LIMPIA = "()=>{const r=DDR.run;r.spawn=1e9;r.objs=[];r.board=0;r.charge=1;r.safe=0;r.lane=0;r.slide=0;}"
+
+
+def juego():
+    from playwright.sync_api import sync_playwright
+
+    class H(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_port}/index.html"
+    three = os.environ.get("DD_THREE")
+
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+
+        def abrir(sv, gfx="low"):
+            c = b.new_context(viewport={"width": 405, "height": 877}, is_mobile=True, has_touch=True, locale="es-419")
+            c.add_init_script("if(!localStorage.cu_save){localStorage.setItem('cu_save',%s);localStorage.setItem('dd_gfx','%s')}" % (json.dumps(json.dumps(sv)), gfx))
+            c.route("**/dd-firebase.js*", lambda r: r.abort())
+            c.route("**/fonts.g*/**", lambda r: r.abort())
+            if three:
+                c.route("**/three.min.js", lambda r: r.fulfill(path=three, content_type="text/javascript"))
+            g = c.new_page()
+            g.set_default_timeout(15000)
+            g.errs = []
+            g.on("pageerror", lambda e: g.errs.append(str(e)[:200]))
+            g.on("console", lambda m: g.errs.append(m.text[:200]) if m.type == "warning" and m.text.startswith("3D") else None)
+            g.goto(url, wait_until="load")
+            g.wait_for_function("window.DDR&&window.DDG")
+            time.sleep(1)
+            return c, g
+
+        def tap(d, x, y, dx=0, dy=0, dur=.08):
+            ev = lambda t, pts: d.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": pts})
+            ev("touchStart", [{"x": x, "y": y}]); time.sleep(dur / 2)
+            if dx or dy: ev("touchMove", [{"x": x + dx, "y": y + dy}])
+            time.sleep(dur / 2); ev("touchEnd", [])
+
+        # --- menú y pantallas
+        c, g = abrir(partida())
+        ok("El juego abre y muestra el menú", g.is_visible("#menu") and g.evaluate("DDR.state") == "menu")
+        ok("Los personajes 3D cargan", g.evaluate("!!DDX.init3D()"))
+        for n, bt, sc in [("Tienda", "bShop", "shop"), ("Misiones", "bMiss", "miss"), ("Pase", "bPass", "pass"), ("Ranking", "bRank", "rank"),
+                          ("Buzón", "bMail2", "mail"), ("Amigos", "bFind", "find"), ("Perfil", "bProf", "prof")]:
+            g.evaluate("i=>{DDR.show('menu');document.getElementById(i).click()}", bt)
+            time.sleep(.25)
+            ok(f"Abre la pantalla {n}", g.evaluate("s=>!document.getElementById(s).classList.contains('hidden')&&document.getElementById(s).innerText.length>20", sc))
+        g.evaluate("()=>{DDR.show('menu');openWard()}"); time.sleep(.4)
+        ok("Abre la pantalla Vestidor", g.is_visible("#ward"))
+        g.evaluate("()=>{DDR.show('menu');document.getElementById('bMusic').click()}"); time.sleep(.2)
+        ok("Abre Ajustes con gráficos y patineta", g.is_visible("#gfxB") and g.is_visible("#abB"))
+        for q in ("high", "low", "auto"):
+            g.evaluate("q=>document.querySelector(`#gfxB [data-g=${q}]`).click()", q)
+        ok("Se puede cambiar la calidad de gráficos", g.evaluate("localStorage.getItem('dd_gfx')") == "auto")
+        g.evaluate("document.querySelector('#gfxB [data-g=low]').click()")
+        g.click("#muClose")
+        ok("Menús sin errores", not g.errs, g.errs); g.errs.clear()
+
+        # --- carrera
+        d = c.new_cdp_session(g)
+        g.evaluate("()=>startSolo()"); g.evaluate(LIMPIA); time.sleep(.6)
+        a = g.evaluate("DDR.run.dist"); time.sleep(.6)
+        ok("La carrera avanza", g.evaluate("DDR.run.dist") > a > 0)
+        tap(d, 200, 400, dx=70); time.sleep(.15)
+        ok("Deslizar cambia de carril", g.evaluate("DDR.run.lane") == 1)
+        g.evaluate(LIMPIA); tap(d, 200, 400, dy=-70); time.sleep(.2)
+        ok("Deslizar arriba salta", g.evaluate("DDR.run.y") > 0)
+        g.wait_for_function("DDR.run.y===0")
+        ok("Después del salto cae al piso", g.evaluate("DDR.run.y") == 0)
+        g.evaluate(LIMPIA); tap(d, 200, 400, dy=70); time.sleep(.05)
+        ok("Deslizar abajo se agacha", g.evaluate("DDR.run.slide") > 0)
+        g.evaluate(LIMPIA); time.sleep(.6)
+        tap(d, 200, 400); time.sleep(.2); tap(d, 205, 402); time.sleep(.15)
+        ok("Doble toque activa la patineta", g.evaluate("DDR.run.board") > 0)
+        g.evaluate(LIMPIA); time.sleep(.6); tap(d, 200, 400, dx=-60); tap(d, 200, 400, dx=60); time.sleep(.1)
+        ok("Deslizar rápido NO activa la patineta", g.evaluate("DDR.run.board") <= 0)
+        g.evaluate(LIMPIA); g.evaluate("()=>{DDR.run.slide=2;DDR.run.objs=[{type:'beam',lane:0,z:3,col:'#f00'}]}"); time.sleep(.6)
+        ok("Agachado pasa bajo el andamio", g.evaluate("DDR.state") == "play")
+        g.evaluate(LIMPIA); n = g.evaluate("DDR.run.coins"); g.evaluate("()=>{DDR.run.objs=[{type:'coin',lane:0,z:3}]}"); time.sleep(.5)
+        ok("Recoge monedas", g.evaluate("DDR.run.coins") == n + 1)
+        g.evaluate(LIMPIA); g.evaluate("()=>{DDR.run.board=5;DDR.run.boardMax=5;DDR.run.b2=true;DDR.run.objs=[{type:'car',lane:0,z:3,col:'#ff0000'}]}"); time.sleep(.5)
+        ok("La patineta aguanta un choque", g.evaluate("DDR.state") == "play" and g.evaluate("DDR.run.board") <= 0)
+        g.evaluate(LIMPIA); g.evaluate("()=>{DDR.run.dist=1234;DDR.run.objs=[{type:'car',lane:0,z:3,col:'#ff0000'}]}"); time.sleep(.6)
+        ok("Chocar con un carro termina la carrera", g.evaluate("DDR.state") == "over")
+        ok("Guarda el récord", g.evaluate("DDG.save.best") >= 1234 and g.evaluate("JSON.parse(localStorage.cu_save).best") >= 1234)
+        ok("Carrera sin errores", not g.errs, g.errs); g.errs.clear()
+
+        # --- sala
+        g.evaluate("""()=>{DDR.toMenu();const lk=DDX.myLook();DDR.room={online:false,players:[Object.assign(DDR.me(),{me:true})].concat(['A','B','C','D','E'].map(x=>({name:x,look:Object.assign({},lk),xp:0})))};DDR.countdown()}""")
+        g.wait_for_function("DDR.state==='play'")
+        g.evaluate("()=>{for(const p of DDR.room.players)p.death=1e9}"); g.evaluate(LIMPIA); time.sleep(1)
+        ok("La sala corre con varios jugadores", g.evaluate("DDR.state") == "play" and g.evaluate("DDR.room.players.length") == 6 and not g.errs, g.errs)
+        c.close()
+
+        # --- pase: nadie pierde su nivel
+        for xp, lv in [(0, 1), (4350, 15), (9500, 30)]:
+            c, g = abrir(partida(**{"pass": {"season": "T1", "xp": xp, "elite": True, "cf": [], "ce": []}}))
+            g.evaluate("document.getElementById('bPass').click()")
+            t1 = g.inner_text("#psLv"); g.reload(); g.wait_for_function("window.DDR&&window.DDG"); time.sleep(.5)
+            g.evaluate("document.getElementById('bPass').click()")
+            ok(f"Pase: una partida vieja de nivel {lv} sigue en nivel {lv}", t1 == g.inner_text("#psLv") == f"Nivel {lv} de 30", t1)
+            if lv == 15:
+                m = g.evaluate("DDG.save.coins"); g.click("#bPassAll"); time.sleep(.5)
+                ok("Pase: Reclamar todo entrega ropa y monedas", g.evaluate("DDG.save.coins") > m and "s_fuego" in g.evaluate("DDG.save.owned") and "s_alma" not in g.evaluate("DDG.save.owned"))
+            c.close()
+
+        # --- buzón, compras, ropa y guardado
+        c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
+        g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
+        ok("Limpiar buzón deja los premios sin reclamar", g.evaluate("DDG.save.mail.map(m=>m.title)") == ["Pendiente"], g.evaluate("DDG.save.mail.map(m=>m.title)"))
+        m = g.evaluate("DDG.save.coins"); g.click("#bClaimAll"); time.sleep(.3)
+        ok("Reclamar un regalo da las monedas", g.evaluate("DDG.save.coins") == m + 100)
+        g.evaluate("()=>{DDR.show('menu');document.getElementById('bShop').click()}"); time.sleep(.3)
+        m, n = g.evaluate("[DDG.save.coins,DDG.save.owned.length]")
+        g.evaluate("document.getElementById('shFb').click()"); time.sleep(.2); g.click("#shPopOk"); time.sleep(.3)
+        ok("Comprar ropa cobra y entrega", g.evaluate("DDG.save.coins") < m and g.evaluate("DDG.save.owned.length") == n + 1)
+        it = g.evaluate("(()=>{const id=DDG.save.owned.at(-1);DDG.save.look[DDX.catOf(id)]=id;DDG.persist();return id})()")
+        s = "JSON.stringify([DDG.save.coins,DDG.save.owned,DDG.save.look])"
+        a = g.evaluate(s); g.reload(); g.wait_for_function("window.DDR&&window.DDG"); time.sleep(.5)
+        ok("Al cerrar y abrir se conserva todo", g.evaluate(s) == a and it in a)
+        ok("Compras y buzón sin errores", not g.errs, g.errs)
+        c.close(); b.close()
+    srv.shutdown()
+
+
+archivos()
+try:
+    juego()
+except Exception as e:
+    ok("Las pruebas del juego llegaron hasta el final", False, str(e)[:500])
+print(f"\n{total - len(fails)} de {total} pruebas pasaron")
+if fails:
+    print("NO PUBLICAR. Falló:\n - " + "\n - ".join(fails))
+    sys.exit(1)

@@ -1,0 +1,27 @@
+name: Pruebas del juego
+
+# Revisa el juego en cada cambio. Si sale en rojo, algo se rompió: ver el detalle en la pestaña Actions.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["index.html", "dd-firebase.js", "version.txt", "precios.json", "database.rules.json", "worker/**", "prueba/**", "tests/**", "tools/**", ".github/workflows/pruebas.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Juego publicado
+        run: python tests/probar.py
+      - name: Versión de prueba
+        if: ${{ !cancelled() && hashFiles('prueba/index.html') != '' }}
+        run: python tests/probar.py prueba
