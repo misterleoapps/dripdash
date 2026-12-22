@@ -269,6 +269,22 @@ def juego():
                 c.close()
             ok("El banner Tester Beta solo lo pueden usar los testers", usa == [True, False], usa)
 
+        # --- trajes de placas (desde la v153)
+        if "function epicSuit" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(creator=True))
+            for su in ("artico", "carm"):
+                for sexo in ("m", "f"):
+                    r = g.evaluate("""([su,sx])=>{const L=Object.assign(DDX.myLook(),DDX.suitLook(DDX.SUITS.find(s=>s.id===su)),{g:sx});const c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d');
+                        const R=DDX.init3D();DDX.drawFront(x,80,210,100,L,0,{idle:1});const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;return [!!DDX.init3D(),n,R&&R.r.info.render.triangles]}""", [su, sexo])
+                    ok(f"Traje {su} ({sexo}) se dibuja en 3D", r[0] and r[1] > 2500 and r[2] < 80000, r)
+            g.evaluate("()=>{openWard();document.getElementById('bLab').click();document.querySelector('#labTabs [data-t=suit]').click();document.querySelector('#labItems [data-u=\"1\"]').click()}")
+            g.evaluate("document.getElementById('bLabRun').click()"); g.evaluate(LIMPIA); time.sleep(.8)
+            ok("El Creador corre con el traje sin que cambie su ropa", g.evaluate("DDR.state==='play'&&DDR.run.look.shirt==='s_carm'&&DDG.save.look.shirt==='s_blanca'&&!DDG.save.owned.includes('s_carm')"))
+            if os.environ.get("DD_FOTO2"):
+                g.screenshot(path=os.environ["DD_FOTO2"])
+            ok("Trajes de placas sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
