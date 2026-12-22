@@ -281,6 +281,7 @@ async function verifyFirebaseToken(tok) {
 // =====================================================================
 const CATALOG_URL = "https://misterleoapps.github.io/dripdash/precios.json";
 const CREATOR_START = 20000;            // gemas con las que arranca la cuenta del Creador
+const FREE_NAMES = 2;                   // 🪪 cambios de nombre gratis por cuenta
 const START_COINS = 300, CREATOR_COINS = 100000;   // 🪙 monedas iniciales (cuentas nuevas / Creador)
 const DAILY_RUN_COINS = 1500;           // 🪙 máximo de monedas de carreras por día (UTC)
 const WHEEL = [
@@ -327,10 +328,11 @@ async function walletTx(env, uid, mutate) {
     const w = raw ? fieldsOf(raw) : { gems: uid === CREATOR_UID ? CREATOR_START : 0 };
     w.gems = Math.max(0, Math.floor(Number(w.gems) || 0)); w.items = w.items || []; w.claims = w.claims || []; w.wheel = w.wheel || {}; w.elite = Array.isArray(w.elite) ? w.elite : [];
     w.coins = Number.isFinite(Number(w.coins)) && w.coins !== null ? Math.max(0, Math.floor(Number(w.coins))) : (uid === CREATOR_UID ? CREATOR_COINS : START_COINS);
-    w.cday = w.cday || {}; w.board = Number(w.board) >= 1 ? Math.min(5, Math.floor(Number(w.board))) : null;
+    w.cday = w.cday || {}; w.nm = { u: Math.max(0, Math.floor(Number(w.nm && w.nm.u) || 0)), c: Math.max(0, Math.floor(Number(w.nm && w.nm.c) || 0)) };   // 🪪 u = cambios de nombre gratis usados, c = tarjetas
+    w.board = Number(w.board) >= 1 ? Math.min(5, Math.floor(Number(w.board))) : null;
     const res = (await mutate(w, tok)) || {};
     if (raw && res.noWrite) return { w, res };
-    const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), elite: enc(w.elite), updatedAt: { timestampValue: new Date().toISOString() } } };
+    const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), elite: enc(w.elite), nm: enc(w.nm), updatedAt: { timestampValue: new Date().toISOString() } } };
     if (res.writes) {                              // billetera + otros documentos en UNA sola operación: o se guarda todo o nada
       const DB = FS.replace("https://firestore.googleapis.com/v1/", "");
       const wr = [{ update: { name: `${DB}/wallets/${uid}`, fields: body.fields }, currentDocument: raw ? { updateTime: raw.updateTime } : { exists: false } }]
@@ -379,7 +381,7 @@ async function loadEvent(tok, id) {
   if (Number(e.start) > now + 60e3) fail("El evento todavía no empieza");
   return e;
 }
-const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins, board: w.board, items: w.items, wheel: w.wheel, elite: w.elite, claims: w.claims.slice(-300) }, extra || {});
+const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins, board: w.board, items: w.items, wheel: w.wheel, elite: w.elite, nm: { f: Math.max(0, FREE_NAMES - w.nm.u), c: w.nm.c }, claims: w.claims.slice(-300) }, extra || {});
 
 async function eco(env, uid, b, user) {
   const op = String(b.op || ""), id = String(b.id || "").slice(0, 80);
@@ -405,6 +407,9 @@ async function eco(env, uid, b, user) {
         const g = C.pics[id]; if (!g) fail("Esa imagen no se vende"); if (has(w, "p:" + id)) fail("Ya la tienes"); pay(w, g); addKeys(w, ["p:" + id]);
       } else if (k === "exc") {
         const g = C.exc[id]; if (!g) fail("Ese set no se vende"); if (has(w, "b:" + id) && has(w, "p:" + id)) fail("Ya lo tienes"); pay(w, g); addKeys(w, ["b:" + id, "p:" + id]);
+      } else if (k === "card") {                   // 🪪 tarjeta de cambio de nombre
+        if (id !== "nombre") fail("Esa tarjeta no existe");
+        pay(w, (C.cards && C.cards.nombre) || 100); w.nm.c += 1;
       } else if (k === "ev") {
         const e = await loadEvent(tok, id); if (e.type === "wheel") fail("Esa es una ruleta");
         const keys = prizeKeys(e, C); if (keys.every(x => has(w, x))) fail("Ya lo tienes");
@@ -412,6 +417,17 @@ async function eco(env, uid, b, user) {
       } else fail("Compra inválida");
     });
     return out(w, res);
+  }
+
+  if (op === "rename") {                           // 🪪 cambiar nombre: 2 gratis, después gasta una tarjeta
+    const n = String(b.n || "");
+    if (!/^[\wÁÉÍÓÚáéíóúÑñ.-]{3,14}$/.test(n)) fail("Ese nombre no es válido");
+    if (uid !== CREATOR_UID && /(mister\s*leo|misterleo|creador|drip\s*dash|admin|moderador)/i.test(n)) fail("Ese nombre está reservado. Prueba con otro.");
+    const { w } = await walletTx(env, uid, w => {
+      if (uid === CREATOR_UID) return { noWrite: true };
+      if (w.nm.u < FREE_NAMES) w.nm.u += 1; else if (w.nm.c > 0) w.nm.c -= 1; else fail("Necesitas una tarjeta de cambio de nombre");
+    });
+    return out(w);
   }
 
   if (op === "spin") {

@@ -45,6 +45,10 @@ def archivos():
     except Exception as e:
         ok("Reglas de Realtime Database completas", False, e)
 
+    sv = subprocess.run(["node", "tests/servidor.mjs"], cwd=REPO, text=True, capture_output=True)
+    print(sv.stdout, end="")
+    ok("El banco de Gemas del servidor funciona", sv.returncode == 0, sv.stderr[-300:])
+
     # Los precios que cobra el servidor deben ser los mismos que enseña el juego
     pj = REPO / "precios.json"
     old = pj.read_text(encoding="utf-8")
@@ -211,6 +215,34 @@ def juego():
                 window.DDLoadRank=()=>new Promise(r=>setTimeout(()=>{window.DDRANK={list:l};r()},800));document.getElementById('bRank').click();DDG.save.week.best=100;DDR.show('menu');document.getElementById('bProf').click()}""")
             a = g.inner_text("#pPos"); time.sleep(1.2)
             ok("Perfil: el puesto espera al ranking y sale bien", (a, g.inner_text("#pPos")) == ("…", "#4"), (a, g.inner_text("#pPos")))
+            c.close()
+
+        # --- nombre y país (desde la v149)
+        if "function askName" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(gems=150, region="Estados Unidos"))
+            def nombre(n):
+                g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click();document.getElementById('pName').click()}")
+                if not g.query_selector("#nmIn"):
+                    return False
+                g.fill("#nmIn", n); g.click("#shPopOk"); time.sleep(.1); g.click("#shPopOk"); time.sleep(.2)
+                return g.evaluate("DDG.save.name")
+            ok("Los 2 primeros cambios de nombre son gratis", nombre("Rayo_1") == "Rayo_1" and nombre("Rayo_2") == "Rayo_2" and g.evaluate("DDG.save.gems") == 150)
+            ok("El tercer cambio pide comprar la tarjeta", nombre("Rayo_3") is False and "TARJETA" in g.inner_text("#shPopOk"))
+            g.click("#shPopOk"); time.sleep(.1); g.click("#shPopOk"); time.sleep(.2)
+            ok("La tarjeta cuesta 100 gemas y sirve para cambiar el nombre", g.evaluate("DDG.save.gems") == 50 and nombre("Rayo_3") == "Rayo_3")
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('bShop').click()}"); time.sleep(.2)
+            ok("La tienda vende la tarjeta de cambio de nombre", "100" in g.inner_text("#shCardB"))
+            g.evaluate("()=>{DDR.show('menu');DDAskReg()}"); g.select_option("#rgIn", "Honduras"); g.click("#shPopOk"); time.sleep(.1)
+            ok("Pregunta el país una sola vez", g.evaluate("DDG.save.region") == "Honduras" and g.evaluate("DDAskReg()") and not g.is_visible("#shPop"))
+            g.evaluate("()=>document.getElementById('bRank').click()"); g.evaluate("()=>{const b=document.querySelector('#rkTabs [data-r=reg]');b.click()}")
+            g.select_option("#rkReg", "Chile"); time.sleep(.1)
+            ok("Mirar otro país en el ranking no cambia el tuyo", g.evaluate("DDG.save.region") == "Honduras" and "mirando Chile" in g.inner_text("#rkList"))
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click();document.getElementById('pRgB').click()}")
+            g.select_option("#rgIn", "México"); g.click("#shPopOk"); time.sleep(.1); g.evaluate("document.getElementById('pRgB').click()"); time.sleep(.1)
+            ok("Después de cambiar de país hay que esperar 30 días", g.evaluate("DDG.save.region") == "México" and "30 días" in g.inner_text("#shPopB"), g.inner_text("#shPopB"))
+            g.evaluate("()=>{DDG.save.regAt-=31*864e5}"); g.click("#shPopOk"); g.evaluate("document.getElementById('pRgB').click()"); time.sleep(.1)
+            ok("Pasados los 30 días se puede cambiar otra vez", bool(g.query_selector("#rgIn")))
+            ok("Nombre y país sin errores", not g.errs, g.errs)
             c.close()
 
         # --- buzón, compras, ropa y guardado

@@ -70,5 +70,6 @@ out.coin = {
   pass: { T1: { f: passCoins(0, "f"), e: passCoins(0, "e") }, T2: { f: passCoins(1, "f"), e: passCoins(1, "e") } },
   ev: { id: "nav26", login: EV_LOGIN.map(d => d.c || 0), track: EV_TRACK.map(([n, r]) => r.t === "coins" ? r.v : 0) }
 };
+if (/const CARDS=\{/.test(src)) out.cards = lit("CARDS");   // 🪪 tarjetas (cambio de nombre)
 writeFileSync(new URL("../precios.json", import.meta.url), JSON.stringify(out));
 console.log("precios.json:", Object.keys(out.items).length, "prendas,", Object.keys(out.conj).length, "conjuntos,", Object.keys(out.bans).length, "banners,", Object.keys(out.pics).length, "imágenes,", Object.keys(out.exc).length, "sets");
