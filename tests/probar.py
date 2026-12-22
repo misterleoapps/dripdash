@@ -101,9 +101,9 @@ def juego():
     propia = 'src="lib/three.min.js"' in (ROOT / "index.html").read_text(encoding="utf-8")  # la librería 3D ya está en el proyecto
 
     with sync_playwright() as p:
-        b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+        b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--host-resolver-rules=MAP prueba.github.io 127.0.0.1"])
 
-        def abrir(sv, gfx="low", sin_lib=False):
+        def abrir(sv, gfx="low", sin_lib=False, servidor=False):  # servidor=True: el juego cree que está en github.io
             c = b.new_context(viewport={"width": 405, "height": 877}, is_mobile=True, has_touch=True, locale="es-419")
             c.add_init_script("if(!localStorage.cu_save){localStorage.setItem('cu_save',%s);localStorage.setItem('dd_gfx','%s')}" % (json.dumps(json.dumps(sv)), gfx))
             c.route("**/dd-firebase.js*", lambda r: r.abort())
@@ -120,7 +120,7 @@ def juego():
             g.errs = []
             g.on("pageerror", lambda e: g.errs.append(str(e)[:200]))
             g.on("console", lambda m: g.errs.append(m.text[:200]) if m.type == "warning" and m.text.startswith("3D") else None)
-            g.goto(url, wait_until="load")
+            g.goto(url.replace("127.0.0.1", "prueba.github.io") if servidor else url, wait_until="load")
             g.wait_for_function("window.DDR&&window.DDG")
             time.sleep(1)
             return c, g
@@ -202,6 +202,15 @@ def juego():
             if lv == 15:
                 m = g.evaluate("DDG.save.coins"); g.click("#bPassAll"); time.sleep(.5)
                 ok("Pase: Reclamar todo entrega ropa y monedas", g.evaluate("DDG.save.coins") > m and "s_fuego" in g.evaluate("DDG.save.owned") and "s_alma" not in g.evaluate("DDG.save.owned"))
+            c.close()
+
+        # --- puesto semanal en el Perfil (con el ranking del servidor)
+        if "function pPosPaint" in (ROOT / "index.html").read_text(encoding="utf-8"):  # desde la v149
+            c, g = abrir(partida(region="México"), servidor=True)
+            g.evaluate("""()=>{const l=[900,800,700].map((s,i)=>({n:'J'+i,s,reg:'México'})).concat([{n:'X',s:5000,reg:'Honduras'}]);DDG.save.week.best=100;
+                window.DDLoadRank=()=>new Promise(r=>setTimeout(()=>{window.DDRANK={list:l};r()},800));document.getElementById('bProf').click()}""")
+            a = g.inner_text("#pPos"); time.sleep(1.2)
+            ok("Perfil: el puesto espera al ranking y sale bien", (a, g.inner_text("#pPos")) == ("…", "#4"), (a, g.inner_text("#pPos")))
             c.close()
 
         # --- buzón, compras, ropa y guardado
