@@ -27,6 +27,8 @@ canvas#c{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 #lb div{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}
 #lb .me{color:var(--acc)}#lb .out{opacity:.45;text-decoration:line-through}
 #ability{position:fixed;right:16px;bottom:calc(22px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%;border:0;padding:4px;color:#fff;font:800 11px Barlow,sans-serif;background:conic-gradient(var(--acc) 0%,rgba(255,255,255,.12) 0%);touch-action:none}
+body.abL #ability{right:auto;left:16px}
+body.abL #ddVoice:not(.menu):not(.top){left:auto;right:10px;align-items:flex-end}
 #ability span{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:#171a22}
 #ability b{font-size:24px;line-height:1}
 #ability.ready span{background:#3a2412;box-shadow:0 0 18px rgba(255,122,26,.7)}
@@ -181,7 +183,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <h1 class="logo">DRIP <em>DASH</em></h1>
   <button class="mus" id="bMusic" aria-label="Ajustes">⚙️</button>
   <button class="mus" id="bFind" aria-label="Amigos" style="left:12px;right:auto">🤝<i class="dot hidden" id="dFind"></i></button>
-  <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">⚙️ AJUSTES</h2><b>🎮 Gráficos</b><div style="display:flex;gap:6px;width:100%" id="gfxB"><button class="b alt" data-g="auto" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Automático</button><button class="b alt" data-g="low" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Bajo</button><button class="b alt" data-g="high" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Alto</button></div><p class="note" id="gfxN" style="margin:0"></p><b>🟢 Estado</b><button class="b alt" id="prHide" style="min-width:0;width:100%;font-size:14px"></button><b>🎵 Música</b><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
+  <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">⚙️ AJUSTES</h2><b>🎮 Gráficos</b><div style="display:flex;gap:6px;width:100%" id="gfxB"><button class="b alt" data-g="auto" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Automático</button><button class="b alt" data-g="low" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Bajo</button><button class="b alt" data-g="high" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Alto</button></div><p class="note" id="gfxN" style="margin:0"></p><b>🛹 Patineta</b><div style="display:flex;gap:6px;width:100%" id="abB"><button class="b alt" data-s="l" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">⬅️ Izquierda</button><button class="b alt" data-s="r" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Derecha ➡️</button></div><button class="b alt" id="abT" style="min-width:0;width:100%;font-size:14px"></button><b>🟢 Estado</b><button class="b alt" id="prHide" style="min-width:0;width:100%;font-size:14px"></button><b>🎵 Música</b><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
   <button class="season" id="mSeason"><span>🔥 TEMPORADA 1 · CIUDAD DE FUEGO</span><small id="mSeasonT"></small></button>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
   <button class="season nybtn hidden" id="mNY"><span>🕛 EVENTO MEDIANOCHE 2027</span><small id="mNYT"></small></button>
@@ -626,6 +628,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <h2>📬 BUZÓN</h2>
   <p class="sub">Regalos, recompensas y avisos del equipo de Drip Dash</p>
   <button class="b" id="bClaimAll">🎁 RECLAMAR TODO</button>
+  <button class="b alt hidden" id="bMailClean" style="min-height:44px;font-size:15px"></button>
   <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%;max-width:520px"><button class="b alt" id="bGfUse" style="flex:1;min-width:170px">🎟️ CANJEAR CÓDIGO</button><button class="b hidden" id="bGfMake" style="flex:1;min-width:170px;background:linear-gradient(90deg,#ffd54a,#ff7a1a);border:0;color:#1d0e00">🎬 REGALAR</button></div>
   <div class="adm hidden" id="maReq" style="width:100%;max-width:520px;display:flex;flex-direction:column;gap:8px"></div>
   <div class="modal hidden" id="gfPop"><div class="ipc" style="padding:16px 14px;gap:10px;align-items:stretch" id="gfBox"></div></div>
@@ -1876,17 +1879,21 @@ function act(d){
  else if(d==='up'&&run.y===0){run.vy=11;run.slide=0;beep(440,0.08,'triangle');prog('jump')}
  else if(d==='down'){if(run.y>0)run.vy=-22;run.slide=0.65;beep(200,0.08,'triangle');prog('slide')}
 }
-let sx=0,sy=0,fired=true;
-cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;fired=false});
-cv.addEventListener('pointermove',e=>{if(fired)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.hypot(dx,dy)<28)return;fired=true;if(Math.abs(dx)>Math.abs(dy))act(dx>0?'right':'left');else act(dy<0?'up':'down');});
-cv.addEventListener('pointerup',()=>{fired=true});
+let sx=0,sy=0,fired=true,st0=0,tapT=0,tapX=0,tapY=0;
+cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;fired=false;st0=performance.now()});
+cv.addEventListener('pointermove',e=>{if(fired)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.hypot(dx,dy)<28)return;fired=true;tapT=0;if(Math.abs(dx)>Math.abs(dy))act(dx>0?'right':'left');else act(dy<0?'up':'down');});
+// Doble toque en la pista = patineta (se puede apagar en Ajustes). Deslizar no cuenta como toque
+cv.addEventListener('pointerup',e=>{const n=performance.now(),tap=!fired&&n-st0<260;fired=true;if(!tap||state!=='play'||save.dtOff)return;
+ if(n-tapT<330&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<90){tapT=0;useBoard();}else{tapT=n;tapX=e.clientX;tapY=e.clientY;}});
+cv.addEventListener('pointercancel',()=>{fired=true;tapT=0});
+const abSide=()=>document.body.classList.toggle('abL',!!save.abL);
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'up'}[e.key];if(k){e.preventDefault();act(k)}if(e.key==='Shift')useBoard();});
 function useBoard(){if(state==='play'&&run.charge>=1&&run.board<=0){run.board=run.boardMax=run.b2?6.5+save.board*1.5:2+save.board*0.7;run.charge=0;prog('board');beep(260,0.25,'triangle',0.06);showBanner('¡PATINETA!')}}
 $('ability').addEventListener('pointerdown',e=>{e.stopPropagation();useBoard()});
 
 /* ---------- pantallas ---------- */
 const screens=['menu','over','ad','lobby','intro','rover','ward','prof','miss','pass','buy','rank','mail','shop','lab','event','nyev','find'];
-function show(id){bgDirty=true;if(id!=='ward'&&id!=='prof')try{nwFlush()}catch(e){}
+function show(id){bgDirty=true;abSide();if(id!=='ward'&&id!=='prof')try{nwFlush()}catch(e){}
  if(id==='menu')try{nyMenu()}catch(e){}
  for(const s of screens)$(s).classList.toggle('hidden',s!==id);
  const playing=id===null;$('ability').classList.toggle('hidden',!playing);$('hud').style.opacity=playing?1:0;
@@ -2870,13 +2877,19 @@ function claimMailSrv(m){if(m.claimed||!m.rewards.length||mailExp(m))return Prom
 function claimMail(m,srv){if(m.claimed||!m.rewards.length)return;const K={item:'owned',pic:'ownedPics',ban:'ownedBans',emote:'ownedEmotes',trail:'ownedTrails'};
  for(const r of m.rewards){if(r.t==='coins'){if(!(srv&&save.coinSrv))save.coins+=r.v;}else if(r.t==='gems'){if(!srv&&!(SRV&&window.DDEco))save.gems=(save.gems||0)+r.v;}else if(r.t==='elite'){ensurePass();if(save.pass.season===r.id){save.pass.elite=true;showBanner('🎟️ ¡PASE ÉLITE ACTIVADO!');}}else if(r.t==='flag')save[r.k]=true;else if(r.t==='set')save[r.k]=r.v;else if(r.t==='tban'){const ex=Number(r.k)||0;if(ex>Date.now()){const a=save.ownedBans=save.ownedBans||[];if(!a.includes(r.id))a.push(r.id);save.banExp=save.banExp||{};save.banExp[r.id]=Math.max(save.banExp[r.id]||0,ex);}else showBanner('⌛ ESE PREMIO YA VENCIÓ');}else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}
  m.claimed=true;persist();updDots();beep(1200,0.15,'triangle');setTimeout(()=>beep(1568,0.2,'triangle'),120);}
+// 🧹 Limpiar buzón: quita lo ya reclamado, lo expirado y los avisos leídos. Nunca toca un premio sin reclamar.
+// (mailSeen recuerda los que ya llegaron, así que no vuelven a aparecer)
+const mailOld=m=>m.rewards&&m.rewards.length?!!m.claimed||mailExp(m):!!m.read;
+$('bMailClean').onclick=()=>{const n=(save.mail||[]).filter(mailOld).length;if(!n)return;
+ ask(`<b>🧹 ¿Limpiar tu buzón?</b><p>Se borrarán ${n} ${n===1?'mensaje':'mensajes'}: los que ya reclamaste, los expirados y los avisos leídos. Conservas todo lo que ganaste, y los premios sin reclamar se quedan aquí.</p>`,'LIMPIAR',()=>{save.mail=(save.mail||[]).filter(m=>!mailOld(m));persist();renderMail();updDots();showBanner('🧹 BUZÓN LIMPIO');beep(900,0.12,'triangle');});};
 function renderMail(){const L=save.mail||[];
  $('mailList').innerHTML=L.length?L.map((m,i)=>`<div class="mailc${(!m.read||(!m.claimed&&m.rewards.length))?' new':''}"><div class="mh"><span class="${m.from.includes('Creador')?'gname':''}">${esc(m.from)}</span><span>${esc(m.date||'')}</span></div><b>${esc(m.title)}</b><p>${esc(m.body)}</p>${m.rewards.length?`<div class="rws">${m.rewards.map(rwChip).join('')}</div>`+(m.claimed?'<span class="tag">✓ RECLAMADO</span>':mailExp(m)?'<span class="tag">⌛ EXPIRADO</span>':`${m.exp?`<small style="display:block;color:#ffd54a;font-weight:800;margin-bottom:6px">⏳ Reclámalo antes del ${new Date(m.exp).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'})}</small>`:''}<button class="b" data-i="${i}">🎁 RECLAMAR</button>`):''}</div>`).join(''):'<p class="sub">No tienes mensajes.</p>';
  for(const b of $('mailList').querySelectorAll('button[data-i]'))b.onclick=()=>{b.disabled=true;claimMailSrv(save.mail[+b.dataset.i]).then(()=>{showBanner('¡RECOMPENSA RECIBIDA!');renderMail();}).catch(e=>{b.disabled=false;ecoErr(e);});};
  for(const c of $('mailList').querySelectorAll('.rwc[data-rt]'))c.onclick=()=>rewardPop(c.dataset.rt,c.dataset.rid);
  $('bClaimAll').classList.toggle('hidden',!L.some(m=>!m.claimed&&m.rewards.length&&!mailExp(m)));
  $('mailAdmin').classList.toggle('hidden',!save.creator);$('bGfUse').classList.toggle('hidden',!SRV);$('bGfMake').classList.toggle('hidden',!SRV||!(save.influencer||save.creator));
- for(const m of L)m.read=true;persist();}
+ for(const m of L)m.read=true;persist();
+ {const n=L.filter(mailOld).length;$('bMailClean').classList.toggle('hidden',!n);$('bMailClean').textContent='🧹 LIMPIAR BUZÓN ('+n+')';}}
 $('bClaimAll').onclick=async()=>{let bad=null;for(const m of (save.mail||[]).slice()){try{await claimMailSrv(m);}catch(e){bad=e;}}renderMail();if(bad)ecoErr(bad);else showBanner('¡TODO RECLAMADO!');};
 {const CE={shirt:['👕','Camisas'],pants:['👖','Pantalones'],shoes:['👟','Tenis'],hat:['🧢','Gorras'],mask:['🎭','Máscaras']};$('maI').innerHTML='<option value="">Sin objeto</option><optgroup label="🎟️ Pase de temporada"><option value="elite:T1">🎟️ Pase Élite · Temporada 1</option></optgroup>'+'<optgroup label="🦹 Trajes completos (las 4 piezas juntas)">'+SUITS.map(su=>`<option value="suit:${su.id}">${su.e} Traje ${esc(su.n)}</option>`).join('')+'</optgroup>'+Object.entries(CE).map(([k,[e,n]])=>`<optgroup label="${e} ${n}">`+ITEMS[k].filter(it=>(it.p>0||it.p===-8)&&!SETOF[it.id]).map(it=>`<option value="item:${it.id}">${e} ${esc(it.n)}${it.p===-8?' 💎':''}</option>`).join('')+'</optgroup>').join('')+'<optgroup label="🖼️ Imágenes de perfil">'+PICS.filter(p=>p.p>0||p.g||p.pre||p.ex||p.id==='anio').map(p=>`<option value="pic:${p.id}">🖼️ ${esc(p.n)}${p.g?' 💎':''}${p.ex?' 🎄 Exclusivo':''}${p.pre?' ⭐ Pre-registro':''}${p.id==='anio'?' 🕛 Medianoche':''}</option>`).join('')+'</optgroup><optgroup label="🏙️ Banners">'+BANS.filter(b=>b.g||b.pre||b.ex||b.id==='anio').map(b=>`<option value="ban:${b.id}">🏙️ ${esc(b.n)}${b.ex?' 🎄 Exclusivo':''}${b.pre?' ⭐ Pre-registro':b.id==='anio'?' 🕛 Medianoche':' 💎'}</option>`).join('')+'</optgroup>';}
 const DEMO_PL=[{uid:'482915307',name:'Luna_Star',verified:true,founder:7,xp:5200,region:'México',pic:'estrella',ban:'estrella'},{uid:'731004558',name:'ShadowFF',founder:0,xp:1800,region:'Honduras',pic:'skull',ban:'noche'},{uid:'219874430',name:'Camila.rx',founder:23,xp:3900,region:'Guatemala',pic:'sakura',ban:'sakura'}];
@@ -3192,6 +3205,8 @@ function renderShop(){shopTab(shTab);const d=shopDay(),now=new Date(),tm=new Dat
 {const sl=now=>{requestAnimationFrame(sl);if($('shop').classList.contains('hidden')||!R3||!shFeatL)return;const cv=$('shFc');if(!cv)return;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.12,u,shFeatL,t*0.7,{idle:t});};requestAnimationFrame(sl);}
 function renderSet(){for(const b of $('gfxB').children){const on=b.dataset.g===GFX.mode;b.classList.toggle('alt',!on);b.onclick=()=>{gfxMode(b.dataset.g);renderSet();beep(900,0.05,'triangle');};}
  $('gfxN').textContent=GFX.mode==='auto'?'El juego baja la calidad solo si nota lag. Ahora: '+['baja','media','alta'][GFX.q]+'.':GFX.mode==='low'?'Para celulares sencillos: más fluido y con menos detalle.':'Máxima calidad. Si notas lag, usa Automático o Bajo.';
+ for(const b of $('abB').children){b.classList.toggle('alt',(b.dataset.s==='l')!==!!save.abL);b.onclick=()=>{save.abL=b.dataset.s==='l';persist();abSide();renderSet();beep(900,0.05,'triangle');};}
+ $('abT').textContent=save.dtOff?'👆 Doble toque: APAGADO':'👆 Doble toque para usarla: ACTIVADO';$('abT').onclick=()=>{save.dtOff=!save.dtOff;persist();renderSet();};
  $('prHide').textContent=save.hideOn?'⚫ Apareces desconectado':'🟢 Tus amigos ven cuando estás en línea';
  $('prHide').onclick=()=>{save.hideOn=!save.hideOn;persist();if(window.DDPrTick)window.DDPrTick();renderSet();};}
 function renderMu(){renderSet();const on=save.music!==false;$('muOnOff').textContent=on?'🔊 Música: ACTIVADA':'🔇 Música: APAGADA';$('muOnOff').classList.toggle('alt',!on);
@@ -3221,8 +3236,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=145;
+window.DD_VER=146;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=145"></script>
+<script type="module" src="dd-firebase.js?v=146"></script>
 </body></html>
