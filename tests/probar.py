@@ -217,6 +217,20 @@ def juego():
             ok("Perfil: el puesto espera al ranking y sale bien", (a, g.inner_text("#pPos")) == ("…", "#4"), (a, g.inner_text("#pPos")))
             c.close()
 
+        # --- podio del ranking (desde la v151)
+        if "function podMedal" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(region="México"), servidor=True)
+            g.evaluate("""()=>{const l=[['EzzMxchel',9966,1],['NombreLarguisimo1234567',9024,1],['Youtube',8174],['Alain',4603,1],['Alejandro',4516,1],['Mahoraga',4029,1],['Freddy',3884,1]].map(([n,s,f],i)=>({n,s,f:!!f,v:i===2,u:'10000000'+i,reg:'México'}));
+                window.DDLoadRank=()=>{window.DDRANK={w:DDG.save.week.id,list:l};return Promise.resolve()};document.getElementById('bRank').click();document.querySelector('#rkTabs [data-r=glo]').click()}"""); time.sleep(.4)
+            n = g.evaluate("[...document.querySelectorAll('#rkList .rkr')].map(e=>[e.classList.contains('top'),!!e.querySelector('.med'),e.scrollWidth<=e.clientWidth+1||e.classList.contains('top1')])")
+            ok("Ranking: solo los 3 primeros llevan insignia y nombre de podio", [x[:2] for x in n] == [[True, True]] * 3 + [[False, False]] * 4 and all(x[2] for x in n), n)
+            if os.environ.get("DD_FOTO"):
+                g.screenshot(path=os.environ["DD_FOTO"])
+            g.evaluate("()=>{window.DDRANK.list=[];window.DDLoadRank=()=>Promise.resolve();document.querySelector('#rkTabs [data-r=fri]').click()}")
+            ok("Ranking: sin carreras no hay podio", not g.query_selector("#rkList .top"))
+            ok("Podio sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- nombre y país (desde la v149)
         if "function askName" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(gems=150, region="Estados Unidos"))
