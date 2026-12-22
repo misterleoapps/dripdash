@@ -1838,7 +1838,7 @@ function show(id){if(id!=='ward'&&id!=='prof')try{nwFlush()}catch(e){}
  for(const s of screens)$(s).classList.toggle('hidden',s!==id);
  const playing=id===null;$('ability').classList.toggle('hidden',!playing);$('hud').style.opacity=playing?1:0;
  $('lb').classList.toggle('hidden',!(playing&&mode==='room'));
- if(id==='menu'){zoneIdx=3;updDots();ensurePass();$('mBest').textContent=save.best;$('mCoins').textContent=save.coins;avatar($('mAv'),myLook());$('mTags').innerHTML=tags(me());miniAv($('mMini'));$('mName').innerHTML=(save.creator?'':'')+esc(save.name)+(save.influencer?VCHK:'');$('mName').classList.toggle('gname',!!save.creator);$('mChip').style.background=banBg(0.45);$('mLv').textContent=rankOf(save.xp).name+' · Nv '+passLv();const now=new Date(),end=new Date(now.getFullYear(),now.getMonth()+1,1);$('mSeasonT').textContent='Termina en '+untilTxt(end-now);$('mEventG').textContent='🎁 '+save.ev.gifts;}
+ if(id==='menu'){zoneIdx=3;updDots();ensurePass();$('mBest').textContent=save.best;$('mCoins').textContent=save.coins;avatar($('mAv'),myLook());$('mTags').innerHTML=tags(me());miniAv($('mMini'));$('mName').innerHTML=(save.creator?'':'')+esc(save.name)+(save.influencer?VCHK:'');$('mName').classList.toggle('gname',!!save.creator);$('mChip').style.background=banBg(0.45);$('mLv').textContent=rankOf(save.xp).name+' · Nv '+passLv();$('mSeasonT').textContent='Temporada activa';$('mEventG').textContent='🎁 '+save.ev.gifts;}
 }
 function miniAv(cv){drawPicTo(cv,g=>{const H=cv.height,u=H*1.5;drawFront(g,cv.width/2,H*0.58+1.744*u,u,myLook())});}
 function me(){return{name:save.name,look:myLook(),founder:save.founder,tester:save.tester,creator:!!save.creator,verified:!!save.influencer,xp:save.xp,me:true}}
@@ -2670,7 +2670,13 @@ function renderMiss(){ensureDaily();const now=new Date(),tm=new Date(now.getFull
 $('bMiss').onclick=()=>{renderMiss();show('miss')};$('bBackM').onclick=()=>show('menu');
 
 /* ---------- pase de temporada ---------- */
-const PSTEP=300,PMAX=30;
+// Dificultad del pase (v143): cada tramo cuesta más. Niveles 2-10: 600 XP, 11-20: 1,200 XP, 21-30: 1,800 XP (total 35,400).
+// Antes todos costaban 300. pass.cv=2 marca la partida ya convertida: conserva su nivel y su avance dentro del nivel.
+const PMAX=30,PNEED=l=>l<10?600:l<20?1200:1800; // XP para pasar del nivel l al l+1
+const PCUM=[0,0];for(let l=1;l<PMAX;l++)PCUM[l+1]=PCUM[l]+PNEED(l); // XP total para llegar a cada nivel
+const lvOfXp=x=>{let l=1;while(l<PMAX&&x>=PCUM[l+1])l++;return l};
+function passConv(){const p=save.pass;if(p.cv===2)return false;const x=Math.max(0,Number(p.xp)||0),l=Math.min(PMAX,1+Math.floor(x/300));
+ p.xp=l>=PMAX?PCUM[PMAX]+(x-300*(PMAX-1)):PCUM[l]+Math.floor((x%300)/300*PNEED(l));p.cv=2;return true}
 const SEASONS=[
  {n:'Ciudad de Fuego',col:'#ff7a1a',free:{5:['b','llamas'],10:'s_brasa',20:'z_ceniza',25:['pic','calavera']},elite:{1:'s_fuego',5:['e','e_fuego'],10:'p_lava',12:['b','fenix'],15:'h_fire',20:'z_llama',25:['t','t_chispas'],22:'s_infierno',28:['pic','fenix'],30:'s_alma'}},
  {n:'Calle Legendaria',col:'#e6b422',free:{5:['b','grafiti'],10:'s_grafiti',20:'h_snap',25:['pic','boombox']},elite:{1:'s_bomber',5:['e','e_hiphop'],10:'p_baggy',12:['b','escenario'],15:'c_gold',20:'z_retro',25:['t','t_spray'],28:['pic','micro'],30:'s_corona'}}];
@@ -2679,8 +2685,8 @@ function trackOf(si,t){const o={},FL=[1,3,5,8,13,15,18,23,25,28,30],FC=[100,100,
  const it=SEASONS[si][t==='f'?'free':'elite'];for(const l in it)o[l]=typeof it[l]==='string'?['i',it[l]]:it[l];return o;}
 const FREE=trackOf(0,'f'),ELITE=trackOf(0,'e');let psView=0;
 const seasonId=()=>'T1';
-function ensurePass(){const s=seasonId();if(save.pass.season!==s){save.pass={season:s,xp:0,elite:false,cf:[],ce:[]};persist();}}
-const passLv=()=>Math.min(PMAX,1+Math.floor(save.pass.xp/PSTEP));
+function ensurePass(){const s=seasonId();if(save.pass.season!==s){save.pass={season:s,xp:0,elite:false,cf:[],ce:[],cv:2};persist();}else if(passConv())persist();}
+const passLv=()=>{passConv();return lvOfXp(save.pass.xp)};
 function addPassXP(v){ensurePass();const a=passLv();save.pass.xp+=v;const b=passLv();if(b>a){showBanner('PASE: NIVEL '+b);beep(784,0.25,'triangle')}}
 function claimable(){ensurePass();const lv=passLv();for(let l=1;l<=lv;l++){if(FREE[l]&&!save.pass.cf.includes(l))return true;if(save.pass.elite&&!save.pass.ce.includes(l))return true}return false}
 function baseLook(){return Object.assign(myLook(),{shirt:ITEMS.shirt[0].id,pants:ITEMS.pants[0].id,shoes:ITEMS.shoes[0].id,hat:'h_none',chain:'c_none',mask:'m_none',emote:'e_none',trail:'t_none'})}
@@ -2701,10 +2707,10 @@ function rwHtml(r,l,track,lv,pre){if(!r)return`<div class="rw${track==='e'?' el'
  const got=!pre&&(track==='f'?save.pass.cf:save.pass.ce).includes(l),open=!pre&&l<=lv&&(track==='f'||save.pass.elite);
  const lab=rwLabel(r);if(lab===null)return'';
  return`<div class="rw${track==='e'?' el':''}">${lab}${got?'<span class="lock">✓ Reclamado</span>':open?`<button data-l="${l}" data-t="${track}">Reclamar</button>`:`<span class="lock">${pre?'Próximamente':track==='e'&&!save.pass.elite?'🔒 Élite':'🔒 Nivel '+l}</span>`}</div>`}
-function renderPass(){ensurePass();if(paBusy)return;updPassAll();const lv=passLv(),now=new Date(),end=new Date(now.getFullYear(),now.getMonth()+1,1);
- $('psEnd').textContent='La temporada termina en '+untilTxt(end-now);
- $('psLv').textContent='Nivel '+lv+' de '+PMAX;$('psXp').textContent=lv>=PMAX?'¡Pase completo!':`${save.pass.xp%PSTEP} / ${PSTEP} XP para el nivel ${lv+1}`;
- $('psBar').style.width=(lv>=PMAX?100:(save.pass.xp%PSTEP)/PSTEP*100)+'%';
+function renderPass(){ensurePass();if(paBusy)return;updPassAll();const lv=passLv();
+ $('psEnd').textContent='🔥 Temporada 1 activa';
+ $('psLv').textContent='Nivel '+lv+' de '+PMAX;$('psXp').textContent=lv>=PMAX?'¡Pase completo!':`${(save.pass.xp-PCUM[lv]).toLocaleString('es')} / ${PNEED(lv).toLocaleString('es')} XP para el nivel ${lv+1}`;
+ $('psBar').style.width=(lv>=PMAX?100:(save.pass.xp-PCUM[lv])/PNEED(lv)*100)+'%';
  const be=$('bElite');be.textContent=save.pass.elite?'PASE ÉLITE ACTIVO ✓':'DESBLOQUEAR PASE ÉLITE · $4.99';be.disabled=save.pass.elite;
  const pre=psView===1,Fs=pre?trackOf(1,'f'):FREE,Es=pre?trackOf(1,'e'):ELITE;
  $('psTitle').textContent='PASE · '+SEASONS[psView].n.toUpperCase();$('psTitle').style.color=SEASONS[psView].col;
@@ -2739,7 +2745,7 @@ $('bPass').onclick=()=>{psView=0;renderPass();show('pass')};$('mSeason').onclick
 for(const b of $('psTabs').querySelectorAll('button'))b.onclick=()=>{psView=+b.dataset.s;renderPass()};$('bBackPs').onclick=()=>show('menu');
 const DEMO_OK=()=>!SRV||!!save.creator; // pagos y niveles de prueba: solo en la demo o para el Creador
 $('bElite').onclick=()=>{const ok=DEMO_OK();$('bBuyOk').textContent=ok?(SRV?'ACTIVAR (PRUEBA DEL CREADOR)':'ACTIVAR (DEMO)'):'💳 PRÓXIMAMENTE';$('bBuyOk').disabled=!ok;$('buyNote').textContent=ok?(SRV?'Solo tu cuenta de Creador puede activarlo gratis para probar.':'Demo: en la app real este pago se hace con Google Play. Aquí puedes activarlo gratis para probar.'):'💳 El Pase Élite se podrá comprar con Google Play cuando se lance el juego.';show('buy')};
-$('bLvDemo').onclick=()=>{if(!DEMO_OK())return;addPassXP(PSTEP-save.pass.xp%PSTEP);persist();renderPass()};
+$('bLvDemo').onclick=()=>{if(!DEMO_OK())return;const l=passLv();if(l>=PMAX)return;addPassXP(PCUM[l+1]-save.pass.xp);persist();renderPass()};
 setInterval(()=>{const b=$('bLvDemo');if(b){const h=!DEMO_OK();if(b.classList.contains('hidden')!==h)b.classList.toggle('hidden',h);if(SRV&&!h&&b.textContent!=='+1 NIVEL (PRUEBA DEL CREADOR)')b.textContent='+1 NIVEL (PRUEBA DEL CREADOR)';}},1000);$('bBuyNo').onclick=()=>{renderPass();show('pass')};
 $('bBuyOk').onclick=()=>{if(!DEMO_OK()){renderPass();show('pass');return;}save.pass.elite=true;persist();beep(1320,0.3,'triangle');renderPass();show('pass');showBanner('¡PASE ÉLITE ACTIVADO!')};
 
@@ -3150,8 +3156,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=142;
+window.DD_VER=143;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=142"></script>
+<script type="module" src="dd-firebase.js?v=143"></script>
 </body></html>
