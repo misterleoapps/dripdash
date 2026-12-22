@@ -98,16 +98,22 @@ def juego():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_port}/index.html"
     three = os.environ.get("DD_THREE")
+    propia = 'src="lib/three.min.js"' in (ROOT / "index.html").read_text(encoding="utf-8")  # la librería 3D ya está en el proyecto
 
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
 
-        def abrir(sv, gfx="low"):
+        def abrir(sv, gfx="low", sin_lib=False):
             c = b.new_context(viewport={"width": 405, "height": 877}, is_mobile=True, has_touch=True, locale="es-419")
             c.add_init_script("if(!localStorage.cu_save){localStorage.setItem('cu_save',%s);localStorage.setItem('dd_gfx','%s')}" % (json.dumps(json.dumps(sv)), gfx))
             c.route("**/dd-firebase.js*", lambda r: r.abort())
             c.route("**/fonts.g*/**", lambda r: r.abort())
-            if three:
+            if propia and not sin_lib:
+                c.route("**/cdn.jsdelivr.net/**", lambda r: r.abort())  # debe funcionar sin la página de afuera
+            elif sin_lib:
+                c.route("**/lib/three.min.js", lambda r: r.abort())
+                c.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(path=str(ROOT / "lib/three.min.js"), content_type="text/javascript"))
+            elif three:
                 c.route("**/three.min.js", lambda r: r.fulfill(path=three, content_type="text/javascript"))
             g = c.new_page()
             g.set_default_timeout(15000)
@@ -180,6 +186,11 @@ def juego():
         g.evaluate("()=>{for(const p of DDR.room.players)p.death=1e9}"); g.evaluate(LIMPIA); time.sleep(1)
         ok("La sala corre con varios jugadores", g.evaluate("DDR.state") == "play" and g.evaluate("DDR.room.players.length") == 6 and not g.errs, g.errs)
         c.close()
+
+        if propia:
+            c, g = abrir(partida(), sin_lib=True)
+            ok("Si falla la librería 3D propia, usa la de respaldo", g.evaluate("!!DDX.init3D()"), g.errs)
+            c.close()
 
         # --- pase: nadie pierde su nivel
         for xp, lv in [(0, 1), (4350, 15), (9500, 30)]:

@@ -7,6 +7,7 @@ Juego de Mister Leo. Hablar en español sencillo; él trabaja solo desde el celu
 - `dd-firebase.js`: cuenta, nube, amigos, salas, voz, ranking, paneles del Creador.
 - `worker/`: servidores de Cloudflare. **Se pegan a mano** en Cloudflare: cambiarlos aquí no los publica.
 - `firestore.rules` y `database.rules.json`: reglas de Firebase. **Se pegan a mano** en la consola.
+- `lib/three.min.js`: librería 3D (r149), con respaldo en internet. `icono.png` e `icono-prueba.png`: íconos.
 - `precios.json`: lo que cobra el servidor. Sale de `index.html` con `node tools/precios.mjs`.
 - `android/`: la app de Play Store. Carga la página web, así que el juego se actualiza solo.
 - `prueba/`: versión de prueba. No editar a mano, la genera `tools/prueba.py`.

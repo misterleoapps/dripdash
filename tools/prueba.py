@@ -12,6 +12,7 @@ import json, pathlib, re, subprocess, sys
 R = pathlib.Path(__file__).resolve().parent.parent
 P = R / "prueba"
 FILES = ["index.html", "dd-firebase.js", "version.txt"]
+BIN = ["lib/three.min.js", "icono.png", "icono-prueba.png"]  # se copian tal cual
 INI, FIN = "<!--PRUEBA-INI-->", "<!--PRUEBA-FIN-->"
 CINTA = INI + ("<style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;"
                "font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id=\"ddPrueba\">🧪 VERSIÓN DE PRUEBA</div>"
@@ -31,6 +32,12 @@ def ver(p):
     return int(p.read_text().strip())
 
 
+def copiar(de, a):
+    for f in BIN:
+        (a / f).parent.mkdir(parents=True, exist_ok=True)
+        (a / f).write_bytes((de / f).read_bytes())
+
+
 def subir():
     git("fetch", "-q", "origin", "main")
     pub = int(git("show", "origin/main:version.txt", capture_output=True).stdout)
@@ -41,8 +48,10 @@ def subir():
         t = (R / f).read_text(encoding="utf-8")
         if f == "index.html":
             assert t.count("</body>") <= 1
+            t = t.replace('href="icono.png"', 'href="icono-prueba.png"')
             t = t.replace("</body>", CINTA + "</body>") if "</body>" in t else t + CINTA
         (P / f).write_text(t, encoding="utf-8")
+    copiar(R, P)
     probar("prueba")
     git("add", "prueba")
     if subprocess.run(["git", "diff", "--cached", "--quiet", "--", "prueba"], cwd=R).returncode == 0:
@@ -55,15 +64,17 @@ def subir():
 def publicar():
     for f in FILES:
         t = (P / f).read_text(encoding="utf-8")
-        (R / f).write_text(re.sub(re.escape(INI) + ".*?" + re.escape(FIN), "", t, flags=re.S), encoding="utf-8")
+        t = re.sub(re.escape(INI) + ".*?" + re.escape(FIN), "", t, flags=re.S).replace('href="icono-prueba.png"', 'href="icono.png"')
+        (R / f).write_text(t, encoding="utf-8")
+    copiar(P, R)
     pj = R / "precios.json"; old = pj.read_text(encoding="utf-8")
     subprocess.run(["node", "tools/precios.mjs"], cwd=R, check=True)
     a, b = json.loads(old), json.loads(pj.read_text(encoding="utf-8")); a.pop("v"); b.pop("v")
     if a == b:
         pj.write_text(old, encoding="utf-8")
     probar()
-    git("add", *FILES, "precios.json")
-    git("commit", "-qm", f"v{ver(R / 'version.txt')}: publicada desde la versión de prueba", "--", *FILES, "precios.json")
+    git("add", *FILES, *BIN, "precios.json")
+    git("commit", "-qm", f"v{ver(R / 'version.txt')}: publicada desde la versión de prueba", "--", *FILES, *BIN, "precios.json")
     git("push", "origin", "HEAD:main")
     print("🚀 Publicada para todos los jugadores")
 
