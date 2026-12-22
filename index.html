@@ -2,6 +2,8 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Drip Dash</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
 <meta name="claude:search" content="Juego de correr infinito en el celular por la ciudad: una persona cambia de carril, salta vallas de obra, se agacha bajo andamios y esquiva carros. Tiene vestidor con personaje 3D hombre o mujer, camisas, pantalones y tenis, perfil con rango e insignias de fundador, y salas de hasta 10 corredores con presentación de jugadores antes de la carrera. Estilo endless runner tipo Subway Surfers.">
 <style>
 /* VOICE: juego urbano, rápido, se juega con un dedo
@@ -701,7 +703,9 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <button class="b alt" id="bBackR">VOLVER</button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<!-- Librería 3D: copia propia (lib/). Si no carga, usa la de internet como respaldo -->
+<script src="lib/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>')</script>
 <script>
 {
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -3058,7 +3062,7 @@ function renderInv(){const I=save.inv,el=$('invBox');if(!el)return;
  for(const c of el.querySelectorAll('.rwc[data-rt]'))c.onclick=()=>rewardPop(c.dataset.rt,c.dataset.rid);
  for(const c of el.querySelectorAll('[data-cjv]'))c.onclick=()=>{const L=Object.assign(myLook(),{shirt:'s_graff',pants:'p_graff',shoes:'z_graff',mask:'m_graff',hat:'h_none'});$('rPopBan').classList.add('hidden');$('rPopCv').classList.remove('hidden');rPopS={L};$('rPopB').innerHTML=descHtml('Conjunto Embajador · Graffiti King',['Legendaria','Overol de pintor cubierto de salpicaduras de spray neón que brillan, tirantes con botones de oro y un gran grafiti KING con corona y EMBAJADOR en la espalda. Pantalón manchado de pintura, tenis con salpicaduras y suela neón, pañuelo en la cara y dos latas de spray colgando del cinturón. Exclusivo: solo se gana invitando a 10 amigos.'],owns(byId('s_graff')),false);$('rPop').classList.remove('hidden');beep(800,0.05,'triangle');};
  for(const b of el.querySelectorAll('button[data-iv]'))b.onclick=()=>{const i=+b.dataset.iv,t=INV[i];if(I.n<t.n||I.cl.includes(i))return;if(SRV&&window.DDEco&&!b.dataset.ok){b.disabled=true;window.DDEco.call({op:'invite',tier:i}).then(()=>{b.dataset.ok='1';b.onclick();ecoRefresh();}).catch(e=>{b.disabled=false;ecoErr(e);});return}const K={pic:'ownedPics',ban:'ownedBans',item:'owned'};for(const r of t.r){if(r.t==='gems'){if(!(SRV&&window.DDEco))save.gems=(save.gems||0)+r.v;}else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}if(t.cj)Object.assign(save.look,{shirt:'s_graff',pants:'p_graff',shoes:'z_graff',mask:'m_graff',hat:'h_none'});I.cl.push(i);persist();beep(1568,0.2,'triangle');showBanner('🎁 ¡PREMIO POR INVITAR!');renderInv();};
- $('invSh').onclick=()=>{const txt='¡Corre conmigo en Drip Dash! 🔥 Entra con mi código de invitación: '+save.uid+(SRV?' · '+location.origin+location.pathname+'?ref='+save.uid:'');try{if(navigator.share){navigator.share({text:txt}).catch(()=>{});return;}navigator.clipboard.writeText(txt).then(()=>{$('invSh').textContent='✓ COPIADO';setTimeout(()=>{if($('invSh'))$('invSh').textContent='📤 COMPARTIR'},1500)}).catch(()=>{});}catch(e){}};
+ $('invSh').onclick=()=>{const txt='¡Corre conmigo en Drip Dash! 🔥 Entra con mi código de invitación: '+save.uid+(SRV?' · '+location.origin+location.pathname.replace(/prueba\/.*$/,'')+'?ref='+save.uid:'');try{if(navigator.share){navigator.share({text:txt}).catch(()=>{});return;}navigator.clipboard.writeText(txt).then(()=>{$('invSh').textContent='✓ COPIADO';setTimeout(()=>{if($('invSh'))$('invSh').textContent='📤 COMPARTIR'},1500)}).catch(()=>{});}catch(e){}};
  if($('invDemo'))$('invDemo').onclick=()=>{I.n++;persist();beep(1046,0.12,'triangle');showBanner('🤝 ¡UN AMIGO SE UNIÓ CON TU CÓDIGO!');renderInv();};
  if(window.DDInvHook)window.DDInvHook(el);}
 function openFind(from){fdFrom=from;$('fdIn').value='';$('fdRes').innerHTML='';renderFriends();renderInv();show('find');$('find').scrollTop=0;if(window.DDFrSync)window.DDFrSync().then(()=>{if(!$('find').classList.contains('hidden'))renderFriends();});if(window.DDRefCount)window.DDRefCount().then(()=>{if(!$('find').classList.contains('hidden'))renderInv();});}
@@ -3090,7 +3094,7 @@ function NY(){return save.ny=Object.assign({runs:0,dist:0,coins:0,rooms:0,cl:[]}
 const NY_MIS=[{k:'runs',x:1,n:'Juega 1 carrera durante el evento',r:[{t:'item',id:'h_ny27'}]},{k:'dist',x:5000,n:'Corre 5,000 m en total',r:[{t:'item',id:'z_ny27'}]},{k:'coins',x:300,n:'Recoge 300 monedas en carreras',r:[{t:'item',id:'p_ny27'}]},{k:'rooms',x:3,n:'Juega 3 carreras en sala con amigos',r:[{t:'item',id:'c_ny27'}]},{k:'all',x:4,n:'Completa las 4 misiones anteriores',r:[{t:'item',id:'s_ny27'},{t:'ban',id:'anio'},{t:'pic',id:'anio'}]}];
 function nyVal(m){const N=NY();return m.k==='all'?N.cl.filter(i=>i<4).length:N[m.k]}
 function nyReady(){const N=NY();return NY_MIS.some((m,i)=>!N.cl.includes(i)&&nyVal(m)>=m.x)}
-function nyMenu(){const b=$('mNY');if(!b)return;const on=nyOn()||!!save.creator;b.classList.toggle('hidden',!on);if(!on)return;const N=NY(),n=new Date();$('mNYT').textContent=(nyReady()?'🎁 ¡Premio listo! · ':'')+(n<nyS()?'Empieza en '+untilTxt(nyS()-n):n<nyE()?N.cl.length+'/5 misiones':'Terminado');}
+function nyMenu(){const b=$('mNY');if(!b)return;const on=nyOn()||!!save.creator;b.classList.toggle('hidden',!on);if(!on)return;const N=NY(),n=new Date();$('mNYT').textContent=nyReady()?'🎁 ¡Premio listo!':n<nyS()?'Empieza en '+Math.ceil((nyS()-n)/864e5)+' d':n<nyE()?N.cl.length+'/5 misiones':'Terminado';}
 function renderNY(){const N=NY(),n=new Date(),on=nyOn();
  $('nyT').textContent='31 dic – 7 ene · '+(n<nyS()?'Empieza en '+untilTxt(nyS()-n)+(save.creator?' (vista previa del Creador)':''):n<nyE()?'Termina en '+untilTxt(nyE()-n):'Evento terminado');
  try{const L=Object.assign(myLook(),{mask:'m_none'},suitLook(SUITS.find(x=>x.id==='ny27')));avatar($('nyAv'),L);}catch(e){}
@@ -3237,8 +3241,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=147;
+window.DD_VER=148;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=147"></script>
+<script type="module" src="dd-firebase.js?v=148"></script>
 </body></html>
