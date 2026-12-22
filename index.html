@@ -1880,11 +1880,12 @@ function act(d){
  else if(d==='down'){if(run.y>0)run.vy=-22;run.slide=0.65;beep(200,0.08,'triangle');prog('slide')}
 }
 let sx=0,sy=0,fired=true,st0=0,tapT=0,tapX=0,tapY=0;
-cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;fired=false;st0=performance.now()});
+cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;fired=false;st0=e.timeStamp});
 cv.addEventListener('pointermove',e=>{if(fired)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.hypot(dx,dy)<28)return;fired=true;tapT=0;if(Math.abs(dx)>Math.abs(dy))act(dx>0?'right':'left');else act(dy<0?'up':'down');});
 // Doble toque en la pista = patineta (se puede apagar en Ajustes). Deslizar no cuenta como toque
-cv.addEventListener('pointerup',e=>{const n=performance.now(),tap=!fired&&n-st0<260;fired=true;if(!tap||state!=='play'||save.dtOff)return;
- if(n-tapT<330&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<90){tapT=0;useBoard();}else{tapT=n;tapX=e.clientX;tapY=e.clientY;}});
+cv.addEventListener('pointerup',e=>{const n=e.timeStamp,tap=!fired&&n-st0<400;fired=true;if(!tap||state!=='play'||save.dtOff)return;
+ // el tiempo se cuenta entre que levantas el dedo y vuelves a tocar (0.5 s), para que sirva un doble toque tranquilo
+ if(tapT&&st0-tapT<500&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<180){tapT=0;if(run.board<=0&&run.charge<1){showBanner('🛹 CARGANDO… '+Math.floor(run.charge*100)+'%');beep(220,0.08);}else useBoard();}else{tapT=n;tapX=e.clientX;tapY=e.clientY;}});
 cv.addEventListener('pointercancel',()=>{fired=true;tapT=0});
 const abSide=()=>document.body.classList.toggle('abL',!!save.abL);
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'up'}[e.key];if(k){e.preventDefault();act(k)}if(e.key==='Shift')useBoard();});
@@ -3236,8 +3237,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=146;
+window.DD_VER=147;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=146"></script>
+<script type="module" src="dd-firebase.js?v=147"></script>
 </body></html>
