@@ -207,8 +207,8 @@ def juego():
         # --- puesto semanal en el Perfil (con el ranking del servidor)
         if "function pPosPaint" in (ROOT / "index.html").read_text(encoding="utf-8"):  # desde la v149
             c, g = abrir(partida(region="México"), servidor=True)
-            g.evaluate("""()=>{const l=[900,800,700].map((s,i)=>({n:'J'+i,s,reg:'México'})).concat([{n:'X',s:5000,reg:'Honduras'}]);DDG.save.week.best=100;
-                window.DDLoadRank=()=>new Promise(r=>setTimeout(()=>{window.DDRANK={list:l};r()},800));document.getElementById('bProf').click()}""")
+            g.evaluate("""()=>{const l=[900,800,700].map((s,i)=>({n:'J'+i,s,reg:'México'})).concat([{n:'X',s:5000,reg:'Honduras'}]);
+                window.DDLoadRank=()=>new Promise(r=>setTimeout(()=>{window.DDRANK={list:l};r()},800));document.getElementById('bRank').click();DDG.save.week.best=100;DDR.show('menu');document.getElementById('bProf').click()}""")
             a = g.inner_text("#pPos"); time.sleep(1.2)
             ok("Perfil: el puesto espera al ranking y sale bien", (a, g.inner_text("#pPos")) == ("…", "#4"), (a, g.inner_text("#pPos")))
             c.close()
