@@ -245,6 +245,16 @@ def juego():
             ok("Nombre y país sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- banner exclusivo de los 12 Tester Beta (desde la v150)
+        if "id:'beta12'" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            usa = []
+            for t in (True, False):
+                c, g = abrir(partida(tester=t, banner="beta12"))
+                g.evaluate("document.getElementById('bProf').click()"); time.sleep(.2)
+                usa.append(g.evaluate("document.getElementById('pBan').style.getPropertyValue('--bn')===DDX.BANS.find(b=>b.id==='beta12').bn"))
+                c.close()
+            ok("El banner Tester Beta solo lo pueden usar los testers", usa == [True, False], usa)
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
