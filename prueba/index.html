@@ -1820,6 +1820,7 @@ function update(dt){
  const dz=run.speed*dt;run.u+=dz;run.dist+=dz*0.5;
  const zi=Math.floor(run.dist/600)%4;if(zi!==zoneIdx){zoneIdx=zi;showBanner('ZONA: '+ZONES[zi].n);beep(520,0.2,'triangle')}
  if(onl())roadStep(dz,dz);else{run.spawn-=dz;if(run.spawn<=0){spawnRow(FAR);run.spawn=Math.max(12,21-run.t*0.08)+Math.random()*6;}}
+ if(run.wl){run.wt-=dt;const w=run.wl;if(!sideCar(run.lane+w)){run.wl=0;goLane(w);}else if(run.wt<=0)run.wl=0;}
  run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);
  if(run.y>0||run.vy>0){run.vy-=32*dt;run.y+=run.vy*dt;if(run.y<=0){run.y=0;run.vy=0;run.ld=run.slide>0?0:0.001;}}
  // caída: fl = brazos arriba al bajar; ld = segundos desde que tocó el piso (dobla rodillas y se levanta en 0.32 s). Solo es visual
@@ -2137,10 +2138,14 @@ function loop(t){requestAnimationFrame(loop);const ms=t-last,dt=Math.min(0.05,ms
 requestAnimationFrame(loop);
 
 /* ---------- controles ---------- */
+// ¿Va un carro pasando justo al lado, en ese carril? Entonces el cambio espera una fracción de segundo a que termine de pasar
+// (antes el corredor se metía por el costado del carro y lo atravesaba)
+const sideCar=l=>run.safe<=0&&run.objs.some(o=>o.type==='car'&&!o.dead&&o.lane===l&&o.z>-2.05&&o.z<run.speed*0.05-0.1);
+function goLane(d){const l=run.lane+d;if(Math.abs(l)>LMAX)return;if(run.wl){if(run.wl!==d)run.wl=0;return;}if(sideCar(l)){run.wl=d;run.wt=0.3;return;}run.lane=l;beep(300,0.04);}
 function act(d){
  if(state!=='play')return;
- if(d==='left'&&run.lane>-LMAX){run.lane--;beep(300,0.04)}
- else if(d==='right'&&run.lane<LMAX){run.lane++;beep(300,0.04)}
+ if(d==='left')goLane(-1);
+ else if(d==='right')goLane(1);
  else if(d==='up'&&run.y===0){run.vy=11;run.slide=0;beep(440,0.08,'triangle');prog('jump')}
  else if(d==='down'){if(run.y>0)run.vy=-22;run.slide=0.65;beep(200,0.08,'triangle');prog('slide')}
 }
@@ -3605,8 +3610,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=160;
+window.DD_VER=161;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=160"></script>
+<script type="module" src="dd-firebase.js?v=161"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
