@@ -428,6 +428,7 @@ const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins
 async function eco(env, uid, b, user) {
   const op = String(b.op || ""), id = String(b.id || "").slice(0, 80);
   if (op === "tester") return testerSetup(env, uid, user || {});
+  if (op === "since") return accSince(env, uid, b);
   if (op === "beta") return betaGift(env, uid, user || {});
   const C = await catalog();
   if (op === "wallet") { const { w } = await walletTx(env, uid, () => ({ noWrite: true })); return out(w); }
@@ -818,6 +819,18 @@ async function betaGift(env, uid, user) {
     by: s("servidor")
   });
   return { ok: true, beta: true };
+}
+// 🗓️ Fecha en que se creó la cuenta. Sale de la hora que Firestore puso al crear el documento del jugador: nadie la puede cambiar.
+// Se guarda en pids/{ID}, que los jugadores pueden leer pero no modificar.
+async function accSince(env, uid, b) {
+  const pid = String(b.pid || ""); if (!/^\d{6,12}$/.test(pid)) fail("ID inválido");
+  const tok = await googleToken(env), p = await readDoc(tok, `pids/${pid}`);
+  if (!p || fieldsOf(p).uid !== uid) fail("Ese ID no es de tu cuenta");
+  const u = await readDoc(tok, `users/${uid}`), t = [p, u].map(x => x && Date.parse(x.createTime)).filter(x => x > 0);
+  if (!t.length) fail("Sin fecha");
+  const since = Math.min(...t);
+  if (fieldsOf(p).since !== since) await patchDoc(tok, `pids/${pid}`, { since: enc(since) }, ["since"]);
+  return { ok: true, since };
 }
 async function testerSetup(env, uid, user) {
   let list = {}; try { list = JSON.parse(env.TESTERS || "{}"); } catch (e) { throw new Error("TESTERS mal escrito"); }

@@ -307,6 +307,8 @@ def juego():
             ok("Ver a los demás sin errores", not g.errs, g.errs)
             c.close()
 
+        # La fecha de la cuenta nunca va en el perfil público, que el jugador sí puede escribir
+        ok("La fecha de la cuenta sale solo del servidor", "since: accSince" not in (ROOT / "dd-firebase.js").read_text(encoding="utf-8"))
         # --- carros en 3D, ranking anual y fecha de la cuenta (desde la v155)
         if "function car3" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(yr={"y": 2027, "m": 12345}), servidor=True)
@@ -319,7 +321,7 @@ def juego():
             if os.environ.get("DD_FOTO3"): g.screenshot(path=os.environ["DD_FOTO3"])
             g.evaluate("document.querySelector('#rkTabs [data-r=glo]').click()")
             ok("Al volver a Global sale el ranking semanal", "SEMANAL" in g.inner_text("#rkTit") and g.is_visible("#rank .prize"))
-            g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click()}")
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click()}"); time.sleep(.2)
             ok("El Perfil muestra desde cuándo juega", "20 de diciembre de 2026" in g.inner_text("#pSince"), g.inner_text("#pSince"))
             if os.environ.get("DD_FOTO3"): g.screenshot(path=os.environ["DD_FOTO3"].replace(".png", "b.png"))
             ok("Ranking anual y fecha sin errores", not g.errs, g.errs)

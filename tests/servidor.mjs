@@ -12,8 +12,8 @@ const fetchM = async (u, o = {}) => {
     return J([...DB].filter(([p, f]) => p.startsWith("wallets/") && v(f) >= 0).sort((a, b) => v(b[1]) - v(a[1])).slice(0, q.limit).map(([p, f]) => ({ document: { name: "x/documents/" + p, fields: { yr: f.yr } } }))); }
   if (u.endsWith(":batchGet")) return J(JSON.parse(o.body).documents.map(d => { const p = d.split("/documents/")[1]; return DB.has(p) ? { found: { name: d, fields: DB.get(p) } } : { missing: d }; }));
   const p = u.split("/documents/")[1].split("?")[0];
-  if (o.method === "PATCH") { DB.set(p, JSON.parse(o.body).fields); return J({}); }
-  return DB.has(p) ? J({ name: p, updateTime: "t", fields: DB.get(p) }) : J({}, 404);
+  if (o.method === "PATCH") { DB.set(p, { ...(u.includes("updateMask") ? DB.get(p) : {}), ...JSON.parse(o.body).fields }); return J({}); }
+  return DB.has(p) ? J({ name: p, updateTime: "t", createTime: p.startsWith("users/") ? "2026-12-20T20:00:00Z" : "2026-12-21T20:00:00Z", fields: DB.get(p) }) : J({}, 404);
 };
 const X = new Function("fetch", "Date", src.replace(/async function googleToken\(env\) \{/, "async function googleToken(env) { return 't';") + "\nreturn {eco,yearTop,yearNow,enc,rankMem};")(fetchM, D2);
 let bad = 0; const ok = (n, c, d) => { console.log((c ? "✅ " : "❌ ") + n + (c ? "" : " " + JSON.stringify(d))); if (!c) bad++; };
@@ -30,4 +30,8 @@ await run("beto", 5000); let t = await X.yearTop({}, "2027");
 ok("El Top anual sale en orden y con nombres", t.list.map(x => x.n + x.s).join() === "Beto5000,Ana1948" && t.list[0].f === 0 && t.list[1].f === 5, t.list);
 now = Date.parse("2028-01-01T07:59:00Z"); ok("Sigue siendo 2027 hasta medianoche de California", X.yearNow() === 2027);
 now = Date.parse("2028-01-01T08:01:00Z"); r = await run("ana", 100); ok("En 2028 empieza otro año y el anterior se conserva", r.yr.y === 2028 && r.yr.m === 100 && DB.get("wallets/ana").yr.mapValue.fields.m2027.integerValue === "1948", r.yr);
+DB.set("users/ana", {}); DB.set("pids/123456789", { uid: X.enc("ana"), since: X.enc(1) });
+r = await X.eco({}, "ana", { op: "since", pid: "123456789", since: 5 }, {});
+ok("La fecha sale del servidor aunque manden otra", r.since === Date.parse("2026-12-20T20:00:00Z") && DB.get("pids/123456789").since.integerValue === String(r.since) && DB.get("pids/123456789").uid.stringValue === "ana", r);
+let e1 = ""; try { await X.eco({}, "beto", { op: "since", pid: "123456789" }, {}); } catch (e) { e1 = e.message; } ok("Nadie puede tocar la fecha de otro", /no es de tu cuenta/.test(e1), e1);
 process.exit(bad ? 1 : 0);
