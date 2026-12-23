@@ -285,6 +285,28 @@ def juego():
             ok("Trajes de placas sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- ver a los demás después de perder (desde la v154)
+        if "function specUpd" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida())
+            g.evaluate("""()=>{const lk=DDX.myLook();DDR.room={online:true,seed:'abc:1',host:'x',myUid:'y',players:['Yo','Ana','Beto'].map((n,i)=>Object.assign({name:n,xp:0,fuid:'f'+i,pid:'',look:Object.assign({},lk),dist:0},i?{}:{me:true}))};DDR.countdown();
+                window.T0=0;window.fin={};setInterval(()=>{if(DDR.state==='count')return;T0=T0||performance.now();const t=(performance.now()-T0)/1000,d=(15*t+.16*t*t)*.5;[1,2].forEach(i=>{if(!fin[i])DDR.live(DDR.room.players[i],{d:d+i,l:i===1?-1.5:1.5,y:0})})},200)}""")
+            g.wait_for_function("DDR.state==='play'"); g.evaluate("DDR.run.safe=2"); time.sleep(1.5)
+            g.evaluate("()=>{DDR.run.safe=0;DDR.run.y=0;DDR.run.objs.push({type:'car',lane:DDR.run.lane,z:.3,col:'#f00'})}"); g.wait_for_function("DDR.state==='rover'")
+            n = g.evaluate("[DDG.save.games,DDG.save.coins,DDG.save.best]")
+            ok("Sala: al perder sale el botón para ver a los demás", g.is_visible("#bSpec"))
+            g.evaluate("document.getElementById('recFx').classList.remove('on')"); g.click("#bSpec"); time.sleep(2.5)
+            v = g.evaluate("[DDR.state,DDR.spec.name,DDR.run.lane,Math.abs(DDR.run.dist-DDR.spec.td)]")
+            ok("Sala: sigue al rival en su carril y a su paso", v[0] == "spec" and abs(v[2]) == 1.5 and v[3] < 15, v)
+            g.click("#spB"); time.sleep(.2)
+            ok("Sala: se puede cambiar de jugador", g.evaluate("DDR.spec.name") != v[1])
+            i = g.evaluate("DDR.room.players.indexOf(DDR.spec)")
+            g.evaluate("i=>{fin[i]=1;const p=DDR.room.players[i];DDR.live(p,{d:p.td,dead:true})}", i); g.wait_for_function("DDR.spec&&DDR.spec.name===%s" % json.dumps(v[1]), timeout=9000)
+            g.evaluate("i=>{fin[i]=1;const p=DDR.room.players[i];DDR.live(p,{d:p.td,dead:true})}", 3 - i); g.wait_for_function("DDR.state==='rover'", timeout=9000)
+            ok("Sala: cuando caen todos vuelve a los resultados", g.is_visible("#rover") and not g.is_visible("#bSpec") and not g.is_visible("#specBar"))
+            ok("Sala: mirar no da monedas ni cambia el récord", g.evaluate("[DDG.save.games,DDG.save.coins,DDG.save.best]") == n)
+            ok("Ver a los demás sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
