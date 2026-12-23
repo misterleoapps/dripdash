@@ -2034,10 +2034,10 @@ async function openEvAdmin() {
     <p id="rsMsg" style="margin:0;font-weight:800;text-align:left;width:100%"></p>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🐞 Errores y fallos del juego</b><div id="bugList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <b style="width:100%;text-align:left;margin-top:10px;color:#b99bff">📢 Anuncios para todos</b><small style="color:#9aa0ad;text-align:left;width:100%">Salen en la sección 📢 Anuncios del menú y, si quieres, en grande al entrar al juego.</small><div id="nwAdm" style="width:100%;display:flex;flex-direction:column;gap:6px;align-items:stretch"></div>
-    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🎬 Solicitudes de influencer</b><small style="color:#9aa0ad;text-align:left;width:100%">Al aprobar, le llega su ✔ dorada y estas Gemas Rojas de bienvenida. Para darles los trajes nuevos antes que nadie, usa tu 📬 Buzón → "🎬 Todos los influencers".</small>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">🎬 Solicitudes de influencer</b><small style="color:#9aa0ad;text-align:left;width:100%">Al aprobar, le llega su V dorada y estas Gemas Rojas de bienvenida. Para darles los trajes nuevos antes que nadie, usa tu 📬 Buzón → "🎬 Todos los influencers".</small>
     <label style="width:100%;text-align:left">Gemas Rojas de bienvenida</label><input id="inflGems" type="number" inputmode="numeric" min="0" max="100000" value="300">
     <div id="inflList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
-    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">✔ Influencers verificados</b><small style="color:#9aa0ad;text-align:left;width:100%">Al quitar la verificación se le borra la ✔ dorada, la insignia de Creador de Contenido y el banner e imagen Estrella la próxima vez que abra el juego. Después puede volver a solicitarla.</small>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">✔ Influencers verificados</b><small style="color:#9aa0ad;text-align:left;width:100%">Al quitar la verificación se le borra la V dorada, la insignia de Creador de Contenido y el banner e imagen Estrella la próxima vez que abra el juego. Después puede volver a solicitarla.</small>
     <div id="inflOk" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <button class="btn" id="evXBot" style="width:100%;flex:none;margin-top:12px;background:#2a2d3a;color:#fff">✕ SALIR DEL PANEL</button>`;
@@ -2329,7 +2329,7 @@ async function openNews() {
   card.style.position = "relative";
   card.innerHTML = `${xBtn}<h2 style="color:#b99bff">📢 ANUNCIOS</h2>
     <button class="ev" id="nwInfl" style="border:2px solid #ffd54a;background:linear-gradient(135deg,rgba(255,213,74,.18),rgba(255,43,214,.14));color:#fff;cursor:pointer">
-      <span style="font-size:34px;flex:none">🎬</span><span><b style="font-size:16px;color:#ffd54a">¿Quieres ser influencer de Drip Dash?</b><br><small style="color:#e6e8ee">Si haces videos en TikTok, YouTube o Instagram, aplica aquí. Los influencers oficiales llevan la ✔ dorada, reciben Gemas Rojas y tienen los trajes nuevos antes que nadie.</small><br><small id="nwSt" style="font-weight:800;color:#39ff88"></small></span></button>
+      <span style="font-size:34px;flex:none">🎬</span><span><b style="font-size:16px;color:#ffd54a">¿Quieres ser influencer de Drip Dash?</b><br><small style="color:#e6e8ee">Si haces videos en TikTok, YouTube o Instagram, aplica aquí. Los influencers oficiales llevan la V dorada, reciben Gemas Rojas y tienen los trajes nuevos antes que nadie.</small><br><small id="nwSt" style="font-weight:800;color:#39ff88"></small></span></button>
     <div id="nwList" style="width:100%;display:flex;flex-direction:column;gap:8px"><small style="color:#9aa0ad">Cargando…</small></div>`;
   evPop.classList.remove("hide");
   card.querySelector(".ddX").onclick = closeEv;
@@ -2378,7 +2378,7 @@ async function openInflForm() {
   const sv = window.DDG ? window.DDG.save : {};
   card.innerHTML = `<h2 style="color:#ffd54a">🎬 SER INFLUENCER</h2>
     <p style="margin:0;color:#c3c7d1;font-size:13px">El equipo de Drip Dash revisa cada solicitud. Tu cuenta debe ser pública y tener videos de juegos. Solo se acepta una solicitud por jugador.</p>
-    <div class="ev" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:#ffd54a">Lo que reciben los influencers oficiales</b><small>✔ Insignia dorada de verificado · 💎 Gemas Rojas · 🦹 Los trajes nuevos antes que todos · 🌟 Banner e imagen Estrella</small></div>
+    <div class="ev" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:#ffd54a">Lo que reciben los influencers oficiales</b><small>V dorada de verificado · 💎 Gemas Rojas · 🦹 Los trajes nuevos antes que todos · 🌟 Banner e imagen Estrella</small></div>
     <label>¿En qué red publicas?</label>
     <div class="row" id="ifP">${Object.entries(INFL_PLAT).map(([k, t]) => `<button class="btn" data-p="${k}" style="font-size:13px;min-height:44px">${t}</button>`).join("")}</div>
     <label>Tu usuario</label><input id="ifU" maxlength="30" placeholder="@tuusuario" autocapitalize="off">
@@ -2434,7 +2434,7 @@ async function listInflApps(card) {
           await setDoc(doc(db, "grants", a.uid), { influencer: true }, { merge: true });
           const rw = [{ t: "flag", k: "influencer" }]; if (gm > 0) rw.push({ t: "gems", v: gm });
           await addDoc(collection(db, "mail", a.uid, "items"), { from: "Equipo Drip Dash", title: "🎬 ¡Eres influencer oficial de Drip Dash!",
-            body: "Revisamos tu cuenta y fuiste aprobado. Reclama aquí tu ✔ dorada de influencer verificado" + (gm > 0 ? " y tus Gemas Rojas de bienvenida" : "") + ". Con la ✔ se desbloquean el banner y la imagen de perfil Estrella, y desde ahora recibirás los trajes nuevos antes que todos.",
+            body: "Revisamos tu cuenta y fuiste aprobado. Reclama aquí tu V dorada de influencer verificado" + (gm > 0 ? " y tus Gemas Rojas de bienvenida" : "") + ". Con la V se desbloquean el banner y la imagen de perfil Estrella, y desde ahora recibirás los trajes nuevos antes que todos.",
             rewards: rw, createdAt: serverTimestamp(), by: curUid });
         } else {
           await addDoc(collection(db, "mail", a.uid, "items"), { from: "Equipo Drip Dash", title: "🎬 Sobre tu solicitud de influencer",
@@ -2455,7 +2455,7 @@ async function listInfluencers(card) {
   try {
     const q = await getDocs(query(collection(db, "grants"), where("influencer", "==", true), limit(200)));
     const L = await Promise.all(q.docs.map(async d => { let p = {}; try { const pr = await getDoc(doc(db, "profiles", d.id)); if (pr.exists()) p = pr.data(); } catch (e) {} return { uid: d.id, name: p.name || "Jugador", pid: p.pid || "" }; }));
-    box.innerHTML = L.length ? L.map((a, i) => `<div class="ev"><span style="flex:1;text-align:left"><b>${evEsc(a.name)}</b> <span style="color:#ffd54a">✔</span><br><small>ID ${evEsc(a.pid || "—")}</small></span><button data-rm="${i}" style="flex:none;background:#7a1020;color:#fff">Quitar ✔</button></div>`).join("")
+    box.innerHTML = L.length ? L.map((a, i) => `<div class="ev"><span style="flex:1;text-align:left"><b>${evEsc(a.name)}</b> <span class="vchk"></span><br><small>ID ${evEsc(a.pid || "—")}</small></span><button data-rm="${i}" style="flex:none;background:#7a1020;color:#fff">Quitar ✔</button></div>`).join("")
       : `<small style="color:#9aa0ad">Todavía no hay influencers verificados.</small>`;
     box.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       const a = L[+b.dataset.rm];
