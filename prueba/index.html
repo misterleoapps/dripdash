@@ -2904,7 +2904,7 @@ function drawIcon(g,w,h,pc){g.clearRect(0,0,w,h);if(g.canvas)animCV().delete(g.c
 // Imagen de perfil de OTRO jugador: si usa "Mi personaje" se dibuja su personaje con su ropa
 function drawPlPic(cv,p){if(!cv||!p)return;const g=cv.getContext('2d'),pc=PICS.find(x=>x.id===p.pic)||PICS[0];if(pc.id==='char'&&p.look){try{animCV().delete(cv);g.clearRect(0,0,cv.width,cv.height);const u=cv.height*0.9;drawFront(g,cv.width/2,cv.height*0.5+1.42*u,u,Object.assign(baseLook(),p.look));return;}catch(e){}}drawIcon(g,cv.width,cv.height,pc);}
 function drawPicTo(cv,fallback){animCV().delete(cv);const g=cv.getContext('2d'),pc=PICS.find(x=>x.id===save.pic);g.clearRect(0,0,cv.width,cv.height);if(pc&&pc.id!=='char'&&picOk(pc))drawIcon(g,cv.width,cv.height,pc);else fallback(g);}
-const sinceTxt=t=>t>0?'🗓️ Juega desde el '+new Date(t).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}):'';
+const sinceTxt=t=>t>0?'🗓️ Cuenta creada el '+new Date(t).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}):'';
 // La fecha la da el servidor; aquí solo se muestra
 function sinceIn(id,u){if(!window.DDSince)return;Promise.resolve(window.DDSince(u)).then(t=>{const el=$(id);if(el&&(id!=='ppSince'||ppUid===u))el.textContent=sinceTxt(t);}).catch(()=>{});}
 function openProf(){nwFlush();pEditing=false;pSelPic=null;pSelBan=null;$('infoPop').classList.add('hidden');renderProf();show('prof');$('prof').scrollTop=0;}
@@ -3588,8 +3588,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=156;
+window.DD_VER=157;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=156"></script>
+<script type="module" src="dd-firebase.js?v=157"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
