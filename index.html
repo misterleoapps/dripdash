@@ -197,6 +197,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">⚙️ AJUSTES</h2><b>🎮 Gráficos</b><div style="display:flex;gap:6px;width:100%" id="gfxB"><button class="b alt" data-g="auto" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Automático</button><button class="b alt" data-g="low" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Bajo</button><button class="b alt" data-g="high" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Alto</button></div><p class="note" id="gfxN" style="margin:0"></p><b>🛹 Patineta</b><div style="display:flex;gap:6px;width:100%" id="abB"><button class="b alt" data-s="l" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">⬅️ Izquierda</button><button class="b alt" data-s="r" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Derecha ➡️</button></div><button class="b alt" id="abT" style="min-width:0;width:100%;font-size:14px"></button><b>🟢 Estado</b><button class="b alt" id="prHide" style="min-width:0;width:100%;font-size:14px"></button><b>🎵 Música</b><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
   <button class="season" id="mSeason"><span>🔥 TEMPORADA 1 · CIUDAD DE FUEGO</span><small id="mSeasonT"></small></button>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
+  <button class="season mevbtn hidden" id="mMEV"><span id="mMEVn"></span><small id="mMEVt"></small></button>
   <button class="season nybtn hidden" id="mNY"><span>🕛 EVENTO MEDIANOCHE 2027</span><small id="mNYT"></small></button>
   <div class="stage">
     <div class="side">
@@ -577,6 +578,21 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <button class="b" id="evLB"></button>
   <button class="b alt" id="bBackEv">VOLVER</button>
 </div>
+<style>.mevbtn{background:linear-gradient(90deg,#1c4f9c,#4fc3f7)!important;color:#fff!important}.mevbtn.carm{background:linear-gradient(90deg,#6d0a12,#e8372c)!important}
+#mevTabs button.on{color:#111}.frag{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:420px}.frag span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;border:1px dashed rgba(255,255,255,.3);font:800 12px Barlow,sans-serif;color:#9aa0ad}.frag span i{font-style:normal;font-size:22px;filter:grayscale(1);opacity:.5}.frag span.on{border:1px solid #39ff88;color:#fff;background:rgba(57,255,136,.12)}.frag span.on i{filter:none;opacity:1}</style>
+<div class="screen top hidden" id="mev">
+  <h2 id="mevH"></h2>
+  <p class="sub" id="mevT"></p>
+  <div class="tabs" id="mevTabs"></div>
+  <canvas id="mevAv" width="360" height="456" style="width:180px;height:228px;margin:0 auto;display:block"></canvas>
+  <p class="note" id="mevP"></p>
+  <div class="frag" id="mevF"></div>
+  <button class="b" id="mevGo"></button>
+  <div class="ssec"><span>🎯 MISIONES DEL EVENTO</span></div>
+  <div class="list" id="mevMis"></div>
+  <button class="b alt hidden" id="mevTest">🧪 COMPLETAR MISIONES (SOLO CREADOR)</button>
+  <button class="b alt" id="bBackMev">VOLVER</button>
+</div>
 <div class="screen top hidden" id="nyev">
   <h2 style="color:#ffd54a">🕛 EVENTO MEDIANOCHE 2027</h2>
   <p class="sub" id="nyT"></p>
@@ -778,9 +794,9 @@ const ITEMS={
  mask:[{id:'m_none',n:'Sin máscara',p:0,c:'#3a3d45'},{id:'m_beta',n:'Máscara Beta',p:-3,c:'#15171c'},{id:'m_ninja',n:'Máscara Ninja',p:-8,g:120,c:'#121318'},{id:'m_dragon',n:'Máscara Dragón',p:-8,g:140,c:'#e6b422'},{id:'m_lobo',n:'Pasamontañas y Bufanda',p:-8,g:110,c:'#f3f5f9'},{id:'m_graff',n:'Pañuelo Graffiti',p:-9,c:'#16161c'},{id:'m_fugi',n:'Máscara LED Fugitivo',p:-8,g:130,c:'#14161c'},{id:'m_fugiv',n:'Máscara LED Fugitivo Verde',p:-8,g:150,c:'#14161c'},{id:'m_fugib',n:'Máscara LED Fugitivo Blanco',p:-7,ev:'EVENTO FUGITIVO',c:'#14161c'},{id:'m_fugir',n:'Máscara LED Fugitivo Rojo',p:-8,g:180,c:'#14161c'},{id:'m_comedia',n:'Máscara Comedia',p:-8,g:200,old:300,lim:1,c:'#2f7fe0'},{id:'m_tragedia',n:'Máscara Tragedia',p:-8,g:200,old:300,lim:1,c:'#f2bd1d'}]};
 /* ---------- Medianoche 2027 (evento Año Nuevo) ---------- */
 ITEMS.shirt.push({id:'s_ny27',n:'Puffer Medianoche 2027',p:-7,ev:'EVENTO AÑO NUEVO',c:'#141416',st:'ny27'});ITEMS.pants.push({id:'p_ny27',n:'Cargo Medianoche',p:-7,ev:'EVENTO AÑO NUEVO',c:'#1d1e23',cargo:1,pk:'#e6b422'});ITEMS.shoes.push({id:'z_ny27',n:'Tenis Altos 2027',p:-7,ev:'EVENTO AÑO NUEVO',c:'#f4f4f4',hi:1,a:'#e6b422',sole:'#e6b422',ny:1});ITEMS.hat.push({id:'h_ny27',n:'Gorra 27',p:-7,ev:'EVENTO AÑO NUEVO',c:'#141416',cap:'ny27'});ITEMS.chain.push({id:'c_ny27',n:'Cadena Reloj 2027',p:-7,ev:'EVENTO AÑO NUEVO',c:'#e6b422'});
-/* ---------- Trajes de placas (aún sin venta: soon) ---------- */
-for(const[k,v]of Object.entries({shirt:[{id:'s_artico',n:'Abrigo Guardia Ártico',c:'#bcc2cf',st:'artico'},{id:'s_carm',n:'Armadura Dragón Carmesí',c:'#9c0e17',st:'carmesi'}],pants:[{id:'p_artico',n:'Pantalón Guardia Ártico',c:'#1c1e24',slim:1},{id:'p_carm',n:'Pantalón Dragón Carmesí',c:'#1e2130',slim:1}],shoes:[{id:'z_artico',n:'Tenis Guardia Ártico',c:'#c6ccd8',sole:'#1b1d23'},{id:'z_carm',n:'Tenis Garra Carmesí',c:'#a5121b',sole:'#d3c39c'}],mask:[{id:'m_artico',n:'Casco Guardia Ártico',c:'#b9c0ce'},{id:'m_carm',n:'Casco Dragón Carmesí',c:'#980d16'}]}))for(const x of v)ITEMS[k].push(Object.assign({p:-7,ev:'PRÓXIMAMENTE'},x));
-const SUITS=[{id:'artico',n:'Guardia Ártico',e:'❄️',full:1,soon:1,items:['s_artico','p_artico','z_artico','m_artico']},{id:'carm',n:'Dragón Carmesí',e:'🐲',full:1,soon:1,items:['s_carm','p_carm','z_carm','m_carm']},{id:'ny27',n:'Medianoche 2027',e:'🕛',items:['h_ny27','c_ny27','s_ny27','p_ny27','z_ny27']},{id:'fugir',n:'Fugitivo Rojo',e:'🔥',full:1,items:['s_fugir','p_fugir','z_fugir','m_fugir']},{id:'fugib',n:'Fugitivo Blanco',e:'🤍',full:1,items:['s_fugib','p_fugib','z_fugib','m_fugib']},{id:'fugiv',n:'Fugitivo Verde',e:'💚',full:1,items:['s_fugiv','p_fugiv','z_fugiv','m_fugiv']},{id:'fugi',n:'Fugitivo Azul',e:'🦹',full:1,items:['s_fugi','p_fugi','z_fugi','m_fugi']},{id:'lobo',n:'Lobo de Invierno',e:'🐺',items:['s_lobo','p_lobo','z_lobo','m_lobo']},{id:'dragon',n:'Dragón Imperial',e:'🐉',items:['s_dragon','p_dragon','z_dragon','m_dragon']},{id:'ninja',n:'Ninja Neón',e:'🥷',items:['s_ninja','p_ninja','z_ninja','m_ninja']}];
+/* ---------- Trajes de placas (se ganan en eventos de misiones: MEV) ---------- */
+for(const[k,v]of Object.entries({shirt:[{id:'s_artico',n:'Abrigo Guardia Ártico',c:'#bcc2cf',st:'artico'},{id:'s_carm',n:'Armadura Dragón Carmesí',c:'#9c0e17',st:'carmesi'}],pants:[{id:'p_artico',n:'Pantalón Guardia Ártico',c:'#1c1e24',slim:1},{id:'p_carm',n:'Pantalón Dragón Carmesí',c:'#1e2130',slim:1}],shoes:[{id:'z_artico',n:'Tenis Guardia Ártico',c:'#c6ccd8',sole:'#1b1d23'},{id:'z_carm',n:'Tenis Garra Carmesí',c:'#a5121b',sole:'#d3c39c'}],mask:[{id:'m_artico',n:'Casco Guardia Ártico',c:'#b9c0ce'},{id:'m_carm',n:'Casco Dragón Carmesí',c:'#980d16'}]}))for(const x of v)ITEMS[k].push(Object.assign({p:-7,ev:x.id.endsWith('artico')?'EVENTO GUARDIA ÁRTICO':'EVENTO DRAGÓN CARMESÍ'},x));
+const SUITS=[{id:'artico',n:'Guardia Ártico',e:'❄️',full:1,mev:1,items:['s_artico','p_artico','z_artico','m_artico']},{id:'carm',n:'Dragón Carmesí',e:'🐲',full:1,mev:1,items:['s_carm','p_carm','z_carm','m_carm']},{id:'ny27',n:'Medianoche 2027',e:'🕛',items:['h_ny27','c_ny27','s_ny27','p_ny27','z_ny27']},{id:'fugir',n:'Fugitivo Rojo',e:'🔥',full:1,items:['s_fugir','p_fugir','z_fugir','m_fugir']},{id:'fugib',n:'Fugitivo Blanco',e:'🤍',full:1,items:['s_fugib','p_fugib','z_fugib','m_fugib']},{id:'fugiv',n:'Fugitivo Verde',e:'💚',full:1,items:['s_fugiv','p_fugiv','z_fugiv','m_fugiv']},{id:'fugi',n:'Fugitivo Azul',e:'🦹',full:1,items:['s_fugi','p_fugi','z_fugi','m_fugi']},{id:'lobo',n:'Lobo de Invierno',e:'🐺',items:['s_lobo','p_lobo','z_lobo','m_lobo']},{id:'dragon',n:'Dragón Imperial',e:'🐉',items:['s_dragon','p_dragon','z_dragon','m_dragon']},{id:'ninja',n:'Ninja Neón',e:'🥷',items:['s_ninja','p_ninja','z_ninja','m_ninja']}];
 const FULLOF={};for(const su of SUITS)if(su.full)for(const id of su.items)FULLOF[id]=su;
 const SUITK=['shirt','pants','shoes','mask'];
 function suitLook(su){const o={hat:'h_none',chain:'c_none'};for(const id of su.items)o[catOf(id)]=id;return o}
@@ -1927,7 +1943,7 @@ function recordFx(d,prev){const fx=$('recFx');$('recD').textContent=d.toLocaleSt
  fx.onclick=()=>fx.classList.remove('on');clearTimeout(recordFx.h);recordFx.h=setTimeout(()=>fx.classList.remove('on'),3000);}
 // El récord se guarda al caerse, aunque el jugador cierre el juego sin tocar MENÚ (las monedas se suman en bank)
 function saveRec(){try{const d=Math.floor(run.dist);ensureWeek();if(d>save.best||d>save.week.best){save.best=Math.max(save.best,d);save.week.best=Math.max(save.week.best,d);persist();if(window.DDScore)window.DDScore();}}catch(e){}}
-function bank(extra=0){if(run.banked)return;run.banked=true;const d=Math.floor(run.dist);if(CSRV())coinOp({op:'run',dist:d,got:run.coins,prize:extra},r=>{if(r.capped)setTimeout(()=>showBanner('🪙 LLEGASTE AL LÍMITE DE MONEDAS DE HOY'),900);},null,true);else save.coins+=run.coins+extra;save.best=Math.max(save.best,d);gainXP(Math.floor(d/10));save.games++;if(EVT){save.ev.gifts+=run.gifts||0;save.ev.runs++;save.ev.dist+=d;if(mode==='room')save.ev.rooms++;}try{if(nyOn()||save.creator){const N=NY();N.runs++;N.dist+=d;N.coins+=run.coins||0;if(mode==='room')N.rooms++;}}catch(e){}
+function bank(extra=0){if(run.banked)return;run.banked=true;const d=Math.floor(run.dist);if(CSRV())coinOp({op:'run',dist:d,got:run.coins,prize:extra},r=>{if(r.capped)setTimeout(()=>showBanner('🪙 LLEGASTE AL LÍMITE DE MONEDAS DE HOY'),900);},null,true);else save.coins+=run.coins+extra;save.best=Math.max(save.best,d);gainXP(Math.floor(d/10));save.games++;if(EVT){save.ev.gifts+=run.gifts||0;save.ev.runs++;save.ev.dist+=d;if(mode==='room')save.ev.rooms++;}try{if(nyOn()||save.creator){const N=NY();N.runs++;N.dist+=d;N.coins+=run.coins||0;if(mode==='room')N.rooms++;}mevRun(d);}catch(e){}
  ensureWeek();save.week.best=Math.max(save.week.best,d);prog('runs');prog('dist1',d,true);addPassXP(Math.floor(d/3));persist();try{window.DDScore&&window.DDScore()}catch(e){}}
 
 /* ---------- dibujo ---------- */
@@ -2166,9 +2182,9 @@ function useBoard(){if(state==='play'&&run.charge>=1&&run.board<=0){run.board=ru
 $('ability').addEventListener('pointerdown',e=>{e.stopPropagation();useBoard()});
 
 /* ---------- pantallas ---------- */
-const screens=['menu','over','ad','lobby','intro','rover','ward','prof','miss','pass','buy','rank','mail','shop','lab','event','nyev','find'];
+const screens=['menu','over','ad','lobby','intro','rover','ward','prof','miss','pass','buy','rank','mail','shop','lab','event','mev','nyev','find'];
 function show(id){if(state==='spec'&&id!==null){SP=null;state='rover';}document.body.classList.toggle('spec',state==='spec');bgDirty=true;abSide();if(id!=='ward'&&id!=='prof')try{nwFlush()}catch(e){}
- if(id==='menu')try{nyMenu()}catch(e){}
+ if(id==='menu')try{nyMenu();mevMenu()}catch(e){}
  for(const s of screens)$(s).classList.toggle('hidden',s!==id);
  const playing=id===null;$('ability').classList.toggle('hidden',!playing||state==='spec');$('hud').style.opacity=playing?1:0;
  $('lb').classList.toggle('hidden',!(playing&&mode==='room'));
@@ -2352,7 +2368,8 @@ function renderWard(){
  }else if(tab==='suit'){
   const cur=su=>su.items.every(id=>L[catOf(id)]===id),tri=su=>su.items.every(id=>wPrev[catOf(id)]===id);
   wb.innerHTML=vw+(Object.keys(wPrev).length?`<p class="note">👀 Estás probando un traje que no tienes. Al salir del vestidor vuelve tu ropa.</p>`:'')+`<p class="note">Los trajes con la etiqueta <b>TRAJE COMPLETO</b> son de una sola pieza: se ponen completos y no se combinan con otras camisas, pantalones, tenis, gorras ni máscaras. La cadena sí la puedes llevar.</p><div class="grid">${nwFirst(SUITS.filter(inView),suNew).map(su=>{const i=SUITS.indexOf(su),own=su.items.every(id=>owns(byId(id))),on=cur(su);
-   return`<div class="card${on?' on':''}">${suNew(su)?NWB('NUEVO'):''}<canvas class="thumb" width="168" height="168" data-suit="${i}"></canvas><b>${su.e} ${esc(su.n)}</b>${su.full?'<span class="tag" style="background:linear-gradient(90deg,#1f5fe0,#22c03a)">TRAJE COMPLETO</span>':'<span class="tag">SE PUEDE COMBINAR</span>'}${own?`<button class="b${on?' alt':''}" data-su="${i}" ${on?'disabled':''}>${on?'✓ PUESTO':'PONER TRAJE'}</button>`:`<button class="b alt" data-tr="${i}">${tri(su)?'QUITAR PRUEBA':'PROBAR'}</button>${su.soon?'<button class="b alt" disabled>⏳ PRÓXIMAMENTE</button>':'<button class="b" data-shop="1" style="background:linear-gradient(90deg,#9b0f2a,#ff3b5c);border:0;color:#fff">VER EN TIENDA</button>'}`}</div>`}).join('')}</div>`;
+   return`<div class="card${on?' on':''}">${suNew(su)?NWB('NUEVO'):''}<canvas class="thumb" width="168" height="168" data-suit="${i}"></canvas><b>${su.e} ${esc(su.n)}</b>${su.full?'<span class="tag" style="background:linear-gradient(90deg,#1f5fe0,#22c03a)">TRAJE COMPLETO</span>':'<span class="tag">SE PUEDE COMBINAR</span>'}${own?`<button class="b${on?' alt':''}" data-su="${i}" ${on?'disabled':''}>${on?'✓ PUESTO':'PONER TRAJE'}</button>`:`<button class="b alt" data-tr="${i}">${tri(su)?'QUITAR PRUEBA':'PROBAR'}</button>${su.mev?`<button class="b" data-mevs="${su.id}">${mevOn(MEV.find(E=>E.su===su.id))?'🎯 VER EVENTO':new Date()<mevS(MEV.find(E=>E.su===su.id))?'🎯 EVENTO: '+MEV.find(E=>E.su===su.id).t.toUpperCase():'EVENTO TERMINADO'}</button>`:'<button class="b" data-shop="1" style="background:linear-gradient(90deg,#9b0f2a,#ff3b5c);border:0;color:#fff">VER EN TIENDA</button>'}`}</div>`}).join('')}</div>`;
+  for(const b of wb.querySelectorAll('button[data-mevs]'))b.onclick=()=>openMev(b.dataset.mevs);
   for(const cv of wb.querySelectorAll('canvas[data-suit]')){const su=SUITS[+cv.dataset.suit],g=cv.getContext('2d'),u=cv.height/3.2;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height/2+u,u,Object.assign(baseLook(),suitLook(su)));}
   for(const b of wb.querySelectorAll('[data-su]'))b.onclick=()=>{const su=SUITS[+b.dataset.su];Object.assign(L,su.full?suitLook(su):Object.fromEntries(su.items.map(id=>[catOf(id),id])));wPrev={};persist();beep(1200,0.15,'triangle');renderWard();};
   for(const b of wb.querySelectorAll('[data-tr]'))b.onclick=()=>{const su=SUITS[+b.dataset.tr];if(tri(su))wPrev={};else wPrev=su.full?suitLook(su):Object.fromEntries(su.items.map(id=>[catOf(id),id]));renderWard();};
@@ -3446,7 +3463,7 @@ const EV_MIS=[{k:'runs',x:3,n:'Juega 3 carreras',g:20},{k:'dist',x:2000,n:'Corre
 const EV_LOGIN=[{g:10},{c:100},{g:15},{c:200},{g:20},{c:300},{g:50}];
 function evGrant(r){const K={item:'owned',pic:'ownedPics',ban:'ownedBans',emote:'ownedEmotes',trail:'ownedTrails'};if(r.t==='coins')save.coins+=r.v;else if(r.t==='gifts')save.ev.gifts+=r.v;else if(K[r.t]){const a=save[K[r.t]]=save[K[r.t]]||[];if(!a.includes(r.id))a.push(r.id);}}
 function renderEvent(){const E=save.ev,now=new Date(),end=now.getMonth()===11?new Date(now.getFullYear()+1,0,3):new Date(now.getFullYear(),0,3),td=today();
- $('evT').textContent='15 dic – 2 ene · Termina en '+untilTxt(end-now)+' (demo activo)';$('evG').textContent='🎁 '+E.gifts+' regalos';
+ $('evT').textContent='15 dic – 2 ene · Termina en '+untilTxt(end-now);$('evG').textContent='🎁 '+E.gifts+' regalos';
  $('evTrack').innerHTML=EV_TRACK.map(([need,r],i)=>{const got=E.cl.includes(i),can=E.gifts>=need;return`<div class="mis${got?' done':''}"><div><b>${need} 🎁</b><div class="rws" style="margin-top:4px">${rwChip(r)}</div><div class="pbar"><i style="width:${Math.min(100,E.gifts/need*100)}%"></i></div></div>${got?'<span class="tag">✓ RECLAMADO</span>':`<button class="b" data-t="${i}" ${can?'':'disabled'}>${can?'RECLAMAR':'🔒'}</button>`}</div>`}).join('');
  for(const c of $('evTrack').querySelectorAll('.rwc[data-rt]'))c.onclick=()=>rewardPop(c.dataset.rt,c.dataset.rid);
  $('evMis').innerHTML=EV_MIS.map((m,i)=>{const v=Math.min(E[m.k],m.x),got=E.mc.includes(i),can=v>=m.x;return`<div class="mis${got?' done':''}"><div><b>${esc(m.n)}</b><br><small>🎁 +${m.g} · ${v.toLocaleString('es')}/${m.x.toLocaleString('es')}</small><div class="pbar"><i style="width:${v/m.x*100}%"></i></div></div>${got?'<span class="tag">HECHA</span>':`<button class="b" data-m="${i}" ${can?'':'disabled'}>RECLAMAR</button>`}</div>`}).join('');
@@ -3474,6 +3491,41 @@ function renderNY(){const N=NY(),n=new Date(),on=nyOn();
  for(const b of $('nyMis').querySelectorAll('button[data-ny]'))b.onclick=()=>{const i=+b.dataset.ny,m=NY_MIS[i];if(N.cl.includes(i)||nyVal(m)<m.x)return;for(const r of m.r)evGrant(r);N.cl.push(i);persist();beep(1568,0.2,'triangle');showBanner(i===4?'🕛 ¡SET MEDIANOCHE 2027 COMPLETO!':'🕛 ¡PREMIO DE AÑO NUEVO!');renderNY();};
 }
 $('mNY').onclick=()=>{renderNY();show('nyev');$('nyev').scrollTop=0;};$('bBackNY').onclick=()=>show('menu');
+
+/* ---------- Eventos de misiones por un traje completo: cada misión da un fragmento y con los 4 se arma el traje ---------- */
+// Los dos terminan antes de que se cumplan los 14 días de la beta (20 dic – 3 ene)
+const MEV=[
+ {id:'artico',su:'artico',e:'❄️',n:'GUARDIA ÁRTICO',c:'#7df6ff',s:[2026,11,23],f:[2026,11,28],t:'23 – 27 dic',p:'El frío llegó a la ciudad. Completa las 4 misiones, junta los fragmentos y llévate el traje completo sin gastar gemas.',
+  m:[{k:'runs',x:5,n:'Juega 5 carreras'},{k:'dist',x:10000,n:'Corre 10,000 m en total'},{k:'coins',x:400,n:'Recoge 400 monedas en carreras'},{k:'days',x:3,n:'Corre en 3 días distintos'}]},
+ {id:'carm',su:'carm',e:'🐲',n:'DRAGÓN CARMESÍ',c:'#ff6a55',s:[2026,11,28],f:[2027,0,3],t:'28 dic – 2 ene',p:'Solo los más constantes despiertan al dragón. Completa las 4 misiones, junta los fragmentos y llévate el traje completo sin gastar gemas.',
+  m:[{k:'runs',x:10,n:'Juega 10 carreras'},{k:'dist',x:20000,n:'Corre 20,000 m en total'},{k:'rooms',x:5,n:'Juega 5 carreras en sala con amigos'},{k:'days',x:4,n:'Corre en 4 días distintos'}]}];
+const FRAG=[['🪖','Casco'],['🧥','Armadura'],['👖','Pantalón'],['👟','Tenis']];
+const mevS=E=>new Date(...E.s),mevE=E=>new Date(...E.f),mevOn=E=>{const n=new Date();return n>=mevS(E)&&n<mevE(E)};
+function MV(E){const a=save.mev=save.mev||{};const v=a[E.id]=a[E.id]||{},D={runs:0,dist:0,coins:0,rooms:0,days:[],cl:[],ok:0};for(const k in D)if(v[k]===undefined)v[k]=D[k];return v} // siempre el mismo objeto: si se copia, se pierde lo que se marca
+const mevVal=(E,m)=>m.k==='days'?MV(E).days.length:MV(E)[m.k]||0;
+const mevHas=E=>SUITS.find(s=>s.id===E.su).items.every(i=>save.owned.includes(i));
+const mevReady=E=>!MV(E).ok&&(MV(E).cl.length===4||E.m.some((m,i)=>!MV(E).cl.includes(i)&&mevVal(E,m)>=m.x));
+function mevRun(d){for(const E of MEV){if(!mevOn(E))continue;const V=MV(E);V.runs++;V.dist+=d;V.coins+=run.coins||0;if(mode==='room')V.rooms++;const t=today();if(!V.days.includes(t))V.days.push(t);}}
+let mevSel=null;
+const mevCur=()=>MEV.find(mevOn)||(save.creator?MEV.find(E=>new Date()<mevE(E))||MEV[0]:null);
+function mevMenu(){const b=$('mMEV'),E=mevCur();b.classList.toggle('hidden',!E);if(!E)return;b.classList.toggle('carm',E.id==='carm');$('mMEVn').textContent=E.e+' EVENTO '+E.n;const V=MV(E);
+ $('mMEVt').textContent=V.ok?'✓ ¡Traje conseguido!':mevReady(E)?'🎁 ¡Premio listo!':mevOn(E)?V.cl.length+'/4 fragmentos':'Empieza en '+untilTxt(mevS(E)-new Date());}
+function renderMev(){const E=mevSel||(mevSel=mevCur()||MEV[0]),V=MV(E),n=new Date(),on=mevOn(E),pv=!!save.creator,su=SUITS.find(s=>s.id===E.su);
+ $('mevH').textContent=E.e+' EVENTO '+E.n;$('mevH').style.color=E.c;$('mevP').textContent=E.p;
+ $('mevT').textContent=E.t+' · '+(n<mevS(E)?'Empieza en '+untilTxt(mevS(E)-n):on?'Termina en '+untilTxt(mevE(E)-n):'Evento terminado');
+ $('mevTabs').innerHTML=MEV.map(x=>`<button data-e="${x.id}" class="${x===E?'on':''}">${x.e} ${x.t}</button>`).join('');
+ for(const b of $('mevTabs').querySelectorAll('button'))b.onclick=()=>{mevSel=MEV.find(x=>x.id===b.dataset.e);renderMev();};
+ try{avatar($('mevAv'),Object.assign(myLook(),{chain:'c_none'},suitLook(su)));}catch(e){}
+ $('mevF').innerHTML=FRAG.map(([e,t],i)=>`<span class="${V.cl.includes(i)?'on':''}"><i>${e}</i>${t}</span>`).join('');
+ const go=$('mevGo'),full=V.cl.length===4;go.disabled=!full||(V.ok&&save.look.shirt===su.items[0]);go.textContent=V.ok?(go.disabled?'✓ TRAJE PUESTO':'PONERME EL TRAJE'):full?'🎁 RECLAMAR EL TRAJE COMPLETO':'🧩 '+V.cl.length+' DE 4 FRAGMENTOS';
+ go.onclick=()=>{if(!V.ok){for(const id of su.items)evGrant({t:'item',id});V.ok=1;persist();[784,988,1318].forEach((f,i)=>setTimeout(()=>beep(f,0.18,'triangle'),i*130));showBanner(E.e+' ¡'+E.n+' ES TUYO!');}else{Object.assign(save.look,suitLook(su));persist();beep(1046,0.12,'triangle');}renderMev();};
+ $('mevMis').innerHTML=E.m.map((m,i)=>{const v=Math.min(mevVal(E,m),m.x),got=V.cl.includes(i),can=v>=m.x;return`<div class="mis${got?' done':''}"><div style="flex:1"><b>${esc(m.n)}</b><br><small>${v.toLocaleString('es-MX')}/${m.x.toLocaleString('es-MX')} · 🧩 Fragmento: ${FRAG[i][1]}</small><div class="pbar"><i style="width:${v/m.x*100}%"></i></div></div>${got?'<span class="tag">✓ LISTO</span>':`<button class="b" data-mv="${i}" ${can?'':'disabled'}>${can?'RECLAMAR':'🔒'}</button>`}</div>`}).join('');
+ for(const b of $('mevMis').querySelectorAll('button[data-mv]'))b.onclick=()=>{const i=+b.dataset.mv,m=E.m[i];if(V.cl.includes(i)||mevVal(E,m)<m.x)return;V.cl.push(i);persist();beep(1568,0.2,'triangle');showBanner('🧩 ¡FRAGMENTO CONSEGUIDO!');renderMev();};
+ $('mevTest').classList.toggle('hidden',!pv);$('mevTest').textContent=V.runs>=99?'🧪 REINICIAR MI PRUEBA (SOLO CREADOR)':'🧪 COMPLETAR MISIONES (SOLO CREADOR)';
+ $('mevTest').onclick=()=>{if(!save.creator)return;const re=V.runs>=99;save.mev[E.id]=re?{}:{runs:99,dist:99999,coins:9999,rooms:99,days:['a','b','c','d'],cl:V.cl};if(re){save.owned=save.owned.filter(i=>!su.items.includes(i));if(su.items.includes(save.look.shirt))Object.assign(save.look,{shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',mask:'m_none'});}persist();renderMev();};
+}
+function openMev(id){mevSel=id?MEV.find(E=>E.su===id):null;renderMev();show('mev');$('mev').scrollTop=0;}
+$('mMEV').onclick=()=>openMev();$('bBackMev').onclick=()=>show('menu');
 
 /* ---------- tienda ---------- */
 const rarOf=p=>p<=150?'Común':p<=400?'Especial':'Épica';
@@ -3613,8 +3665,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=163;
+window.DD_VER=165;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=163"></script>
+<script type="module" src="dd-firebase.js?v=165"></script>
 </body></html>
