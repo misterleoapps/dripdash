@@ -377,6 +377,33 @@ def juego():
             ok("Carros de costado sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- eventos de misiones: Guardia Ártico y Dragón Carmesí (desde la v164)
+        if "const MEV=" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            FECHA = "(()=>{const D=Date,T0=D.now(),F=new D(%s).getTime();window.Date=class extends D{constructor(...a){a.length?super(...a):super(F+D.now()-T0)}static now(){return F+D.now()-T0}}})()"
+            corre = """n=>{for(let i=0;i<n;i++){startSolo();DDR.run.dist=2600;DDR.run.coins=90;bank();DDR.toMenu()}}"""
+            vis = []
+            for f in ("2026,11,22,12", "2026,11,24,12", "2026,11,30,23", "2026,11,31,12", "2027,0,9,12", "2027,0,16,12"):
+                c, g = abrir(partida()); g.evaluate(FECHA % f); g.evaluate("DDR.show('menu')")
+                vis.append(g.inner_text("#mMEVn") if g.is_visible("#mMEV") else ""); c.close()
+            ok("Los eventos salen solo en sus fechas", ["ÁRTICO" in x for x in vis] == [False, True, True, False, False, False] and "CARMESÍ" in vis[4] and vis[0] == vis[3] == vis[5] == "", vis)
+            c, g = abrir(partida())
+            g.evaluate("window.D0=Date"); g.evaluate(corre, 1)
+            g.evaluate(FECHA % "2026,11,24,12"); g.evaluate(corre, 4); g.evaluate("window.Date=D0"); g.evaluate(FECHA % "2026,11,25,12"); g.evaluate(corre, 2)
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('mMEV').click()}")
+            r = [g.evaluate("DDG.save.mev.artico.runs"), g.evaluate("DDG.save.mev.artico.days.length"), g.evaluate("[...document.querySelectorAll('#mevMis button[data-mv]')].filter(b=>!b.disabled).length"), g.is_enabled("#mevGo"), "s_artico" in g.evaluate("DDG.save.owned")]
+            ok("Las misiones cuentan solo durante el evento y el traje sigue cerrado", r == [6, 2, 3, False, False], r)
+            g.evaluate("window.Date=D0"); g.evaluate(FECHA % "2026,11,27,12"); g.evaluate(corre, 1); g.evaluate("()=>{DDR.show('menu');document.getElementById('mMEV').click()}")
+            time.sleep(.8); g.evaluate("for(const m of document.querySelectorAll('.modal'))m.classList.add('hidden')")
+            for _ in range(4): g.click("#mevMis button[data-mv]:not([disabled])")
+            if os.environ.get("DD_FOTO5"): g.screenshot(path=os.environ["DD_FOTO5"])
+            g.click("#mevGo"); n = g.evaluate("DDG.save.owned.filter(i=>/_artico$/.test(i)).length"); g.click("#mevGo")
+            ok("Con los 4 fragmentos se gana y se pone el traje completo", n == 4 and g.evaluate("DDG.save.look.shirt+DDG.save.look.mask") == "s_articom_artico", n)
+            g.evaluate("()=>{DDR.show('menu');openWard();document.querySelector('[data-t=suit],[data-k=suit]')?.click()}")
+            a = g.evaluate("[DDG.save.mev.artico.ok,DDG.save.mev.artico.cl.length,DDG.save.owned.filter(i=>/_artico$/.test(i)).length]"); g.reload(); g.wait_for_function("window.DDR&&window.DDG"); time.sleep(.5)
+            ok("El traje ganado se conserva al cerrar el juego", a == [1, 4, 4] == g.evaluate("[DDG.save.mev.artico.ok,DDG.save.mev.artico.cl.length,DDG.save.owned.filter(i=>/_artico$/.test(i)).length]"), a)
+            ok("Evento de misiones sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
