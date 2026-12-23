@@ -387,7 +387,7 @@ def juego():
                 vis.append(g.inner_text("#mMEVn") if g.is_visible("#mMEV") else ""); c.close()
             ok("Los eventos salen solo en sus fechas", ["ÁRTICO" in x for x in vis] == [False, True, True, False, False, False] and ["CARMESÍ" in x for x in vis] == [False, False, False, True, True, False], vis)
             c, g = abrir(partida())
-            g.evaluate("window.D0=Date"); g.evaluate(corre, 1)
+            g.evaluate("window.D0=Date"); g.evaluate(FECHA % "2026,11,20,12"); g.evaluate(corre, 1); g.evaluate("window.Date=D0")  # antes del evento, con fecha fija: con la real fallaba al empezar el evento
             g.evaluate(FECHA % "2026,11,24,12"); g.evaluate(corre, 4); g.evaluate("window.Date=D0"); g.evaluate(FECHA % "2026,11,25,12"); g.evaluate(corre, 2)
             g.evaluate("()=>{DDR.show('menu');document.getElementById('mMEV').click()}")
             r = [g.evaluate("DDG.save.mev.artico.runs"), g.evaluate("DDG.save.mev.artico.days.length"), g.evaluate("[...document.querySelectorAll('#mevMis button[data-mv]')].filter(b=>!b.disabled).length"), g.is_enabled("#mevGo"), "s_artico" in g.evaluate("DDG.save.owned")]
