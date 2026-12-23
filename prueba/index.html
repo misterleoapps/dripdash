@@ -1821,7 +1821,7 @@ function update(dt){
  const zi=Math.floor(run.dist/600)%4;if(zi!==zoneIdx){zoneIdx=zi;showBanner('ZONA: '+ZONES[zi].n);beep(520,0.2,'triangle')}
  if(onl())roadStep(dz,dz);else{run.spawn-=dz;if(run.spawn<=0){spawnRow(FAR);run.spawn=Math.max(12,21-run.t*0.08)+Math.random()*6;}}
  if(run.wl){run.wt-=dt;const w=run.wl;if(!sideCar(run.lane+w)){run.wl=0;goLane(w);}else if(run.wt<=0)run.wl=0;}
- {const x0=run.x;run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);if(run.safe<=0)carWall(x0);}
+ {const x0=run.x;run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);if(run.safe<=0&&(run.board<=0||run.b2)){const c=carWall(x0);if(c&&crash(c))return;}}
  if(run.y>0||run.vy>0){run.vy-=32*dt;run.y+=run.vy*dt;if(run.y<=0){run.y=0;run.vy=0;run.ld=run.slide>0?0:0.001;}}
  // caída: fl = brazos arriba al bajar; ld = segundos desde que tocó el piso (dobla rodillas y se levanta en 0.32 s). Solo es visual
  run.fl=(run.fl||0)+((run.y>0&&run.vy<2?1:0)-(run.fl||0))*Math.min(1,dt*(run.y>0?9:16));if(run.fl<0.01)run.fl=0;
@@ -1840,8 +1840,7 @@ function update(dt){
   else if(o.type==='gift'){o.dead=true;run.gifts=(run.gifts||0)+1;beep(1318,0.06,'triangle');}
   else if((run.board<=0||run.b2)&&run.safe<=0){
    const hit=o.type==='car'||(o.type==='barrier'&&run.y<0.8)||(o.type==='beam'&&run.slide<=0);
-   if(hit&&run.board>0){run.board=0;run.safe=1.5;o.dead=true;showBanner('💥 ¡PATINETA ROTA!');beep(170,0.25,'sawtooth',0.07);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}continue;}
-   if(hit){die();return}
+   if(hit&&crash(o))return;if(hit)continue;
   }
  }
  run.objs=run.objs.filter(onRoad);
@@ -2138,11 +2137,13 @@ function loop(t){requestAnimationFrame(loop);const ms=t-last,dt=Math.min(0.05,ms
 requestAnimationFrame(loop);
 
 /* ---------- controles ---------- */
-// ¿Va un carro pasando justo al lado, en ese carril? Entonces el cambio espera una fracción de segundo a que termine de pasar
-// (antes el corredor se metía por el costado del carro y lo atravesaba)
-const sideCar=l=>run.safe<=0&&run.objs.some(o=>o.type==='car'&&!o.dead&&o.lane===l&&o.z>-2.35&&o.z<run.speed*0.05-0.1);
-// El costado del carro es una pared: el corredor se queda pegado afuera hasta que el carro pasa completo
-function carWall(x0){for(const o of run.objs){if(o.type!=='car'||o.dead||o.z>0.2||o.z<-2.5)continue;const c=o.lane*LANE,W=1.02,a=x0-c;if(Math.abs(a)>=W-0.02&&Math.abs(run.x-c)<W)run.x=c+Math.sign(a)*W;else if(Math.abs(a)>=W&&(run.x-c)*a<0)run.x=c+Math.sign(a)*W;}}
+// Carros por el costado: si te cambias cuando vas a la par de un carro, chocas y pierdes (carWall).
+// Si ya solo falta que pase la trompa, el cambio espera una fracción de segundo y se hace solo
+const sideCar=l=>run.safe<=0&&run.objs.some(o=>o.type==='car'&&!o.dead&&o.lane===l&&o.z>-2.35&&o.z<-1.5);
+// El costado del carro es sólido. Devuelve el carro si el golpe fue de lado; si fue contra la trompa, el corredor solo se queda afuera hasta que pase
+function carWall(x0){let hit=null;for(const o of run.objs){if(o.type!=='car'||o.dead||o.z>0.2||o.z<-2.5)continue;const c=o.lane*LANE,W=1.02,a=x0-c;if((Math.abs(a)>=W-0.02&&Math.abs(run.x-c)<W)||(Math.abs(a)>=W&&(run.x-c)*a<0)){run.x=c+Math.sign(a)*W;if(o.z>-1.8)hit=o;}}return hit;}
+// Choque: con patineta se rompe la patineta; sin ella termina la carrera (devuelve true)
+function crash(o){if(run.board>0){run.board=0;run.safe=1.5;o.dead=true;showBanner('💥 ¡PATINETA ROTA!');beep(170,0.25,'sawtooth',0.07);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}return false;}die();return true;}
 function goLane(d){const l=run.lane+d;if(Math.abs(l)>LMAX)return;if(run.wl){if(run.wl!==d)run.wl=0;return;}if(sideCar(l)){run.wl=d;run.wt=0.4;return;}run.lane=l;beep(300,0.04);}
 function act(d){
  if(state!=='play')return;
@@ -3612,8 +3613,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=162;
+window.DD_VER=163;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=162"></script>
+<script type="module" src="dd-firebase.js?v=163"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
