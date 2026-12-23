@@ -363,12 +363,11 @@ def juego():
             c, g = abrir(partida())
             r = []
             for vel in (1, 70):
-                for z in (3.4, 2.6, 2, 1.4, .8, 0, -1):      # el carro va por el carril izquierdo y el jugador se cambia hacia él
-                    r.append(g.evaluate("""([t,z])=>new Promise(ok=>{startSolo();const r=DDR.run;r.t=t;r.spawn=1e9;r.objs=[];requestAnimationFrame(()=>{const o={type:'car',lane:-1,z,col:'#8e44ad'};r.objs=[o];
-                        dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));let mal=0;const f=()=>{if(DDR.state==='play'&&o.z<-.6&&o.z>-1.9&&r.x<-.75)mal=1;performance.now()-t0<450?requestAnimationFrame(f):ok([mal,DDR.state==='over'||r.lane===-1])},t0=performance.now();f()})})""", [vel, z]))
-                    g.evaluate("DDR.toMenu()")
-            ok("Al cambiar de carril nunca se atraviesa un carro", not any(x[0] for x in r), r)
-            ok("El cambio de carril siempre termina (o choca)", all(x[1] for x in r), r)
+                for ini, veces in ((0, 1), (1, 2)):            # desde el centro, y dos deslizadas seguidas desde el otro carril
+                    r += g.evaluate("""async([t,ini,n])=>{const out=[];for(let z=5.4;z>-2.4;z-=.35){const x=await new Promise(ok=>{startSolo();const r=DDR.run;r.t=t;r.spawn=1e9;r.objs=[];r.lane=ini;r.x=ini*1.6;requestAnimationFrame(()=>{const o={type:'car',lane:-1,z,col:'#8e44ad'};r.objs=[o];
+                        for(let i=0;i<n;i++)dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));let mal=0;const f=()=>{if(DDR.state==='play'&&o.z<-.3&&o.z>-2.2&&r.x<-.6)mal=1;performance.now()-t0<600?requestAnimationFrame(f):ok([+z.toFixed(2),mal,DDR.state==='over'||r.lane===-1])},t0=performance.now();f()})});out.push(x);DDR.toMenu()}return out}""", [vel, ini, veces])
+            ok("Al cambiar de carril nunca se atraviesa un carro", not any(x[1] for x in r), [x for x in r if x[1]])
+            ok("El cambio de carril siempre termina (o choca)", all(x[2] for x in r), [x for x in r if not x[2]])
             ok("Carros de costado sin errores", not g.errs, g.errs)
             c.close()
 
