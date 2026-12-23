@@ -404,6 +404,14 @@ def juego():
             ok("Evento de misiones sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- V dorada de los influencers, pegada al nombre
+        c, g = abrir(partida(influencer=True))
+        ok("La V dorada sale después del nombre en el menú", g.evaluate("document.querySelectorAll('#mName .vchk').length") == 1)
+        g.evaluate("document.getElementById('mMini').click()"); time.sleep(.4)
+        d = g.evaluate("(()=>{const n=document.getElementById('pName').getBoundingClientRect(),v=document.querySelector('#pVer .vchk').getBoundingClientRect();return n.width<130?v.left-n.right:999})()")
+        ok("En el perfil la V va pegada al nombre", 0 <= d < 30, d)
+        c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
