@@ -77,9 +77,9 @@ h2{font:26px/1.1 Bungee,sans-serif;margin:0;color:var(--acc)}
 @keyframes crg{to{background-position:300% 0}}
 .tag.infl{background:linear-gradient(90deg,#00c2ff,#7b2ff7);color:#fff;box-shadow:0 0 8px rgba(0,194,255,.5)}
 .vchk{position:relative;display:inline-block;flex:none;width:max(1.4em,18px);height:max(1.4em,18px);margin:-.25em 0 -.2em .25em;vertical-align:middle;font-size:1em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='o' x1='0' y1='0' x2='.6' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3b8'/%3E%3Cstop offset='.45' stop-color='%23ffc93c'/%3E%3Cstop offset='1' stop-color='%23b36b00'/%3E%3C/linearGradient%3E%3ClinearGradient id='v' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe6'/%3E%3Cstop offset='.5' stop-color='%23ffe07a'/%3E%3Cstop offset='1' stop-color='%23ffb300'/%3E%3C/linearGradient%3E%3ClinearGradient id='f' x1='0' y1='0' x2='.5' y2='1'%3E%3Cstop offset='0' stop-color='%23ff2bd6'/%3E%3Cstop offset='1' stop-color='%234a0d8f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M20 5H44L59 20V44L44 59H20L5 44V20Z' fill='url(%23f)' stroke='url(%23o)' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M21 9H43L55 21V27Q32 19 9 27V21Z' fill='%23fff' opacity='.2'/%3E%3Cpath transform='translate(0 0)' d='M17 18H27.5L32 36 36.5 18H47L37.5 47H26.5Z' fill='url(%23v)' stroke='%232a0636' stroke-width='2.4' stroke-linejoin='round' paint-order='stroke'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 3px rgba(255,201,60,.55))}
-/* brillo dorado que cruza la insignia una vez cada 5 segundos */
-.vchk::after{content:'';position:absolute;inset:0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M20 5H44L59 20V44L44 59H20L5 44V20Z' stroke='%23000' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M20 5H44L59 20V44L44 59H20L5 44V20Z' stroke='%23000' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;background:linear-gradient(115deg,transparent 38%,rgba(255,213,74,.85) 46%,#fffbe0 50%,rgba(255,213,74,.85) 54%,transparent 62%) 100% 0/300% 100% no-repeat;animation:vgshine 5s ease-in-out infinite}
-@keyframes vgshine{0%,78%{background-position:100% 0}100%{background-position:0 0}}
+/* brillo dorado que cruza la insignia una vez cada 4 segundos */
+.vchk::after{content:'';position:absolute;inset:0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M20 5H44L59 20V44L44 59H20L5 44V20Z' stroke='%23000' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M20 5H44L59 20V44L44 59H20L5 44V20Z' stroke='%23000' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;background:linear-gradient(115deg,transparent 38%,rgba(255,213,74,.85) 46%,#fffbe0 50%,rgba(255,213,74,.85) 54%,transparent 62%) 100% 0/300% 100% no-repeat;animation:vgshine 4s ease-in-out infinite}
+@keyframes vgshine{0%,72%{background-position:100% 0}100%{background-position:0 0}}
 @keyframes vglow{0%,100%{box-shadow:0 0 5px rgba(255,213,74,.7)}50%{box-shadow:0 0 14px 3px rgba(255,213,74,1)}}
 @keyframes vshine{0%,55%{left:-80%}85%,100%{left:130%}}
 .gname{color:#ffd54a!important;text-shadow:0 0 8px rgba(255,213,74,.7)}
@@ -3667,8 +3667,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=167;
+window.DD_VER=168;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=167"></script>
+<script type="module" src="dd-firebase.js?v=168"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
