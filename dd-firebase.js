@@ -130,10 +130,12 @@ let curUid = null, pushTimer = null, synced = false;
 
 // Aviso pequeño en pantalla (para saber si guardó en la nube)
 function cloudToast(txt, bad) {
+  // Va chiquito y pegado abajo. En plena carrera solo salen los problemas, no los avisos de que todo está bien
+  if (!bad && window.DDR && ["play", "count", "spec"].includes(window.DDR.state)) return;
   let t = document.getElementById("ddCloud");
   if (!t) {
     t = document.createElement("div"); t.id = "ddCloud";
-    t.style.cssText = "position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99998;padding:8px 14px;border-radius:20px;font:800 14px Barlow,system-ui,sans-serif;color:#fff;pointer-events:none;transition:opacity .4s;white-space:nowrap";
+    t.style.cssText = "position:fixed;left:50%;bottom:calc(5px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99998;padding:3px 10px;border-radius:12px;font:700 11px/1.25 Barlow,system-ui,sans-serif;color:#fff;text-align:center;pointer-events:none;transition:opacity .4s;width:max-content;max-width:56vw";
     document.body.appendChild(t);
   }
   t.textContent = txt;
@@ -439,7 +441,7 @@ async function checkMail() {
     console.warn("[DripDash] buzón:", e.code || e);
   } finally { mailBusy = false; }
 }
-setInterval(() => { if (document.hidden || (window.DDR && window.DDR.state === "play")) return; checkMail(); if (window.DDFrPeek) window.DDFrPeek(); }, 120000);
+setInterval(() => { if (document.hidden || (window.DDR && ["play", "spec"].includes(window.DDR.state))) return; checkMail(); if (window.DDFrPeek) window.DDFrPeek(); }, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkMail(); if (window.DDFrPeek) window.DDFrPeek(); } });
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#bMail,#bMail2")) checkMail(); }, true);
 
@@ -1071,7 +1073,8 @@ function onRoom(data) {
     const o = old[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
     // Corona, ✔ y Fundador NO se creen de la tarjeta de la sala: se toman del perfil verificado por el servidor
     const vp = fuid === curUid ? null : verProf(fuid);
-    Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: x.look || {},
+    const lk = JSON.stringify(x.look || {});             // misma ropa → mismo objeto: así no se vuelve a dibujar en 3D con cada dato en vivo
+    Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
       tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified),
       xp: x.xp | 0, me: fuid === curUid });
@@ -1091,15 +1094,13 @@ function onRoom(data) {
     if (p.me) continue;
     const l = live[p.fuid];
     if (!l || (l.r | 0) !== round) continue;
-    p.td = l.d; p.lane = l.l | 0; p.y = l.y || 0;
-    if (Math.abs((p.dist || 0) - l.d) > 12) p.dist = l.d;
-    if (l.dead) { if (!p.dead && D.state === "play") window.DDG.showBanner(p.name + " quedó fuera"); p.dead = true; p.dist = l.d; }
+    D.live(p, l);
   }
   // cambios de fase
   if (data.state === "race" && round > R.round && data.startAt) {
     R.round = round; R.phase = "race";
     room.seed = String(data.seed || "") + ":" + round; room.round = round;
-    for (const p of room.players) { p.dist = 0; p.dead = false; p.td = null; }
+    for (const p of room.players) { p.dist = 0; p.dead = false; p.td = null; p.buf = []; }
     D.startIntro();
     const wait = data.startAt - srvNow() - 2400;
     setTimeout(() => { if (D.room && D.room.online && R.round === round) D.countdown(); }, Math.max(0, wait));
@@ -1115,7 +1116,7 @@ let lastLive = "";
 function sendLive() {
   const D = window.DDR, room = D.room;
   if (!room || !room.online || !R.code || D.state !== "play") return;
-  const r = D.run, v = { d: Math.round(r.dist * 10) / 10, l: r.lane, y: Math.round(r.y * 10) / 10, dead: false, r: R.round };
+  const r = D.run, v = { d: Math.round(r.dist * 10) / 10, l: r.lane, y: Math.round(r.y * 10) / 10, s: r.slide > 0 && r.y === 0 ? 1 : 0, b: r.board > 0 ? 1 : 0, dead: false, r: R.round };
   const k = JSON.stringify(v); if (k === lastLive) return; lastLive = k;
   dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), v).catch(() => {});
 }
@@ -1349,7 +1350,7 @@ function placeVoice() {
     const shop = document.getElementById("bShop"), rc = shop && shop.getBoundingClientRect();
     if (rc && rc.height) { vbox.style.top = Math.max(8, rc.top - 42) + "px"; vbox.style.right = Math.max(4, innerWidth - rc.right) + "px"; }
   } else { vbox.style.top = ""; vbox.style.right = ""; }
-  vbox.classList.toggle("top", !inMenu && !(st === "play" || st === "count"));
+  vbox.classList.toggle("top", !inMenu && !(st === "play" || st === "count" || st === "spec"));
 }
 setInterval(placeVoice, 400);
 function renderVoice(onlySpk) {
