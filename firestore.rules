@@ -80,7 +80,8 @@ service cloud.firestore {
     // ID de 9 dígitos: cada ID es de una sola cuenta, para siempre
     match /pids/{pid} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      // solo se guarda el dueño; la fecha de la cuenta (since) la agrega el servidor
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid']);
       allow update, delete: if isAdmin();
     }
 
