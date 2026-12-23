@@ -1,27 +1,33 @@
-// Prueba el banco de Gemas (worker/premios-ranking.js) con una base de datos inventada. node tests/servidor.mjs
-import { readFileSync, writeFileSync, rmSync } from "fs"; import { tmpdir } from "os"; import { join } from "path"; import { pathToFileURL } from "url";
-let src = readFileSync(new URL("../worker/premios-ranking.js", import.meta.url), "utf8").replace(/async function googleToken\(/, "async function googleTokenReal(");
-src += "\nasync function googleToken() { return 'x'; }\nexport { eco, CREATOR_UID };\n";
-const f = join(tmpdir(), "dd-worker-" + process.pid + ".mjs"); writeFileSync(f, src);
-const DB = {}; let n = 0;
-globalThis.fetch = async (u, o = {}) => {
-  u = String(u); const R = (s, j) => ({ ok: s < 400, status: s, json: async () => j, text: async () => JSON.stringify(j) });
-  if (u.includes("precios.json")) return R(200, JSON.parse(readFileSync(new URL("../precios.json", import.meta.url), "utf8")));
+// Prueba del ranking anual del Worker con un Firestore de mentira: node tests/servidor.mjs
+import fs from "node:fs";
+const src = fs.readFileSync(new URL("../worker/premios-ranking.js", import.meta.url), "utf8").replace("export default {", "const W = {");
+const DB = new Map(), enc0 = {}; let now = Date.parse("2026-12-23T12:00:00Z");
+class D2 extends Date { constructor(...a) { a.length ? super(...a) : super(now); } static now() { return now; } }
+const J = (o, s = 200) => ({ ok: s < 400, status: s, json: async () => o, text: async () => JSON.stringify(o) });
+const fetchM = async (u, o = {}) => {
+  u = decodeURIComponent(String(u));
+  if (u.includes("precios.json")) return J(JSON.parse(fs.readFileSync(new URL("../precios.json", import.meta.url), "utf8")));
+  if (u.endsWith(":runQuery")) { const q = JSON.parse(o.body).structuredQuery, k = q.orderBy[0].field.fieldPath.split(".")[1];
+    const v = f => Number(f.yr?.mapValue?.fields?.[k]?.integerValue ?? -1);
+    return J([...DB].filter(([p, f]) => p.startsWith("wallets/") && v(f) >= 0).sort((a, b) => v(b[1]) - v(a[1])).slice(0, q.limit).map(([p, f]) => ({ document: { name: "x/documents/" + p, fields: { yr: f.yr } } }))); }
+  if (u.endsWith(":batchGet")) return J(JSON.parse(o.body).documents.map(d => { const p = d.split("/documents/")[1]; return DB.has(p) ? { found: { name: d, fields: DB.get(p) } } : { missing: d }; }));
   const p = u.split("/documents/")[1].split("?")[0];
-  if (o.method === "PATCH") { DB[p] = { fields: JSON.parse(o.body).fields, updateTime: "t" + ++n }; return R(200, {}); }
-  return DB[p] ? R(200, DB[p]) : R(404, {});
+  if (o.method === "PATCH") { DB.set(p, JSON.parse(o.body).fields); return J({}); }
+  return DB.has(p) ? J({ name: p, updateTime: "t", fields: DB.get(p) }) : J({}, 404);
 };
-let bad = 0; const ok = (t, c, x) => { console.log((c ? "✅ " : "❌ ") + "Servidor: " + t + (c ? "" : "  → " + JSON.stringify(x))); if (!c) bad++; };
-const { eco, CREATOR_UID } = await import(pathToFileURL(f)); rmSync(f);
-const go = (uid, b) => eco({}, uid, b, {}).catch(e => ({ error: e.message }));
-DB["wallets/A"] = { fields: { gems: { integerValue: "250" }, coins: { integerValue: "700" }, items: { arrayValue: { values: [{ stringValue: "i:s_x" }] } }, elite: { arrayValue: { values: [{ stringValue: "T1" }] } } }, updateTime: "t0" };
-let r = await go("A", { op: "wallet" }); ok("una cuenta vieja tiene 2 cambios gratis", r.nm.f === 2 && r.nm.c === 0, r);
-r = await go("A", { op: "rename", n: "Creador1" }); ok("no deja usar nombres reservados", /reservado/.test(r.error || ""), r);
-await go("A", { op: "rename", n: "Uno" }); r = await go("A", { op: "rename", n: "Dos_2" }); ok("los 2 primeros cambios son gratis", r.nm.f === 0 && r.gems === 250, r);
-r = await go("A", { op: "rename", n: "Tres" }); ok("el tercero pide tarjeta", /tarjeta/.test(r.error || ""), r);
-r = await go("A", { op: "buy", k: "card", id: "nombre" }); ok("la tarjeta cuesta 100 gemas", r.gems === 150 && r.nm.c === 1, r);
-r = await go("A", { op: "rename", n: "Tres" }); ok("la tarjeta se gasta al cambiar el nombre", r.nm.c === 0 && r.gems === 150, r);
-ok("no se pierde nada de la cuenta", r.coins === 700 && r.items.includes("i:s_x") && r.elite.includes("T1"), r);
-await go("A", { op: "buy", k: "card", id: "nombre" }); r = await go("A", { op: "buy", k: "card", id: "nombre" }); ok("sin gemas suficientes no vende", /Te faltan/.test(r.error || ""), r);
-r = await go(CREATOR_UID, { op: "rename", n: "DripDash" }); ok("el Creador cambia sin límite", r.ok === true, r);
+const X = new Function("fetch", "Date", src.replace(/async function googleToken\(env\) \{/, "async function googleToken(env) { return 't';") + "\nreturn {eco,yearTop,yearNow,enc,rankMem};")(fetchM, D2);
+let bad = 0; const ok = (n, c, d) => { console.log((c ? "✅ " : "❌ ") + n + (c ? "" : " " + JSON.stringify(d))); if (!c) bad++; };
+const prof = (id, n, x) => DB.set("profiles/" + id, Object.fromEntries(Object.entries({ name: n, pid: id + "1", region: "México", founder: 5, verified: false, cr: false, hide: [], ...x }).map(([k, v]) => [k, X.enc(v)])));
+prof("ana", "Ana"); prof("beto", "Beto", { hide: ["founder"] });
+DB.set("wallets/ana", { gems: X.enc(777), coins: X.enc(50), items: X.enc(["i:s_fugib"]), claims: X.enc(["m:x"]), elite: X.enc(["T1"]) });
+const run = (u, d) => X.eco({}, u, { op: "run", dist: d, got: 3, prize: 0 }, {});
+let r = await run("ana", 1000); ok("Suma la primera carrera y cuenta para 2027", r.yr.y === 2027 && r.yr.m === 1000, r.yr);
+ok("No toca gemas, ropa ni pase", r.gems === 777 && r.items.includes("i:s_fugib") && r.elite[0] === "T1" && r.coins === 53, r);
+now += 60e3; r = await run("ana", 900); ok("Las carreras se van sumando", r.yr.m === 1900, r.yr);
+now += 1e3; r = await run("ana", 90000); ok("No acepta metros imposibles", r.yr.m === 1900 + 48, r.yr);
+now += 3600e3; r = await X.eco({}, "ana", { op: "wallet" }, {}); ok("Al volver a entrar siguen ahí", r.yr.m === 1948, r.yr);
+await run("beto", 5000); let t = await X.yearTop({}, "2027");
+ok("El Top anual sale en orden y con nombres", t.list.map(x => x.n + x.s).join() === "Beto5000,Ana1948" && t.list[0].f === 0 && t.list[1].f === 5, t.list);
+now = Date.parse("2028-01-01T07:59:00Z"); ok("Sigue siendo 2027 hasta medianoche de California", X.yearNow() === 2027);
+now = Date.parse("2028-01-01T08:01:00Z"); r = await run("ana", 100); ok("En 2028 empieza otro año y el anterior se conserva", r.yr.y === 2028 && r.yr.m === 100 && DB.get("wallets/ana").yr.mapValue.fields.m2027.integerValue === "1948", r.yr);
 process.exit(bad ? 1 : 0);

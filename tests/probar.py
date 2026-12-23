@@ -307,6 +307,24 @@ def juego():
             ok("Ver a los demás sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- carros en 3D, ranking anual y fecha de la cuenta (desde la v155)
+        if "function car3" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(yr={"y": 2027, "m": 12345}), servidor=True)
+            g.evaluate("()=>{startSolo();const r=DDR.run;r.spawn=1e9;r.safe=99;r.objs=[-1,0,1].flatMap(l=>[4,12,25].map((z,i)=>({type:'car',lane:l,z:z+l,col:['#c0392b','#2e86de','#f5f6fa'][i]})))}"); time.sleep(2.5)
+            ok("Los carros en 3D se dibujan y se quitan al pasar", not g.errs and g.evaluate("DDR.run.objs.length") < 9, g.errs)
+            g.evaluate("""()=>{DDR.toMenu();window.DDLoadYear=y=>{window.DDYR={y,list:[['EzzMxchel',98210],['Alain',45030],['NombreLargo123',3200]].map(([n,s],i)=>({n,s,u:'1'+i}))};return Promise.resolve()};
+                window.DDSince=()=>Date.UTC(2026,11,20,20);document.getElementById('bRank').click();document.querySelector('#rkTabs [data-r=yr]').click()}"""); time.sleep(.3)
+            v = g.inner_text("#rkList")
+            ok("Ranking anual: muestra el total y el puesto", "12" in v and "#3" in v and g.evaluate("document.querySelectorAll('#rkList .rkr').length") == 4 and "ANUAL" in g.inner_text("#rkTit"), v)
+            if os.environ.get("DD_FOTO3"): g.screenshot(path=os.environ["DD_FOTO3"])
+            g.evaluate("document.querySelector('#rkTabs [data-r=glo]').click()")
+            ok("Al volver a Global sale el ranking semanal", "SEMANAL" in g.inner_text("#rkTit") and g.is_visible("#rank .prize"))
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click()}")
+            ok("El Perfil muestra desde cuándo juega", "20 de diciembre de 2026" in g.inner_text("#pSince"), g.inner_text("#pSince"))
+            if os.environ.get("DD_FOTO3"): g.screenshot(path=os.environ["DD_FOTO3"].replace(".png", "b.png"))
+            ok("Ranking anual y fecha sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)

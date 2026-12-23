@@ -2,6 +2,7 @@
 // 1) Premios semanales del ranking (cada lunes, automático)
 // 3) 🏆 Ranking ya calculado (ruta /rank): arma el Top 200 de la semana como máximo cada 5 min
 //    y lo guarda en rankTop/{semana}. Cada jugador lee 1 documento en vez de 200.
+// 4) 📅 Ranking anual (ruta /rank con "Y2027"): suma los metros de cada carrera y arma el Top 100 del año
 // 2) 💎 Banco de Gemas Rojas (ruta /eco): el saldo de gemas y todo lo que se compra con gemas
 //    vive en wallets/{uid} y SOLO este servidor lo puede cambiar. Nadie puede darse gemas falsas.
 //
@@ -53,6 +54,7 @@ export default {
       if (new URL(req.url).pathname === "/rank") {
         let body = {}; try { body = await req.json(); } catch (e) {}
         const w = String(body.w || "");
+        if (/^Y\d{4}$/.test(w)) { if (w !== "Y" + yearNow()) return json({ error: "año inválido" }, 400); return json(await yearTop(env, w.slice(1))); }
         if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(w)) return json({ error: "semana inválida" }, 400);
         return json(await rankTop(env, w));
       }
@@ -162,6 +164,45 @@ async function rankTop(env, week) {
   if (!r.ok) console.log("rankTop guardar " + r.status);
   rankMem[week] = { at, list };
   return rankMem[week];
+}
+
+// ---------- 📅 Ranking anual: metros sumados de todas las carreras ----------
+// Los metros viven en wallets/{uid}.yr = { m2027: total, t: hora de la última carrera }. Solo este servidor los suma.
+// El primer año (2027) empieza a contar desde que se publicó esto, en diciembre de 2026.
+const YEAR_MAX_AGE = 15 * 60e3, YEAR_SIZE = 100, MAX_MPS = 18;      // 18 m/s = velocidad máxima del juego
+const yearNow = () => Math.max(2027, caNow().getUTCFullYear());
+function addMeters(w, dist) {
+  const now = Date.now(), k = "m" + yearNow(), y = w.yr;
+  // No se pueden sumar más metros de los que caben en el tiempo que pasó desde la carrera anterior
+  const top = y.t ? Math.floor((now - y.t) / 1000 * MAX_MPS) + 30 : 10000;
+  const add = Math.max(0, Math.min(dist, top));
+  y[k] = Math.max(0, Math.floor(Number(y[k]) || 0)) + add; y.t = now;
+}
+async function yearTop(env, year) {
+  const id = "Y" + year, m = rankMem[id];
+  if (m && Date.now() - m.at < YEAR_MAX_AGE) return m;
+  const tok = await googleToken(env), raw = await readDoc(tok, `rankTop/${id}`);
+  if (raw) {
+    const d = fieldsOf(raw);
+    if (Date.now() - (Number(d.at) || 0) < YEAR_MAX_AGE) { rankMem[id] = { at: Number(d.at), list: d.list || [] }; return rankMem[id]; }
+  }
+  const rows = (await runQuery(tok, "", { from: [{ collectionId: "wallets" }], select: { fields: [{ fieldPath: "yr" }] },
+    orderBy: [{ field: { fieldPath: "yr.m" + year }, direction: "DESCENDING" }], limit: YEAR_SIZE })).filter(r => r.document)
+    .map(r => ({ id: r.document.name.split("/").pop(), s: Math.floor(Number((fieldsOf(r.document).yr || {})["m" + year]) || 0) })).filter(r => r.s > 0);
+  // nombre, país e insignias salen del perfil público (revisado por las reglas)
+  const DB = FS.replace("https://firestore.googleapis.com/v1/", ""), P = {};
+  if (rows.length) {
+    const g = await fetch(`${FS}:batchGet`, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+      body: JSON.stringify({ documents: rows.map(r => `${DB}/profiles/${r.id}`), mask: { fieldPaths: ["name", "region", "pid", "founder", "verified", "cr", "hide"] } }) });
+    if (!g.ok) throw new Error("perfiles " + g.status);
+    for (const x of await g.json()) if (x.found) P[x.found.name.split("/").pop()] = fieldsOf(x.found);
+  }
+  const list = rows.filter(r => P[r.id]).map(r => { const p = P[r.id], hd = Array.isArray(p.hide) ? p.hide : [];
+    return { id: r.id, n: String(p.name || "Jugador").slice(0, 20), s: r.s, f: hd.includes("founder") ? 0 : Number(p.founder) || 0, reg: String(p.region || ""), u: String(p.pid || ""), cr: !!p.cr, v: !!p.verified }; });
+  const at = Date.now();
+  const r = await fetch(`${FS}/rankTop/${id}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { at: enc(at), list: enc(list) } }) });
+  if (!r.ok) console.log("rankTop anual " + r.status);
+  return rankMem[id] = { at, list };
 }
 
 function prizeMail(i, week, score, exp) {
@@ -329,10 +370,11 @@ async function walletTx(env, uid, mutate) {
     w.gems = Math.max(0, Math.floor(Number(w.gems) || 0)); w.items = w.items || []; w.claims = w.claims || []; w.wheel = w.wheel || {}; w.elite = Array.isArray(w.elite) ? w.elite : [];
     w.coins = Number.isFinite(Number(w.coins)) && w.coins !== null ? Math.max(0, Math.floor(Number(w.coins))) : (uid === CREATOR_UID ? CREATOR_COINS : START_COINS);
     w.cday = w.cday || {}; w.nm = { u: Math.max(0, Math.floor(Number(w.nm && w.nm.u) || 0)), c: Math.max(0, Math.floor(Number(w.nm && w.nm.c) || 0)) };   // 🪪 u = cambios de nombre gratis usados, c = tarjetas
+    w.yr = w.yr && typeof w.yr === "object" && !Array.isArray(w.yr) ? w.yr : {};   // 📅 metros por año
     w.board = Number(w.board) >= 1 ? Math.min(5, Math.floor(Number(w.board))) : null;
     const res = (await mutate(w, tok)) || {};
     if (raw && res.noWrite) return { w, res };
-    const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), elite: enc(w.elite), nm: enc(w.nm), updatedAt: { timestampValue: new Date().toISOString() } } };
+    const body = { fields: { gems: enc(w.gems), coins: enc(w.coins), cday: enc(w.cday), board: enc(w.board), items: enc(w.items), claims: enc(w.claims), wheel: enc(w.wheel), elite: enc(w.elite), nm: enc(w.nm), yr: enc(w.yr), updatedAt: { timestampValue: new Date().toISOString() } } };
     if (res.writes) {                              // billetera + otros documentos en UNA sola operación: o se guarda todo o nada
       const DB = FS.replace("https://firestore.googleapis.com/v1/", "");
       const wr = [{ update: { name: `${DB}/wallets/${uid}`, fields: body.fields }, currentDocument: raw ? { updateTime: raw.updateTime } : { exists: false } }]
@@ -381,7 +423,7 @@ async function loadEvent(tok, id) {
   if (Number(e.start) > now + 60e3) fail("El evento todavía no empieza");
   return e;
 }
-const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins, board: w.board, items: w.items, wheel: w.wheel, elite: w.elite, nm: { f: Math.max(0, FREE_NAMES - w.nm.u), c: w.nm.c }, claims: w.claims.slice(-300) }, extra || {});
+const out = (w, extra) => Object.assign({ ok: true, gems: w.gems, coins: w.coins, board: w.board, items: w.items, wheel: w.wheel, elite: w.elite, nm: { f: Math.max(0, FREE_NAMES - w.nm.u), c: w.nm.c }, yr: { y: yearNow(), m: Math.floor(Number(w.yr["m" + yearNow()]) || 0) }, claims: w.claims.slice(-300) }, extra || {});
 
 async function eco(env, uid, b, user) {
   const op = String(b.op || ""), id = String(b.id || "").slice(0, 80);
@@ -539,7 +581,7 @@ async function coinOps(env, uid, b, op, id, C) {
     return done(w => {
       const d = utcDay(); if (w.cday.d !== d) { w.cday.d = d; w.cday.n = 0; }
       const give = Math.max(0, Math.min(want, DAILY_RUN_COINS - (w.cday.n | 0)));
-      w.cday.n = (w.cday.n | 0) + give; w.coins += give;
+      w.cday.n = (w.cday.n | 0) + give; w.coins += give; addMeters(w, dist);
       return { given: give, capped: give < want };
     });
   }
