@@ -346,6 +346,22 @@ async function makeBackup(uid) {
 
 // ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
 let lastProfile = "";
+// 🗓️ Día en que se creó la cuenta: lo pone el servidor en pids/{ID}. Ni el jugador ni su celular lo pueden cambiar
+const SINCE = {};
+window.DDSince = async pid => {
+  pid = String(pid || ""); if (!pid || !curUid) return 0;
+  if (SINCE[pid]) return SINCE[pid];
+  try { const d = await getDoc(doc(db, "pids", pid)); return SINCE[pid] = d.exists() ? Number(d.data().since) || 0 : 0; } catch (e) { return 0; }
+};
+async function sinceCheck(uid) {
+  const pid = String((window.DDG && window.DDG.save.uid) || ""), k = "dd_since_" + uid + "_" + pid;
+  if (!pid || getFlag(k)) return;
+  try {
+    const tok = await auth.currentUser.getIdToken();
+    const r = await fetch(ECO_URL, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ op: "since", pid }) });
+    const j = await r.json(); if (r.ok && j.since) { SINCE[pid] = j.since; setFlag(k, "1"); }
+  } catch (e) {}
+}
 async function pushProfile(raw) {
   if (!curUid) return;
   let sv; try { sv = JSON.parse(raw || getFlag(KEY) || "{}"); } catch (e) { return; }
@@ -644,7 +660,7 @@ function loginFlow(uid) {
     if (reloading) return;
     await ensureSetup(uid);
     await enforceFlags(uid);
-    pushProfile(); betaGift(uid).finally(checkMail); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
+    pushProfile().then(() => sinceCheck(uid)); betaGift(uid).finally(checkMail); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
     makeBackup(uid);
     ecoLoad();
   });
@@ -762,6 +778,27 @@ async function pushScoreInner() {
     lb = null; console.warn("[DripDash] ranking:", e.code || e);
     if (++scoreTries <= 5) scoreLater(20000 * scoreTries);
   }
+}
+// 📅 Ranking anual: lo arma el servidor (ruta /rank con "Y2027") y lo guarda en rankTop/Y2027
+let yearBusy = null, yearAt = 0;
+window.DDLoadYear = y => { if (!yearBusy) yearBusy = loadYear(y).finally(() => { yearBusy = null; }); return yearBusy; };
+async function loadYear(y) {
+  if (!curUid) return;
+  const O = window.DDYR;
+  if (O && O.y === y && !O.err && Date.now() - yearAt < 120000) return;
+  const use = list => { window.DDYR = { y, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({ n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v })) }; yearAt = Date.now(); };
+  let old = null;
+  try {
+    const t = await waitMax(getDoc(doc(db, "rankTop", "Y" + y)), 6000);
+    if (t.exists()) { old = t.data().list || []; if (Math.abs(srvNow() - (t.data().at || 0)) < 16 * 60e3) { use(old); return; } }
+  } catch (e) {}
+  try {
+    const tok = await waitMax(auth.currentUser.getIdToken(), 6000);
+    const j = await waitMax(fetch(PRIZE_URL + "/rank", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ w: "Y" + y }) })
+      .then(async r => { const j = await r.json(); if (!r.ok || !Array.isArray(j.list)) throw new Error(j.error || r.status); return j; }), 12000);
+    use(j.list); return;
+  } catch (e) { console.warn("[DripDash] ranking anual:", e.message || e); }
+  if (old) use(old); else window.DDYR = { y, list: [], err: 1 };
 }
 let rankAt = { w: "", t: 0 };
 const waitMax = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("tardó demasiado"), { code: "lento" })), ms))]);
@@ -2521,6 +2558,7 @@ async function applyWallet(w) {
     const DEF = { shirt: "s_blanca", pants: "p_jeans", shoes: "z_blancos", hat: "h_none", mask: "m_none", chain: "c_none" };
     if (sv.look) for (const [cat, id] of Object.entries(sv.look)) if (P.i.includes(id) && !mine.i.has(id)) { if (DEF[cat]) sv.look[cat] = DEF[cat]; else delete sv.look[cat]; }
   }
+  if (w.yr && w.yr.y) sv.yr = { y: w.yr.y | 0, m: Math.max(0, Math.floor(Number(w.yr.m) || 0)) };   // 📅 metros del año
   if (w.wheel) sv.wheel = Object.assign({}, w.wheel);
   if (w.nm) { sv.nmFree = Math.max(0, w.nm.f | 0); sv.nmCards = Math.max(0, w.nm.c | 0); }   // 🪪 cambios de nombre gratis y tarjetas
   // 🎟️ Pase Élite: solo vale el que está registrado en el servidor
