@@ -322,7 +322,7 @@ def juego():
             g.evaluate("document.querySelector('#rkTabs [data-r=glo]').click()")
             ok("Al volver a Global sale el ranking semanal", "SEMANAL" in g.inner_text("#rkTit") and g.is_visible("#rank .prize"))
             g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click()}"); time.sleep(.2)
-            ok("El Perfil muestra desde cuándo juega", "20 de diciembre de 2026" in g.inner_text("#pSince"), g.inner_text("#pSince"))
+            ok("El Perfil muestra desde cuándo juega", "Cuenta creada el 20 de diciembre de 2026" in g.inner_text("#pSince"), g.inner_text("#pSince"))
             if os.environ.get("DD_FOTO3"): g.screenshot(path=os.environ["DD_FOTO3"].replace(".png", "b.png"))
             ok("Ranking anual y fecha sin errores", not g.errs, g.errs)
             c.close()
