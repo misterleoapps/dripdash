@@ -382,10 +382,10 @@ def juego():
             FECHA = "(()=>{const D=Date,T0=D.now(),F=new D(%s).getTime();window.Date=class extends D{constructor(...a){a.length?super(...a):super(F+D.now()-T0)}static now(){return F+D.now()-T0}}})()"
             corre = """n=>{for(let i=0;i<n;i++){startSolo();DDR.run.dist=2600;DDR.run.coins=90;bank();DDR.toMenu()}}"""
             vis = []
-            for f in ("2026,11,22,12", "2026,11,24,12", "2026,11,30,23", "2026,11,31,12", "2027,0,9,12", "2027,0,16,12"):
+            for f in ("2026,11,22,12", "2026,11,23,1", "2026,11,27,23", "2026,11,28,1", "2027,0,2,23", "2027,0,3,1"):
                 c, g = abrir(partida()); g.evaluate(FECHA % f); g.evaluate("DDR.show('menu')")
                 vis.append(g.inner_text("#mMEVn") if g.is_visible("#mMEV") else ""); c.close()
-            ok("Los eventos salen solo en sus fechas", ["ÁRTICO" in x for x in vis] == [False, True, True, False, False, False] and "CARMESÍ" in vis[4] and vis[0] == vis[3] == vis[5] == "", vis)
+            ok("Los eventos salen solo en sus fechas", ["ÁRTICO" in x for x in vis] == [False, True, True, False, False, False] and ["CARMESÍ" in x for x in vis] == [False, False, False, True, True, False], vis)
             c, g = abrir(partida())
             g.evaluate("window.D0=Date"); g.evaluate(corre, 1)
             g.evaluate(FECHA % "2026,11,24,12"); g.evaluate(corre, 4); g.evaluate("window.Date=D0"); g.evaluate(FECHA % "2026,11,25,12"); g.evaluate(corre, 2)
