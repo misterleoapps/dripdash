@@ -190,10 +190,11 @@ function adoptCloud(uid, cloudSave, cloudRev, why) {
 // ---------- Cortes de internet ----------
 // La partida siempre queda en el celular. Si la nube no responde, se reintenta solo (5 s, 10 s, 20 s… máx. 60 s)
 // y se avisa hasta el segundo intento seguido, para no asustar por un corte de un segundo.
-const NET_ERR = new Set(["unavailable", "deadline-exceeded", "cancelled", "aborted", "internal", "unknown"]);
+const NET_ERR = new Set(["unavailable", "deadline-exceeded", "cancelled", "aborted", "internal", "unknown", "failed-precondition", "resource-exhausted"]);
 let netFails = 0, netWarned = false, loginTimer = 0;
 const netWait = () => Math.min(60000, 5000 * 2 ** Math.max(0, netFails - 1));
 function cloudFail(e) {
+  if (document.hidden && NET_ERR.has(e.code)) return;    // con el juego minimizado Android corta el internet: no es una falla
   netFails++;
   if (/^(permission-denied|unauthenticated)$/.test(e.code) && netFails < 3) return;   // se reintenta antes de avisar
   if (!NET_ERR.has(e.code)) { cloudToast("⚠️ Nube: " + (e.code || e.message || "error"), true); return; }
