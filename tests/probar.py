@@ -368,6 +368,12 @@ def juego():
                         for(let i=0;i<n;i++)dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));let mal=0;const f=()=>{if(DDR.state==='play'&&o.z<-.3&&o.z>-2.2&&r.x<-.6)mal=1;performance.now()-t0<600?requestAnimationFrame(f):ok([+z.toFixed(2),mal,DDR.state==='over'||r.lane===-1])},t0=performance.now();f()})});out.push(x);DDR.toMenu()}return out}""", [vel, ini, veces])
             ok("Al cambiar de carril nunca se atraviesa un carro", not any(x[1] for x in r), [x for x in r if x[1]])
             ok("El cambio de carril siempre termina (o choca)", all(x[2] for x in r), [x for x in r if not x[2]])
+            lado = lambda t, z, pat=0: g.evaluate("""([t,z,pat])=>new Promise(ok=>{DDR.toMenu();startSolo();const r=DDR.run;r.t=t;r.spawn=1e9;r.b2=true;r.board=pat;r.boardMax=5;r.objs=[];requestAnimationFrame(()=>{r.objs=[{type:'car',lane:-1,z,col:'#8e44ad'}];
+                dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));setTimeout(()=>ok([DDR.state,r.lane,r.board>0]),500)})})""", [t, z, pat])
+            if "function crash(" in (ROOT / "index.html").read_text(encoding="utf-8"):  # desde la v163
+                r = [lado(1, 0)[0], lado(1, -.6)[0], lado(70, .4)[0], lado(1, -1.8)[:2], lado(70, -1.6)[:2], lado(1, -.4, 5)]
+                ok("A la par de un carro se pierde; por la trompa no", r[:5] == ["over"] * 3 + [["play", -1]] * 2, r)
+                ok("Golpe de lado con patineta: solo se rompe la patineta", r[5][0] == "play" and not r[5][2], r[5])
             ok("Carros de costado sin errores", not g.errs, g.errs)
             c.close()
 
