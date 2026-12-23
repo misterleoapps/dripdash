@@ -344,6 +344,20 @@ def juego():
             ok("Tienda rápida sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- en celulares lentos también se choca (desde la v160)
+        if "function updateSteps" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida())
+            g.evaluate("()=>{window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),55)}"); time.sleep(.3)
+            n = 0
+            for i in range(15):
+                g.evaluate("i=>{startSolo();const r=DDR.run;r.t=70;r.spawn=1e9;r.objs=[{type:['beam','barrier','car'][i%3],lane:0,z:9+i*.13,col:'#c0392b'}]}", i); time.sleep(.75)
+                n += g.evaluate("DDR.state") == "over"; g.evaluate("DDR.toMenu()")
+            ok("A 18 cuadros por segundo no se atraviesan los obstáculos", n == 15, n)
+            g.evaluate("()=>{startSolo();const r=DDR.run;r.t=70;r.spawn=1e9;r.objs=[...Array(10)].map((_,i)=>({type:'coin',lane:0,z:8+i*2.2}))}"); time.sleep(1.6)
+            ok("A 18 cuadros por segundo recoge todas las monedas", g.evaluate("DDR.run.coins") == 10, g.evaluate("DDR.run.coins"))
+            ok("Celular lento sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
