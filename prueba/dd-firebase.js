@@ -346,9 +346,22 @@ async function makeBackup(uid) {
 
 // ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
 let lastProfile = "";
-// Día en que se creó la cuenta (lo guarda Google/Firebase, no el celular)
-const accSince = () => { const m = auth.currentUser && auth.currentUser.metadata, t = m && Date.parse(m.creationTime); return t > 0 ? t : 0; };
-window.DDSince = accSince;
+// 🗓️ Día en que se creó la cuenta: lo pone el servidor en pids/{ID}. Ni el jugador ni su celular lo pueden cambiar
+const SINCE = {};
+window.DDSince = async pid => {
+  pid = String(pid || ""); if (!pid || !curUid) return 0;
+  if (SINCE[pid]) return SINCE[pid];
+  try { const d = await getDoc(doc(db, "pids", pid)); return SINCE[pid] = d.exists() ? Number(d.data().since) || 0 : 0; } catch (e) { return 0; }
+};
+async function sinceCheck(uid) {
+  const pid = String((window.DDG && window.DDG.save.uid) || ""), k = "dd_since_" + uid + "_" + pid;
+  if (!pid || getFlag(k)) return;
+  try {
+    const tok = await auth.currentUser.getIdToken();
+    const r = await fetch(ECO_URL, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ op: "since", pid }) });
+    const j = await r.json(); if (r.ok && j.since) { SINCE[pid] = j.since; setFlag(k, "1"); }
+  } catch (e) {}
+}
 async function pushProfile(raw) {
   if (!curUid) return;
   let sv; try { sv = JSON.parse(raw || getFlag(KEY) || "{}"); } catch (e) { return; }
@@ -357,7 +370,7 @@ async function pushProfile(raw) {
     pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "",
     pic: sv.pic || "char", ban: sv.banner || "neon", founder: sv.founder || 0,
     verified: !!sv.influencer, cr: !!window.DD_ADMIN, look: sv.look || null,
-    hide: (sv.hideTags || []).slice(0, 30).map(String), since: accSince(), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null   // insignias que el jugador eligió ocultar
+    hide: (sv.hideTags || []).slice(0, 30).map(String), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null   // insignias que el jugador eligió ocultar
   };
   const key = JSON.stringify(prof);
   if (key === lastProfile) return;
@@ -647,7 +660,7 @@ function loginFlow(uid) {
     if (reloading) return;
     await ensureSetup(uid);
     await enforceFlags(uid);
-    pushProfile(); betaGift(uid).finally(checkMail); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
+    pushProfile().then(() => sinceCheck(uid)); betaGift(uid).finally(checkMail); pushScore(); window.DDFrSync(); loadRefState(); listenInvites(); adminReady.then(loadEvents);
     makeBackup(uid);
     ecoLoad();
   });
@@ -857,7 +870,7 @@ function toPlayer(fuid, x) {
   return { uid: String(x.pid), fuid, name: String(x.name || "Jugador"), xp: x.xp | 0, region: x.region || "",
     pic: x.pic || "char", ban: x.ban || "neon", founder: x.founder | 0, verified: !!x.verified,
     creator: !!x.cr || fuid === CREATOR_UID, look: x.look || null,
-    hide: Array.isArray(x.hide) ? x.hide.map(String) : [], rkb: Number.isInteger(x.rkb) ? x.rkb : null, since: Number(x.since) > 0 ? Number(x.since) : 0 };
+    hide: Array.isArray(x.hide) ? x.hide.map(String) : [], rkb: Number.isInteger(x.rkb) ? x.rkb : null };
 }
 async function loadProfile(fuid) {
   try { const p = await getDoc(doc(db, "profiles", fuid)); if (!p.exists()) return null;
