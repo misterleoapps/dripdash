@@ -3493,10 +3493,11 @@ function renderNY(){const N=NY(),n=new Date(),on=nyOn();
 $('mNY').onclick=()=>{renderNY();show('nyev');$('nyev').scrollTop=0;};$('bBackNY').onclick=()=>show('menu');
 
 /* ---------- Eventos de misiones por un traje completo: cada misión da un fragmento y con los 4 se arma el traje ---------- */
+// Los dos terminan antes de que se cumplan los 14 días de la beta (20 dic – 3 ene)
 const MEV=[
- {id:'artico',su:'artico',e:'❄️',n:'GUARDIA ÁRTICO',c:'#7df6ff',s:[2026,11,23],f:[2026,11,31],t:'23 – 30 dic',p:'El frío llegó a la ciudad. Completa las 4 misiones, junta los fragmentos y llévate el traje completo sin gastar gemas.',
+ {id:'artico',su:'artico',e:'❄️',n:'GUARDIA ÁRTICO',c:'#7df6ff',s:[2026,11,23],f:[2026,11,28],t:'23 – 27 dic',p:'El frío llegó a la ciudad. Completa las 4 misiones, junta los fragmentos y llévate el traje completo sin gastar gemas.',
   m:[{k:'runs',x:5,n:'Juega 5 carreras'},{k:'dist',x:10000,n:'Corre 10,000 m en total'},{k:'coins',x:400,n:'Recoge 400 monedas en carreras'},{k:'days',x:3,n:'Corre en 3 días distintos'}]},
- {id:'carm',su:'carm',e:'🐲',n:'DRAGÓN CARMESÍ',c:'#ff6a55',s:[2027,0,8],f:[2027,0,16],t:'8 – 15 ene',p:'Solo los más constantes despiertan al dragón. Completa las 4 misiones, junta los fragmentos y llévate el traje completo sin gastar gemas.',
+ {id:'carm',su:'carm',e:'🐲',n:'DRAGÓN CARMESÍ',c:'#ff6a55',s:[2026,11,28],f:[2027,0,3],t:'28 dic – 2 ene',p:'Solo los más constantes despiertan al dragón. Completa las 4 misiones, junta los fragmentos y llévate el traje completo sin gastar gemas.',
   m:[{k:'runs',x:10,n:'Juega 10 carreras'},{k:'dist',x:20000,n:'Corre 20,000 m en total'},{k:'rooms',x:5,n:'Juega 5 carreras en sala con amigos'},{k:'days',x:4,n:'Corre en 4 días distintos'}]}];
 const FRAG=[['🪖','Casco'],['🧥','Armadura'],['👖','Pantalón'],['👟','Tenis']];
 const mevS=E=>new Date(...E.s),mevE=E=>new Date(...E.f),mevOn=E=>{const n=new Date();return n>=mevS(E)&&n<mevE(E)};
@@ -3664,8 +3665,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=164;
+window.DD_VER=165;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=164"></script>
+<script type="module" src="dd-firebase.js?v=165"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
