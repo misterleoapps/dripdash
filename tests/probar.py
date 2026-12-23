@@ -327,6 +327,23 @@ def juego():
             ok("Ranking anual y fecha sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- la Tienda no se congela: miniaturas de una en una (desde la v159)
+        if "function thumbTick" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida())
+            ms = g.evaluate("()=>{const t=performance.now();document.getElementById('bShop').click();return performance.now()-t}")
+            ok("La Tienda abre sin congelarse", ms < 900, ms)
+            VACIAS = """s=>[...document.querySelectorAll(s+' canvas[data-th]')].filter(c=>c.offsetParent&&c.getBoundingClientRect().top<innerHeight).filter(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]>99)return false;return true}).length"""
+            r = []
+            for sc in ("hoy", "prem", "paq", "traje"):
+                g.evaluate("k=>document.querySelector(`#shNav [data-sc=${k}]`).click()", sc); time.sleep(3); r.append(g.evaluate(VACIAS, "#shop"))
+                if os.environ.get("DD_FOTO4"): g.screenshot(path=os.environ["DD_FOTO4"] + sc + ".png")
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('bPass').click()}"); time.sleep(3); r.append(g.evaluate(VACIAS, "#pass"))
+            g.evaluate("()=>{DDR.show('menu');openWard()}"); time.sleep(3); g.evaluate("document.getElementById('ward').scrollTop=600"); time.sleep(3); r.append(g.evaluate(VACIAS, "#ward"))
+            if os.environ.get("DD_FOTO4"): g.screenshot(path=os.environ["DD_FOTO4"] + "ward.png")
+            ok("Todas las prendas a la vista se dibujan", r == [0] * 6, r)
+            ok("Tienda rápida sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
