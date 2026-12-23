@@ -2127,8 +2127,11 @@ function drawSnow(){const t=performance.now()/1000;ctx.fillStyle='#ffffff';for(c
 let last=performance.now();
 // Fuera de la carrera la ciudad no se redibuja sin parar: en calidad alta el menú se mueve a 30 cuadros; lo demás queda quieto
 let bgT=0;
+// En celulares lentos cada cuadro avanza mucho y el corredor "saltaba" por encima de los obstáculos sin chocar (y de las monedas sin recogerlas).
+// Ahora el avance se reparte en pasos cortos: se choca igual en todos los celulares
+function updateSteps(dt){const n=Math.max(1,Math.ceil(dt*Math.min(36,run.speed+1)/0.9));for(let i=0;i<n;i++){update(dt/n);if(state!=='play')return;}}
 function loop(t){requestAnimationFrame(loop);const ms=t-last,dt=Math.min(0.05,ms/1000);last=t;
- if(state==='play'||state==='spec'){gfxTick(ms);update(dt);draw();return;}
+ if(state==='play'||state==='spec'){gfxTick(ms);if(state==='play')updateSteps(dt);else update(dt);draw();return;}
  if(state!=='count'){const live=GFX.q===2&&state==='menu'&&!$('menu').classList.contains('hidden');if(live?t-bgT<32:!bgDirty)return;update(live&&bgT?Math.min(0.05,(t-bgT)/1000):0);bgT=t;bgDirty=false;draw();return;}
  update(dt);draw();}
 requestAnimationFrame(loop);
@@ -3602,8 +3605,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=159;
+window.DD_VER=160;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=159"></script>
+<script type="module" src="dd-firebase.js?v=160"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
