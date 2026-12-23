@@ -547,6 +547,7 @@ input.name[readonly]{border-color:transparent;background:transparent}
 .rkr .p{width:34px;font:15px Bungee,sans-serif}.rkr .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rkr.me{outline:2px solid var(--acc)}.rkr.g1 .p{color:#ffd54a}.rkr.g2 .p{color:#d7dde6}.rkr.g3 .p{color:#e0915a}
 .since{color:#ffd54a;font-weight:800;font-size:13px}.since:empty{display:none}
+canvas.thLd{border-radius:12px;background:rgba(255,255,255,.07);animation:thLd 1s ease-in-out infinite alternate}@keyframes thLd{to{background:rgba(255,255,255,.16)}}
 .yrMe{display:flex;flex-direction:column;align-items:center;gap:2px;background:linear-gradient(135deg,rgba(123,47,247,.35),rgba(0,240,255,.18));border:1px solid rgba(0,240,255,.4);border-radius:14px;padding:12px;margin-bottom:4px}.yrMe b{font:26px Bungee,sans-serif;color:#fff}.yrMe small{color:#c3c7d1;font-weight:800;font-size:13px}
 /* Podio del ranking semanal: insignia, marco y nombre de oro, plata y bronce */
 .rkr.top{position:relative;overflow:hidden;gap:10px;padding:3px 12px 3px 8px;font-size:17px;border:2px solid var(--m);background:linear-gradient(100deg,var(--bg1),rgba(14,16,28,.92) 72%);box-shadow:0 0 14px var(--gl)}
@@ -1051,7 +1052,7 @@ function drawFront2D(c,px,py,u,L){
 /* ---------- personaje 3D ---------- */
 let R3=null;
 // Tamaño del lienzo 3D según la calidad (copiar uno grande en cada cuadro es lo que más pesa en gama baja)
-function size3D(){const R=R3;if(!R)return;const w=[512,704,1024][GFX.q];if(R.W===w)return;R.W=w;R.H=Math.round(w*1.375);R.r.setSize(R.W,R.H,false);SPR.clear();}
+function size3D(){const R=R3;if(!R)return;let w=[512,704,1024][GFX.q];if(state==='play'||state==='spec'||state==='count')w=Math.min(w,Math.max(192,Math.ceil(1.6*f/D*(cv.width/W)/32)*32));if(R.W===w)return;R.W=w;R.H=Math.round(w*1.375);R.r.setSize(R.W,R.H,false);SPR.clear();}
 function init3D(){if(R3!==null)return R3;R3=false;
  try{const T=window.THREE;if(!T||!T.CapsuleGeometry)return false;
   const r=new T.WebGLRenderer({canvas:document.createElement('canvas'),alpha:true,antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setClearColor(0x000000,0);r.setScissorTest(true);
@@ -1063,7 +1064,7 @@ function init3D(){if(R3!==null)return R3;R3=false;
   const cam=new T.PerspectiveCamera(20.8,1,0.1,50);cam.position.set(0,1.2,6);cam.lookAt(0,1,0);
   R3={r,sc,cam,cache:new Map(),W:0,H:0};size3D();}catch(e){console.warn('3D',e);R3=false}
  return R3}
-function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;
+function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
  try{const w=Math.max(8,1.6*u),h=w*1.375;if(h>4000)return false;
   let kk=1;try{const tr=g.getTransform();kk=Math.max(1,Math.hypot(tr.a,tr.b))}catch(e){}
   const qw=Math.max(16,Math.min(R.W,Math.round(w*kk))),qh=Math.round(qw*1.375);
@@ -1544,7 +1545,7 @@ function epicSuit(G,T,S,fem,rad,tor){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setAttribute('normal',new T.Float32BufferAttribute(ns,3));(L[0]._par).add(new T.Mesh(g,L[0].material));}
 }
 function model3D(L){const R=R3,key=JSON.stringify([L.g,L.skin,L.hair,L.hc,L.shirt,L.pants,L.shoes,L.hat,L.chain,L.mask,L.pio]);
- let G=R.cache.get(key);if(G)return G;
+ let G=R.cache.get(key);if(G){R.cache.delete(key);R.cache.set(key,G);return G;} // el usado pasa al final: así nunca se borra tu propio personaje
  const T=THREE;G=new T.Group();G.userData={arms:[],legs:[],elbows:[],knees:[],feet:[]};
  const sh=get('shirt',L.shirt),pa=get('pants',L.pants),zo=get('shoes',L.shoes),ht=get('hat',L.hat),S=sh.st,fem=L.g==='f',hs=L.hair;
  const sk=SKIN[L.skin]||SKIN[0],hc=HAIRCOL[L.hc]||HAIRCOL[0],long=!SHORTSL.includes(S),DS=T.DoubleSide;
@@ -3084,7 +3085,20 @@ function baseLook(){return Object.assign(myLook(),{shirt:ITEMS.shirt[0].id,pants
 function drawThumbs(root){const inShop=!(root.closest&&root.closest('#ward'));const FOC={shirt:[-1.2,1.15],pants:[-0.5,1.15],shoes:[-0.12,0.55],hat:[-1.88,0.6],chain:[-1.42,0.7],mask:[-1.68,0.6]};
  for(const cv of root.querySelectorAll('canvas[data-th]')){const id=cv.dataset.th,cat=Object.keys(ITEMS).find(k=>ITEMS[k].some(i=>i.id===id));if(!cat)continue;
   const ml=myLook(),L=Object.assign(inShop||SUITK.some(k=>FULLOF[ml[k]])?baseLook():ml,{[cat]:id}),g=cv.getContext('2d'),[fy,span]=FOC[cat]||[-1,2],u=cv.height/(span*1.6);
-  g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height/2-fy*u,u,L);}}
+  thumbAdd(cv,[id,cv.width,cv.height,inShop?1:0,L.g,L.skin,L.hair,L.hc,L.shirt,L.pants,L.shoes,L.hat,L.chain,L.mask,L.pio].join('|'),()=>{g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height/2-fy*u,u,L);});}
+ thumbGo();}
+// Cada miniatura es un personaje 3D: hacerlas todas juntas congelaba la Tienda varios segundos en celulares lentos.
+// Ahora se dibujan de una en una, primero las que se ven en pantalla, y quedan guardadas para la próxima vez
+const THC=new Map();let thQ=[],thOn=0;
+const onView=(el,m=0)=>{if(!el.isConnected||!el.offsetParent)return false;const r=el.getBoundingClientRect();return r.width>0&&r.bottom>-m&&r.top<innerHeight+m;};
+function thumbAdd(cv,key,fn){const c=THC.get(key);if(c){const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.drawImage(c,0,0);THC.delete(key);THC.set(key,c);return;}cv.classList.add('thLd');thQ.push({cv,key,fn});}
+function thumbGo(){if(!thOn){thOn=1;requestAnimationFrame(thumbTick);}}
+function thumbTick(){
+ thQ=thQ.filter(x=>x.cv.isConnected);if(!thQ.length){thOn=0;return;}
+ const t0=performance.now();let i;
+ while(performance.now()-t0<7&&(i=thQ.findIndex(x=>onView(x.cv,160)))>=0){const x=thQ.splice(i,1)[0];x.fn();x.cv.classList.remove('thLd');
+  if(R3){const c=document.createElement('canvas');c.width=x.cv.width;c.height=x.cv.height;c.getContext('2d').drawImage(x.cv,0,0);THC.set(x.key,c);if(THC.size>140)THC.delete(THC.keys().next().value);}}
+ if(i===-1)setTimeout(()=>requestAnimationFrame(thumbTick),120);else requestAnimationFrame(thumbTick);}
 function rwLabel(r){
  const ex=t=>`<small style="font-size:10px;color:#ffb37a">${t} exclusivo</small>`,box=(bg,e)=>`<div class="sw" style="background:${bg};display:flex;align-items:center;justify-content:center;font-size:16px">${e}</div>`;
  if(r[0]==='c')return`🪙 ${r[1]}`;
@@ -3553,8 +3567,8 @@ function renderShop(){shopTab(shTab);const d=shopDay(),now=new Date(),tm=new Dat
  colBans($('shColB'));colPics($('shColP'),myLook());const CODES={LEO:'MisterLeo',LUNA:'Luna_Star'};
  /* código de creador desactivado: los influencers no usan códigos */
 }
-{const cl=now=>{requestAnimationFrame(cl);if($('shop').classList.contains('hidden')||!window._conjL)return;for(const cv of document.querySelectorAll('#shConj canvas[data-cj]')){const L=window._conjL[+cv.dataset.cj];if(!L)continue;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);if(init3D())drawFront(g,cv.width/2,cv.height-u*0.12,u,L,t*0.7,{idle:t});else avatar(cv,L);}};requestAnimationFrame(cl);}
-{const sl=now=>{requestAnimationFrame(sl);if($('shop').classList.contains('hidden')||!R3||!shFeatL)return;const cv=$('shFc');if(!cv)return;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.12,u,shFeatL,t*0.7,{idle:t});};requestAnimationFrame(sl);}
+{let lt=0;const cl=now=>{requestAnimationFrame(cl);if($('shop').classList.contains('hidden')||!window._conjL||now-lt<[110,50,30][GFX.q])return;lt=now;let nw=0;for(const cv of document.querySelectorAll('#shConj canvas[data-cj]')){const L=window._conjL[+cv.dataset.cj];if(!L||!onView(cv))continue;if(!cv._ok){if(nw++)continue;cv._ok=1;}const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);if(init3D())drawFront(g,cv.width/2,cv.height-u*0.12,u,L,t*0.7,{idle:t});else avatar(cv,L);}};requestAnimationFrame(cl);}
+{let lt=0;const sl=now=>{requestAnimationFrame(sl);if($('shop').classList.contains('hidden')||!R3||!shFeatL||now-lt<[110,50,30][GFX.q])return;const cv=$('shFc');if(!cv||!onView(cv))return;lt=now;const g=cv.getContext('2d'),t=now/1000,u=cv.height/2.3;g.clearRect(0,0,cv.width,cv.height);drawFront(g,cv.width/2,cv.height-u*0.12,u,shFeatL,t*0.7,{idle:t});};requestAnimationFrame(sl);}
 function renderSet(){for(const b of $('gfxB').children){const on=b.dataset.g===GFX.mode;b.classList.toggle('alt',!on);b.onclick=()=>{gfxMode(b.dataset.g);renderSet();beep(900,0.05,'triangle');};}
  $('gfxN').textContent=GFX.mode==='auto'?'El juego baja la calidad solo si nota lag. Ahora: '+['baja','media','alta'][GFX.q]+'.':GFX.mode==='low'?'Para celulares sencillos: más fluido y con menos detalle.':'Máxima calidad. Si notas lag, usa Automático o Bajo.';
  for(const b of $('abB').children){b.classList.toggle('alt',(b.dataset.s==='l')!==!!save.abL);b.onclick=()=>{save.abL=b.dataset.s==='l';persist();abSide();renderSet();beep(900,0.05,'triangle');};}
@@ -3588,8 +3602,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=158;
+window.DD_VER=159;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=158"></script>
+<script type="module" src="dd-firebase.js?v=159"></script>
 </body></html>
