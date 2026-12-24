@@ -950,14 +950,14 @@ function skate(c,u){c.save();
  c.fillStyle='#ffd54a';c.font='800 '+Math.max(8,0.06*u)+'px Bungee,Impact,sans-serif';c.textAlign='center';c.fillText('DD',0,(bot-0.045)*u);
  c.fillStyle='#9aa0ad';c.fillRect(-0.2*u,(bot+0.035)*u,0.4*u,0.03*u);wh(-0.23,bot+0.075,0.05);wh(0.23,bot+0.075,0.05);
  c.restore();}
-function drawPerson(c,px,py,u,ph,air,slide,L,board,fall=0,land=0){
+function drawPerson(c,px,py,u,ph,air,slide,L,board,fall=0,land=0,turn=0){
  const sh=get('shirt',L.shirt),pa=get('pants',L.pants),zo=get('shoes',L.shoes),S=sh.st,sk=SKIN[L.skin]||SKIN[0],hc=HAIRCOL[L.hc]||HAIRCOL[0],fem=L.g==='f';
  c.save();c.translate(px,py);slide=+slide||0;
  const F=(x,y,w,h,col,r=0)=>{c.fillStyle=col;c.beginPath();if(r&&c.roundRect)c.roundRect(x*u,y*u,w*u,h*u,r*u);else c.rect(x*u,y*u,w*u,h*u);c.fill();};
  let sw=air?0.6:Math.sin(ph);
- if(board){sw=0.12;c.translate(0,-0.1*u);skate(c,u);}
- if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,air:air,slide:slide,fall,land})){c.restore();return;}
- if(slide)c.scale(1+0.12*slide,1-0.48*slide);else if(land)c.scale(1+0.08*land,1-0.18*land); // sin 3D: versión sencilla
+ if(board){sw=0.12;if(turn)c.rotate(turn.l*0.13);c.translate(0,-0.1*u);skate(c,u);}
+ if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,air:air,slide:slide,fall,land,turn,board})){c.restore();return;}
+ if(turn)c.rotate(turn.l*0.14);if(slide)c.scale(1+0.12*slide,1-0.48*slide);else if(land)c.scale(1+0.08*land,1-0.18*land); // sin 3D: versión sencilla
  const lL=Math.max(0,sw)*0.22,lR=Math.max(0,-sw)*0.22;
  for(const[x,l]of[[-0.25,lL],[0.05,lR]]){
   legs(F,c,u,sk,pa,zo,x,-0.86,-l,x<0?-1:1);
@@ -1094,6 +1094,23 @@ function init3D(){if(R3!==null)return R3;R3=false;
   const cam=new T.PerspectiveCamera(20.8,1,0.1,50);cam.position.set(0,1.2,6);cam.lookAt(0,1,0);
   R3={r,sc,cam,cache:new Map(),W:0,H:0};size3D();}catch(e){console.warn('3D',e);R3=false}
  return R3}
+// 🛹 Postura de patinador: de lado, un pie adelante y otro atrás bien apoyados en la tabla, rodillas dobladas y brazos abiertos.
+// Los pies se quedan en su lugar de la tabla y las piernas se doblan solas para alcanzarlos, aunque el cuerpo suba, baje o se incline.
+function skatePose(m,U,p,ry,k,ld,fl){const T=THREE,t=performance.now()/1000,tr=p.turn||{l:0,f:0,a:0,h:0},V=(x,y,z)=>new T.Vector3(x,y,z),Q=(x,y,z,a)=>new T.Quaternion().setFromAxisAngle(V(x,y,z),a);
+ const air=p.air?1:0,D=0.045+0.01*Math.sin(t*5)+0.05*Math.abs(tr.f)+0.09*ld+0.05*air+0.3*k,hun=0.15+0.05*Math.abs(tr.l)+0.1*ld+0.5*k,yaw=ry-0.88-tr.l*0.26;
+ m.position.set(0,0,0);m.quaternion.copy(Q(0,0,1,-tr.l*0.2)).multiply(Q(0,1,0,yaw)).multiply(Q(1,0,0,hun));m.updateMatrix();
+ {const c=V(0,0.86,0).applyMatrix4(m.matrix);m.position.set(-0.045-0.14*k+tr.l*0.13-c.x,0.86*m.scale.y+0.03-D-c.y,0.02-c.z);m.updateMatrix();} // la cadera queda encima de la tabla, un poco sentada
+ const inv=m.matrix.clone().invert(),mq=m.quaternion.clone().invert(),A=0.42,B=0.44;
+ U.legs.forEach((L,i)=>{ // 1 = pie de adelante, 0 = pie de atrás
+  const w=i?V(-0.03,0.165,-0.23):V(-0.06,0,0.21),v=w.applyMatrix4(inv).sub(L.position),d=Math.min(0.855,Math.max(0.2,v.length()));v.setLength(d);
+  const kn=Math.acos(Math.max(-1,Math.min(1,(d*d-A*A-B*B)/(2*A*B)))),a=A+B*Math.cos(kn),b=B*Math.sin(kn),z=Math.asin(Math.max(-0.95,Math.min(0.95,v.x/a))),a2=a*Math.cos(z);
+  L.rotation.set(Math.atan2(v.z,v.y)-Math.atan2(-b,-a2),0,z);U.knees[i].rotation.set(kn,0,0);
+  // la suela queda plana sobre la tabla; el pie de adelante apunta un poco hacia el frente
+  U.feet[i].quaternion.copy(L.quaternion.clone().multiply(U.knees[i].quaternion).invert().multiply(mq).multiply(Q(0,1,0,ry-(i?0.55:1.1)))).slerp(Q(0,1,0,i?0.33:-0.22),0.5+0.32*Math.min(1,Math.abs(tr.l)+k));});
+ const up=0.35*fl+0.25*air,s=0.05*Math.sin(t*3.1);
+ U.arms[1].rotation.set(-0.25-0.3*k,0,0.72+up+tr.a*0.34+s-0.3*k);U.elbows[1].rotation.set(-0.42-0.5*k,0,0);
+ U.arms[0].rotation.set(0.12-0.5*k,0,-0.86-up+tr.a*0.34+s+0.45*k);U.elbows[0].rotation.set(-0.5-0.5*k,0,0);
+ if(U.head)U.head.rotation.set(-hun*0.75,0.78-tr.h*0.3,tr.l*0.08);}
 function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
  try{const w=Math.max(8,1.6*u),h=w*1.375;if(h>4000)return false;
   let kk=1;try{const tr=g.getTransform();kk=Math.max(1,Math.hypot(tr.a,tr.b))}catch(e){}
@@ -1129,6 +1146,17 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
   if(ld>0){const a=0.9,th=-0.38*ld;U.legs.forEach((l,i)=>{mxr(l.rotation,-(a+0.38),0,(i?1:-1)*0.16,ld);mxr(U.knees[i].rotation,2*a,0,0,ld);mxr(U.feet[i].rotation,-a,0,0,ld);});
    U.arms.forEach((o,i)=>mxr(o.rotation,0.35,0,(i?1:-1)*0.95,ld));U.elbows.forEach(e=>mxr(e.rotation,-0.5,0,0,ld));
    m.rotation.x=th;m.position.y=m.position.y*(1-ld)+0.86*(1+(Math.cos(a)-1)*ld)-0.86*Math.cos(th);m.position.z=-0.86*Math.sin(th);}
+  // ↔️ Cambio de carril (ver TURN): la cabeza mira, el pie contrario empuja y baja la cadera, el cuerpo se inclina y los brazos equilibran
+  const tw=run&&p.turn?(1-Math.min(1,p.slide>0?p.slide:0))*(1-0.7*ld)*(p.board?0.62:1):0;
+  if(tw){const l=p.turn.l*tw,f=p.turn.f*tw,h=p.turn.h*tw,r=p.turn.a*tw,g1=p.board?0.3:p.air?0.5:1,w=1-fl,ad=(v,x,z)=>{v.x+=x;v.z+=z};
+   m.rotation.z+=l*0.215;m.rotation.y-=l*0.26+f*0.12;if(U.head){U.head.rotation.z-=l*0.17;U.head.rotation.y-=h*0.4-l*0.1;U.head.rotation.x+=Math.abs(l)*0.06;}
+   {const a=Math.min(1,Math.abs(f))*g1,q=f>0?1:0,o=1-q,s=q?1:-1; // q = pie que empuja, o = pie que da el paso hacia el nuevo carril
+    U.legs[q].rotation.x*=1-0.5*a;U.knees[q].rotation.x=U.knees[q].rotation.x*(1-0.7*a)+0.1*a;ad(U.legs[q].rotation,0.12*a,s*0.36*a);U.feet[q].rotation.z-=s*0.1*a;
+    ad(U.legs[o].rotation,-0.46*a,s*0.16*a);ad(U.knees[o].rotation,0.62*a,0);U.feet[o].rotation.x-=0.12*a;
+    if(!p.air&&!p.board)m.position.y-=0.05*a;}
+   {const a=Math.min(1,Math.abs(r))*w,q=r>0?1:0,o=1-q,s=q?1:-1; // brazos: el de afuera se abre y el de adentro se recoge
+    U.arms[q].rotation.x*=1-0.4*a;ad(U.arms[q].rotation,0.1*a,s*0.82*a);U.elbows[q].rotation.x*=1-0.45*a;
+    ad(U.arms[o].rotation,-0.22*a,-s*0.05*a);U.elbows[o].rotation.x-=0.25*a;}}
   // 🛝 Barrida: se echa hacia atrás, una pierna estirada, la otra doblada y una mano al piso. k va de 0 a 1 para entrar y salir suave
   const k=run&&p.slide>0?Math.min(1,p.slide):0;
   if(k>0){const mx=(o,x,y,z)=>o.set(o.x+(x-o.x)*k,o.y+(y-o.y)*k,o.z+(z-o.z)*k),th=0.8;
@@ -1138,7 +1166,8 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
    mx(U.arms[1].rotation,0.95,0,0.5);mx(U.elbows[1].rotation,-0.1,0,0);
    if(U.head)U.head.rotation.x=0.45*k;
    const a=th*k;m.rotation.x=a;m.rotation.y=ry+0.32*k;m.position.y=m.position.y*(1-k)+(0.86+(0.27-0.86)*k)-0.86*Math.cos(a);m.position.z=-0.86*Math.sin(a);}
-  if(U.skirt)for(const o of U.skirt){const r=U.legs[o.l].rotation.x;o.g.rotation.x=o.f>0?Math.min(0,r)*0.85:Math.max(0,r)*0.85;}
+  if(run&&p.board)skatePose(m,U,p,ry,k,ld,fl);
+  if(U.skirt)for(const o of U.skirt){const r=U.legs[o.l].rotation.x;o.g.rotation.x=(o.f>0?Math.min(0,r):Math.max(0,r))*(run&&p.board?0.4:0.85);}
   R.sc.add(m);R.cam.aspect=qw/qh;R.cam.updateProjectionMatrix();R.r.setViewport(0,0,qw,qh);R.r.setScissor(0,0,qw,qh);R.r.clear();R.r.render(R.sc,R.cam);R.sc.remove(m);
   g.drawImage(R.r.domElement,1,R.H-qh+1,qw-2,qh-2,px-w/2,py-2.1*u,w,h);return true}
  catch(e){console.warn('3D',e);R3=false;return false}}
@@ -1899,6 +1928,12 @@ const onl=()=>mode==='room'&&!!room&&!!room.rng;
 function roadStep(dz,ex){run.spawn-=dz;while(run.spawn<=0){const e=run.spawn,d=run.dist+e*0.5;spawnRow(FAR+e+ex,d);run.spawn+=Math.max(12,21-Math.floor(d/50)*0.6)+room.rng()*6;}}
 function showBanner(t){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTimeout(showBanner.h);showBanner.h=setTimeout(()=>b.style.opacity=0,1600);}
 
+// Inclinación al cambiar de carril. Cada parte es un resorte con su propio peso: primero gira la cabeza (th), luego empuja el pie (tf),
+// sigue el cuerpo (tl) y al final los brazos (ta); al frenar se pasan un poquito y regresan. Solo es visual: no cambia por dónde va ni los choques
+const TURN=[['th',27,0.85,1.25],['tf',23,0.7,1.45],['tl',16,0.5,1.75],['ta',12,0.42,2.1]];
+function turnUpd(o,lane,dt){const g=Math.max(-1,Math.min(1,(lane*LANE-o.x)/LANE*1.4)),n=Math.max(1,Math.ceil(dt/0.012)),h=Math.min(dt,0.1)/n;
+ for(const[k,w,z,m]of TURN){let v=o[k]||0,s=o[k+'v']||0;if(!v&&!s&&!g)continue;for(let i=0;i<n;i++){s+=(w*w*(g*m-v)-2*z*w*s)*h;v+=s*h;}if(Math.abs(v)>1.1){v=Math.sign(v)*1.1;if(s*v>0)s=0;}if(!g||Math.abs(g)<0.004)if(Math.abs(v)<0.012&&Math.abs(s)<0.12)v=s=0;o[k]=v;o[k+'v']=s;}}
+const turnOf=o=>o.tl||o.tf||o.ta||o.th?{l:o.tl||0,f:o.tf||0,a:o.ta||0,h:o.th||0}:0;
 function update(dt){
  if(state==='spec'){specUpd(dt);return;}
  if(state!=='play'){run.u+=6*dt;return;}
@@ -1907,7 +1942,7 @@ function update(dt){
  const zi=Math.floor(run.dist/600)%4;if(zi!==zoneIdx){zoneIdx=zi;showBanner('ZONA: '+ZONES[zi].n);beep(520,0.2,'triangle')}
  if(onl())roadStep(dz,dz);else{run.spawn-=dz;if(run.spawn<=0){spawnRow(FAR);run.spawn=Math.max(12,21-run.t*0.08)+Math.random()*6;}}
  if(run.wl){run.wt-=dt;const w=run.wl;if(!sideCar(run.lane+w)){run.wl=0;goLane(w);}else if(run.wt<=0)run.wl=0;}
- {const x0=run.x;run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);if(run.safe<=0&&(run.board<=0||run.b2)){const c=carWall(x0);if(c&&crash(c))return;}}
+ {const x0=run.x;run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);if(run.safe<=0&&(run.board<=0||run.b2)){const c=carWall(x0);if(c&&crash(c))return;}turnUpd(run,run.lane,dt);}
  if(run.y>0||run.vy>0){run.vy-=32*dt;run.y+=run.vy*dt;if(run.y<=0){run.y=0;run.vy=0;run.ld=run.slide>0?0:0.001;}}
  // caída: fl = brazos arriba al bajar; ld = segundos desde que tocó el piso (dobla rodillas y se levanta en 0.32 s). Solo es visual
  run.fl=(run.fl||0)+((run.y>0&&run.vy<2?1:0)-(run.fl||0))*Math.min(1,dt*(run.y>0?9:16));if(run.fl<0.01)run.fl=0;
@@ -1962,7 +1997,7 @@ function specUpd(dt){
  const zi=Math.floor(run.dist/600)%4;if(zi!==zoneIdx)zoneIdx=zi;
  const b=p.buf||[];let i=b.length-1;while(i>0&&b[i].d>run.dist)i--;const a=b[i],c=b[i+1];
  if(a){const k=c?Math.max(0,Math.min(1,(run.dist-a.d)/Math.max(0.01,c.d-a.d))):0,q=c&&k>0.5?c:a;run.lane=q.l;run.y=c?a.y+(c.y-a.y)*k:Math.max(0,run.y-6*dt);run.board=q.b?1:0;run.slide=q.s&&!p.dead?0.3:0;}
- run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);
+ run.x+=(run.lane*LANE-run.x)*Math.min(1,dt*14);turnUpd(run,run.lane,dt);
  run.sk=(run.sk||0)+((run.slide>0?1:0)-(run.sk||0))*Math.min(1,dt*20);if(run.sk<0.01)run.sk=0;
  for(const o of run.objs){o.z-=dz;if(Math.abs(o.z)<=0.6&&Math.abs(o.lane*LANE-run.x)<0.8&&(o.type==='coin'||o.type==='gift'||(run.board&&(o.type==='car'||(o.type==='barrier'&&run.y<0.8)||(o.type==='beam'&&run.slide<=0)))))o.dead=true;}
  run.objs=run.objs.filter(onRoad);
@@ -1976,13 +2011,13 @@ function specMove(k){const l=specL();if(!l.length)return;const i=l.indexOf(SP&&S
 $('spA').onclick=()=>specMove(-1);$('spB').onclick=()=>specMove(1);$('spX').onclick=specEnd;
 $('bSpec').onclick=()=>{const l=specL().sort((a,b)=>b.dist-a.dist);if(l.length)specGo(l[0]);};
 function updateBots(dt){
- if(room.online){let alive=0;for(const b of room.players){if(b.me||b.dead)continue;b.dist+=run.speed*0.5*dt;if(b.td!=null&&b.dist>b.td+run.speed*0.6)b.dist=b.td+run.speed*0.6;b.x+=(b.lane*LANE-b.x)*Math.min(1,dt*10);alive++;}if(state==='play'&&alive===0&&!run.lastAlone&&room.players.length>1){run.lastAlone=true;showBanner('¡Eres el último en pie!');}run.lbT-=dt;if(run.lbT<=0){run.lbT=0.25;renderLB();}return;}
+ if(room.online){let alive=0;for(const b of room.players){if(b.me||b.dead)continue;b.dist+=run.speed*0.5*dt;if(b.td!=null&&b.dist>b.td+run.speed*0.6)b.dist=b.td+run.speed*0.6;b.x+=(b.lane*LANE-b.x)*Math.min(1,dt*10);turnUpd(b,b.lane,dt);alive++;}if(state==='play'&&alive===0&&!run.lastAlone&&room.players.length>1){run.lastAlone=true;showBanner('¡Eres el último en pie!');}run.lbT-=dt;if(run.lbT<=0){run.lbT=0.25;renderLB();}return;}
  let alive=0;
  for(const b of room.players){if(b.me||b.dead)continue;
   b.v+=(Math.random()-.5)*dt*0.05;b.v=Math.max(-0.04,Math.min(0.04,b.v));
   b.dist+=run.speed*0.5*dt*(1+b.v);
   b.lt-=dt;if(b.lt<=0){b.lane=Math.max(-LMAX,Math.min(LMAX,b.lane+(rnd(3)-1)));b.lt=0.8+Math.random()*2;if(Math.random()<0.3)b.vy=11;}
-  b.x+=(b.lane*LANE-b.x)*Math.min(1,dt*10);
+  b.x+=(b.lane*LANE-b.x)*Math.min(1,dt*10);turnUpd(b,b.lane,dt);
   if(b.y>0||b.vy>0){b.vy-=32*dt;b.y+=b.vy*dt;if(b.y<=0){b.y=0;b.vy=0}}
   if(b.dist>=b.death){b.dead=true;showBanner(b.name+' quedó fuera');}else alive++;
  }
@@ -2174,7 +2209,7 @@ function drawSpr(px,py,s,ph,air,L){if(!init3D())return false;const id=L._sid||(O
 function drawGhost(b,z){
  const[gx,gy,s]=P(b.x,0,z),[px,py]=P(b.x,b.y,z);
  ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(gx,gy,0.4*s,0.1*s,0,0,7);ctx.fill();
- ctx.save();ctx.globalAlpha=room&&room.online?0.9:0.45;if((GFX.q===2&&room.players.length<=4)||!drawSpr(px,py,s,run.u*0.9+(b.ph||0),b.y>0,b.look))drawPerson(ctx,px,py,s,run.u*0.9+(b.ph||0),b.y>0,false,b.look,false);ctx.restore();
+ ctx.save();if(b.tl){ctx.translate(px,py);ctx.rotate(b.tl*0.17);ctx.translate(-px,-py);}ctx.globalAlpha=room&&room.online?0.9:0.45;if((GFX.q===2&&room.players.length<=4)||!drawSpr(px,py,s,run.u*0.9+(b.ph||0),b.y>0,b.look))drawPerson(ctx,px,py,s,run.u*0.9+(b.ph||0),b.y>0,false,b.look,false);ctx.restore();
  ctx.font=`800 ${Math.max(10,Math.min(16,0.22*s))}px Barlow,sans-serif`;ctx.textAlign='center';
  const t=b.name+(b.founder?' ★':''),tw=ctx.measureText(t).width;rr(px-tw/2-5,py-2.15*s-14,tw+10,18,6,'rgba(0,0,0,.55)');
  ctx.fillStyle=b.founder?'#ffd54a':'#fff';ctx.fillText(t,px,py-2.15*s);
@@ -2189,12 +2224,13 @@ function updTrail(dt,dz){const tr=myLook().trail;if(tr==='t_none'){run.trail.len
 function drawTrail(k){for(const p of run.trail){if(p.k!==k)continue;const[x,y,s]=P(p.x,p.y,p.z);ctx.globalAlpha=p.l/p.m;ctx.fillStyle=p.c;ctx.beginPath();if(k==='g')ctx.ellipse(x,y,p.r*s,p.r*s*0.35,0,0,7);else ctx.arc(x,y,p.r*s,0,7);ctx.fill();}ctx.globalAlpha=1;}
 function drawPlayer(){
  const[gx,gy,s]=P(run.x,0,0),[px,py]=P(run.x,run.y,0);
- ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(gx,gy,0.45*s*(1-Math.min(run.y,1.6)*0.25),0.12*s,0,0,7);ctx.fill();
+ ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(gx+(run.tl||0)*0.13*s,gy,0.45*s*(1-Math.min(run.y,1.6)*0.25),0.12*s,0,0,7);ctx.fill();
  if(run.sk>0.3&&run.y===0&&run.board<=0){ctx.fillStyle='#d9d4c8';for(let i=0;i<6;i++){const q=(run.u*0.35+i*0.17)%1,sd=i%2?1:-1;ctx.globalAlpha=(1-q)*0.4*run.sk;ctx.beginPath();ctx.arc(px+sd*(0.15+q*0.5)*s,py+0.04*s-q*0.12*s,(0.05+q*0.1)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo de la barrida
  const lt=run.ld||0,lk=lt?(lt<0.07?lt/0.07:1-Math.pow((lt-0.07)/0.25,1.5)):0;
  if(lt){const q=lt/0.32;ctx.fillStyle='#d9d4c8';for(let i=0;i<8;i++){const sd=i%2?1:-1,o=(i>>1)*0.12;ctx.globalAlpha=(1-q)*0.5;ctx.beginPath();ctx.arc(px+sd*(0.15+o+q*0.55)*s,py+0.03*s-q*(0.04+o*0.25)*s,(0.04+q*0.09)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo al caer
+ if(run.tf&&Math.abs(run.tf)>0.3&&run.y===0&&run.board<=0&&!(run.sk>0.3)){const sd=-Math.sign(run.tf),a=Math.min(1,(Math.abs(run.tf)-0.3)*1.6);ctx.fillStyle='#d9d4c8';for(let i=0;i<7;i++){const q=(run.u*0.24+i*0.143)%1;ctx.globalAlpha=(1-q)*(1-q)*0.55*a;ctx.beginPath();ctx.arc(px+sd*(0.3+q*0.6+(i%3)*0.05)*s,py+0.03*s-q*(0.08+(i%3)*0.07)*s,(0.03+q*0.1)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo del pie que empuja
  if(run.safe>0)ctx.globalAlpha=Math.floor(run.safe*10)%2?0.35:0.9;
- drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.y>0||(run.board>0&&!run.b2)?0:run.sk||0,run.look||myLook(),run.board>0,run.fl||0,Math.max(0,lk)*(run.board>0?0.5:1));ctx.globalAlpha=1;
+ drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.y>0||(run.board>0&&!run.b2)?0:run.sk||0,run.look||myLook(),run.board>0,run.fl||0,Math.max(0,lk)*(run.board>0?0.5:1),turnOf(run));ctx.globalAlpha=1;
  if(run.board>0){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.lineCap='round';for(let i=0;i<4;i++){const yy=py-(0.25+i*0.35)*s,xo=(0.42+((run.u*2+i*0.37)%1)*0.18)*s;for(const sx of[-1,1]){ctx.beginPath();ctx.moveTo(px+sx*xo,yy);ctx.lineTo(px+sx*xo,yy+0.22*s);ctx.stroke();}}}
 }
 function draw(){
@@ -3777,8 +3813,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=178;
+window.DD_VER=181;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=178" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=181" onerror="ddSinNube()"></script>
 </body></html>
