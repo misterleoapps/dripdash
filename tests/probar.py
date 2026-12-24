@@ -465,6 +465,14 @@ def juego():
             sys.path.insert(0, str(REPO / "tests"))
             from guardado import probar_guardado
             probar_guardado(b, fb, ok)
+            from presencia import probar_presencia
+            probar_presencia(b, fb, ok)
+
+        # --- lista de amigos: el botón INVITAR cambia de color cuando cambia el estado (desde la v190)
+        c, g = abrir(partida())
+        v = g.evaluate("""()=>{const l=document.getElementById('frLists'),F=e=>{window.DDPR={'111222333':e};DDPrPaint();const b=l.querySelector('button');return b.classList.contains('alt')+l.querySelector('small').textContent+!!b.style.background};
+            l.innerHTML='<small data-pr="111222333"></small><button class="b" data-a="inv" data-u="111222333"></button>';return [F('on'),F('off'),F('race')]}""")
+        ok("El botón INVITAR se apaga al desconectarse y se enciende al volver", v == ["false🟢 En líneatrue", "true⚫ Desconectadofalse", "false🟡 En carreratrue"], v); c.close()
 
         # --- números cortos en el menú (desde la v177)
         if "function kNum" in (ROOT / "index.html").read_text(encoding="utf-8"):
