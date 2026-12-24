@@ -2378,6 +2378,7 @@ async function openInflForm() {
   const sv = window.DDG ? window.DDG.save : {};
   card.innerHTML = `<h2 style="color:#ffd54a">🎬 SER INFLUENCER</h2>
     <p style="margin:0;color:#c3c7d1;font-size:13px">El equipo de Drip Dash revisa cada solicitud. Tu cuenta debe ser pública y tener videos de juegos. Solo se acepta una solicitud por jugador.</p>
+    <div class="ev" id="ifReq" style="flex-direction:column;align-items:flex-start;gap:2px;border:1px solid rgba(255,214,74,.55)"><b style="color:#ffd54a">📅 Requisito para aplicar</b><small>Haber subido contenido de Drip Dash durante los últimos 2 meses, hasta la fecha de tu solicitud, en la misma red social con la que aplicas.</small></div>
     <div class="ev" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:#ffd54a">Lo que reciben los influencers oficiales</b><small>V dorada de verificado · 💎 Gemas Rojas · 🦹 Los trajes nuevos antes que todos · 🌟 Banner e imagen Estrella</small></div>
     <label>¿En qué red publicas?</label>
     <div class="row" id="ifP">${Object.entries(INFL_PLAT).map(([k, t]) => `<button class="btn" data-p="${k}" style="font-size:13px;min-height:44px">${t}</button>`).join("")}</div>
