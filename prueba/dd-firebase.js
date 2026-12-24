@@ -417,7 +417,7 @@ async function pushProfile(raw) {
   const prof = {
     pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "",
     pic: sv.pic || "char", ban: sv.banner || "neon", founder: sv.founder || 0,
-    verified: !!sv.influencer, cr: !!window.DD_ADMIN, look: sv.look || null,
+    verified: !!sv.influencer, mod: !!sv.mod, cr: !!window.DD_ADMIN, look: sv.look || null,
     hide: (sv.hideTags || []).slice(0, 30).map(String), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null   // insignias que el jugador eligió ocultar
   };
   const key = JSON.stringify(prof);
@@ -690,6 +690,7 @@ async function enforceFlags(uid) {
   const fix = (k, v) => { if (sv[k] !== v) { sv[k] = v; fixed = true; } };
   if (sv.creator) fix("creator", false);
   if (sv.influencer && !grant.influencer) fix("influencer", false);
+  if (sv.mod && !grant.mod) fix("mod", false);
   if (sv.tester && !grant.tester) fix("tester", false);
   const okFounder = grant.founder || (setup.founderNo > 0 ? setup.founderNo : 0);
   if (sv.founder && sv.founder !== okFounder) fix("founder", okFounder);
@@ -697,6 +698,8 @@ async function enforceFlags(uid) {
   if (sv.pioMonths && sv.pioMonths !== okPio) fix("pioMonths", okPio);
   if (["ml", "estrella", "viral"].includes(sv.banner) && !grant.influencer) fix("banner", "neon");
   if (["ml", "estrella", "viral"].includes(sv.pic) && !grant.influencer) fix("pic", "char");
+  if (sv.banner === "ley" && !grant.mod) fix("banner", "neon");
+  if (sv.pic === "ley" && !grant.mod) fix("pic", "char");
   if (BAD_NAME.test(sv.name || "")) fix("name", "Jugador" + Math.floor(100 + Math.random() * 900));
   if (fixed) { G.persist(); try { G.updDots(); } catch (e) {} }
 }
@@ -748,10 +751,10 @@ let scoreBusy = null, scoreTimer = 0, scoreTries = 0;
 function lbFields(sv) {
   return { name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
     f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
-    pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, v: !!sv.influencer, updatedAt: serverTimestamp() };
+    pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, v: !!sv.influencer, md: !!sv.mod, updatedAt: serverTimestamp() };
 }
 // Lo que se ve junto al puntaje (nombre, V dorada de influencer, ★ de Fundador, país)
-const lbTag = x => JSON.stringify([x.name || "", !!x.v, x.f | 0, x.reg || ""]);
+const lbTag = x => JSON.stringify([x.name || "", !!x.v, x.f | 0, x.reg || "", ...(x.md ? [1] : [])]);
 // Si eso cambió después de tu récord (p. ej. te aprobaron como influencer), se actualiza sin esperar a que lo superes
 async function lbRefreshTag(uid, st) {
   if (window.DD_ADMIN || !st || st.uid !== uid || !(st.score > 0) || !st.runAt) return;
@@ -834,7 +837,7 @@ async function loadYear(y) {
   if (!curUid) return;
   const O = window.DDYR;
   if (O && O.y === y && !O.err && Date.now() - yearAt < 120000) return;
-  const use = list => { window.DDYR = { y, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({ n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v })) }; yearAt = Date.now(); };
+  const use = list => { window.DDYR = { y, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({ n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v, md: !!x.md })) }; yearAt = Date.now(); };
   let old = null;
   try {
     const t = await waitMax(getDoc(doc(db, "rankTop", "Y" + y)), 6000);
@@ -861,7 +864,7 @@ async function loadRank() {
   if (R && R.w === w.id && !R.err && Date.now() - rankAt.t < 120000) return;
   const useList = list => {
     window.DDRANK = { w: w.id, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({
-      n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v })) };
+      n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v, md: !!x.md })) };
     rankAt = { w: w.id, t: Date.now() };
   };
   const errs = []; let old = null;
@@ -882,7 +885,7 @@ async function loadRank() {
   try {
     const q = await waitMax(getDocs(query(collection(db, "leaderboard", w.id, "scores"), orderBy("score", "desc"), limit(200))), 9000);
     if (q.empty && q.metadata && q.metadata.fromCache) throw new Error("sin conexión");   // sin red, Firebase devuelve una lista vacía sin avisar
-    useList(q.docs.map(d => { const x = d.data(); return { id: d.id, n: x.name, s: x.score, f: x.f, reg: x.reg, u: x.pid, cr: x.cr, v: x.v }; })); return;
+    useList(q.docs.map(d => { const x = d.data(); return { id: d.id, n: x.name, s: x.score, f: x.f, reg: x.reg, u: x.pid, cr: x.cr, v: x.v, md: x.md }; })); return;
   } catch (e) { bad("C", e); }
   if (old) { useList(old); return; }                   // mejor una lista de hace rato que ninguna
   if (R && R.w === w.id && R.list.length) return;      // conserva la última lista buena
@@ -916,7 +919,7 @@ const MAX_FRIENDS = 100;
 window.DDP = window.DDP || {};                         // jugadores reales encontrados, por ID de 9 dígitos
 function toPlayer(fuid, x) {
   return { uid: String(x.pid), fuid, name: String(x.name || "Jugador"), xp: x.xp | 0, region: x.region || "",
-    pic: x.pic || "char", ban: x.ban || "neon", founder: x.founder | 0, verified: !!x.verified,
+    pic: x.pic || "char", ban: x.ban || "neon", founder: x.founder | 0, verified: !!x.verified, mod: !!x.mod,
     creator: !!x.cr || fuid === CREATOR_UID, look: x.look || null,
     hide: Array.isArray(x.hide) ? x.hide.map(String) : [], rkb: Number.isInteger(x.rkb) ? x.rkb : null };
 }
@@ -1138,10 +1141,10 @@ function verProf(fuid) {
   if (fuid in VPROF) return VPROF[fuid];
   VPROF[fuid] = null;
   loadProfile(fuid).then(p => {
-    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, cr: !!p.creator } : { founder: 0, verified: false, cr: false };
+    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, mod: !!p.mod, cr: !!p.creator } : { founder: 0, verified: false, mod: false, cr: false };
     if (SQ.data && SQ.data.members && SQ.data.members[fuid]) { try { onSquad(SQ.data); } catch (e) {} }
     const D = window.DDR, rp = D && D.room && D.room.players && D.room.players.find(q => q.fuid === fuid);
-    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; try { D.renderSlots(); } catch (e) {} }
+    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; rp.mod = VPROF[fuid].mod; try { D.renderSlots(); } catch (e) {} }
   });
   return null;
 }
@@ -1161,9 +1164,9 @@ function onRoom(data) {
     const lk = JSON.stringify(x.look || {});             // misma ropa → mismo objeto: así no se vuelve a dibujar en 3D con cada dato en vivo
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
-      tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified),
+      tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
       xp: x.xp | 0, me: fuid === curUid });
-    if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
+    if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
   room.host = data.host;
@@ -1598,9 +1601,9 @@ function onSquad(d) {
   const others = list.filter(([f]) => f !== curUid).map(([fuid, x]) => {
     const vp = verProf(fuid), pid = String(x.pid || "");
     const o = { fuid, pid, name: String(x.name || "Jugador").slice(0, 20), look: x.look || {}, xp: x.xp | 0, tester: !!x.tester,
-      founder: vp ? vp.founder : 0, verified: !!(vp && vp.verified), creator: fuid === CREATOR_UID || !!(vp && vp.cr), hide: Array.isArray(x.hide) ? x.hide : [],
+      founder: vp ? vp.founder : 0, verified: !!(vp && vp.verified), mod: !!(vp && vp.mod), creator: fuid === CREATOR_UID || !!(vp && vp.cr), hide: Array.isArray(x.hide) ? x.hide : [],
       lead: fuid === d.leader, au: x.au || null };
-    if (pid && !window.DDP[pid]) window.DDP[pid] = { uid: pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, creator: o.creator, look: o.look };
+    if (pid && !window.DDP[pid]) window.DDP[pid] = { uid: pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
   window.DDSQV = { others, lead: d.leader === curUid };
@@ -2086,6 +2089,11 @@ async function openEvAdmin() {
     <div id="inflList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ffd54a">✔ Influencers verificados</b><small style="color:#9aa0ad;text-align:left;width:100%">Al quitar la verificación se le borra la V dorada, la insignia de Creador de Contenido y los banners e imágenes Estrella y Viral la próxima vez que abra el juego. Después puede volver a solicitarla.</small>
     <div id="inflOk" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
+    <b style="width:100%;text-align:left;margin-top:10px;color:#8b97ff">🔨 Moderadores</b><small style="color:#9aa0ad;text-align:left;width:100%">Le da la insignia del mazo después de su nombre, el banner y la imagen La Ley. Solo es la insignia: no le da ningún permiso ni panel.</small>
+    <label style="width:100%;text-align:left">ID del jugador (9 dígitos)</label><input id="mdId" type="text" inputmode="numeric" maxlength="9" placeholder="123456789">
+    <div class="row"><button class="btn" id="mdGo" style="background:#4b5cff;color:#fff">🔨 HACER MODERADOR</button></div>
+    <p id="mdMsg" style="margin:0;font-weight:800;text-align:left;width:100%"></p>
+    <div id="mdList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <b style="width:100%;text-align:left;margin-top:10px;color:#ff6b81">🚩 Reportes de jugadores</b><div id="repList" style="width:100%;display:flex;flex-direction:column;gap:6px"><small style="color:#9aa0ad">Cargando…</small></div>
     <button class="btn" id="evXBot" style="width:100%;flex:none;margin-top:12px;background:#2a2d3a;color:#fff">✕ SALIR DEL PANEL</button>`;
   evPop.classList.remove("hide");
@@ -2094,7 +2102,7 @@ async function openEvAdmin() {
   card.querySelector("#evX").onclick = closeEv; card.querySelector("#evXTop").onclick = closeEv; card.querySelector("#evXBot").onclick = closeEv;
   card.querySelector("#rkVer").onclick = () => rankPrizeCall("ver", card);
   card.querySelector("#rkTest").onclick = () => rankPrizeCall("prueba", card);
-  listReports(card); listBugs(card); listInflApps(card); listInfluencers(card); setupNewsAdmin(card);
+  listReports(card); listBugs(card); listInflApps(card); listInfluencers(card); setupMods(card); setupNewsAdmin(card);
   card.querySelector("#bkGo").onclick = () => listBackups(card);
   card.querySelector("#rsGo").onclick = async () => {
     const b = card.querySelector("#rsGo"), m = card.querySelector("#rsMsg");
@@ -2516,6 +2524,48 @@ async function listInfluencers(card) {
       listInfluencers(card);
     });
   } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}).</small>`; }
+}
+// Panel del Creador: dar y quitar la insignia de moderador (solo la insignia y el set La Ley; no da permisos)
+function setupMods(card) {
+  const box = card.querySelector("#mdList"), inp = card.querySelector("#mdId"), go = card.querySelector("#mdGo"), msg = card.querySelector("#mdMsg"); if (!box) return;
+  const say = (t, c) => { msg.style.color = c; msg.textContent = t; };
+  let found = null; const reset = () => { found = null; go.textContent = "🔨 HACER MODERADOR"; };
+  inp.oninput = () => { reset(); say("", "#fff"); };
+  const list = async () => {
+    try {
+      const q = await getDocs(query(collection(db, "grants"), where("mod", "==", true), limit(50)));
+      const L = await Promise.all(q.docs.map(async d => { let p = {}; try { const pr = await getDoc(doc(db, "profiles", d.id)); if (pr.exists()) p = pr.data(); } catch (e) {} return { uid: d.id, name: p.name || "Jugador", pid: p.pid || "" }; }));
+      box.innerHTML = L.length ? L.map((a, i) => `<div class="ev"><span style="flex:1;text-align:left"><b>${evEsc(a.name)}</b> <span class="vchk mod"></span><br><small>ID ${evEsc(a.pid || "—")}</small></span><button data-md="${i}" style="flex:none;background:#7a1020;color:#fff">Quitar</button></div>`).join("")
+        : `<small style="color:#9aa0ad">Todavía no hay moderadores.</small>`;
+      box.querySelectorAll("[data-md]").forEach(b => b.onclick = async () => {
+        if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; }
+        b.disabled = true; b.textContent = "⏳";
+        try { await setDoc(doc(db, "grants", L[+b.dataset.md].uid), { mod: false }, { merge: true }); } catch (e) { b.disabled = false; b.textContent = "❌ " + (e.code || "error"); return; }
+        list();
+      });
+    } catch (e) { box.innerHTML = `<small style="color:#ff6b81">No se pudieron cargar (${evEsc(e.code || "error")}).</small>`; }
+  };
+  go.onclick = async () => {
+    const pid = inp.value.replace(/\D/g, ""); if (pid.length !== 9) return say("Escribe los 9 dígitos del ID.", "#ff6b81");
+    go.disabled = true;
+    try {
+      if (!found) {   // primero enseña quién es; al segundo toque lo confirma
+        const p = await getDoc(doc(db, "pids", pid)); if (!p.exists()) throw new Error("Ningún jugador tiene ese ID.");
+        const f = await loadProfile(p.data().uid); if (!f) throw new Error("No se encontró el perfil de ese ID.");
+        found = { uid: p.data().uid, name: f.name }; go.textContent = "✅ SÍ, HACER MODERADOR A " + f.name.toUpperCase(); say("¿Es " + f.name + "? Toca otra vez para confirmar.", "#ffd54a");
+      } else {
+        const was = await getDoc(doc(db, "grants", found.uid));
+        if (was.exists() && was.data().mod) throw new Error(found.name + " ya es moderador.");
+        await setDoc(doc(db, "grants", found.uid), { mod: true }, { merge: true });
+        await addDoc(collection(db, "mail", found.uid, "items"), { from: "Equipo Drip Dash", title: "🔨 ¡Eres moderador de Drip Dash!",
+          body: "Gracias por ayudar a que Drip Dash crezca. Reclama aquí tu insignia de moderador: aparece después de tu nombre y desbloquea el banner y la imagen de perfil La Ley, exclusivos de los moderadores.",
+          rewards: [{ t: "flag", k: "mod" }], createdAt: serverTimestamp(), by: curUid });
+        say("✓ " + found.name + " ya es moderador. Le llegó su insignia al buzón.", "#39ff88"); reset(); inp.value = ""; list();
+      }
+    } catch (e) { say("❌ " + (e.message || e.code || "error"), "#ff6b81"); reset(); }
+    go.disabled = false;
+  };
+  list();
 }
 // Panel del Creador: publicar y quitar anuncios
 function setupNewsAdmin(card) {
