@@ -277,6 +277,16 @@ def juego():
                     r = g.evaluate("""([su,sx])=>{const L=Object.assign(DDX.myLook(),DDX.suitLook(DDX.SUITS.find(s=>s.id===su)),{g:sx});const c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d');
                         const R=DDX.init3D();DDX.drawFront(x,80,210,100,L,0,{idle:1});const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;return [!!DDX.init3D(),n,R&&R.r.info.render.triangles]}""", [su, sexo])
                     ok(f"Traje {su} ({sexo}) se dibuja en 3D", r[0] and r[1] > 2500 and r[2] < 80000, r)
+            # --- Colección Hip Hop (desde la v182)
+            if "function hipSuit" in (ROOT / "index.html").read_text(encoding="utf-8"):
+                for su in ("og23", "bboy", "camo", "sdrip"):
+                    for sexo in ("m", "f"):
+                        r = g.evaluate("""([su,sx])=>{const S=DDX.SUITS.find(s=>s.id===su),L=Object.assign(DDX.myLook(),DDX.suitLook(S),{g:sx}),c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d'),R=DDX.init3D(),o=[];
+                            for(const p of [{idle:1},{sw:.9},{air:true,fall:.6},{slide:1,sw:0},{board:1,sw:0},{emote:'e_hiphop',t:.3}]){x.clearRect(0,0,160,220);DDX.drawFront(x,80,210,100,L,0,p);const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;o.push(n)}
+                            return [!!DDX.init3D(),Math.min(...o),R&&R.r.info.render.triangles,S.items.every(i=>DDX.byId(i)&&DDX.IDESC[i])]}""", [su, sexo])
+                        ok(f"Traje {su} ({sexo}) se dibuja quieto, corriendo, saltando, en barrida, patineta y emote", r[0] and r[1] > 1500 and r[2] < 80000 and r[3], r)
+                g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
+                ok("La Colección Hip Hop sale como PRÓXIMAMENTE en la tienda", g.evaluate("[...document.querySelectorAll('#shConj>div')].slice(0,4).every(d=>/PRÓXIMAMENTE/.test(d.textContent)&&!d.querySelector('[data-cb]'))"))
             g.evaluate("()=>{openWard();document.getElementById('bLab').click();document.querySelector('#labTabs [data-t=suit]').click();document.querySelector('#labItems [data-u=\"1\"]').click()}")
             g.evaluate("document.getElementById('bLabRun').click()"); g.evaluate(LIMPIA); time.sleep(.8)
             ok("El Creador corre con el traje sin que cambie su ropa", g.evaluate("DDR.state==='play'&&DDR.run.look.shirt==='s_carm'&&DDG.save.look.shirt==='s_blanca'&&!DDG.save.owned.includes('s_carm')"))
