@@ -1134,7 +1134,7 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
   if(tw){const l=p.turn.l*tw,f=p.turn.f*tw,h=p.turn.h*tw,r=p.turn.a*tw,g1=p.board?0.3:p.air?0.5:1,w=1-fl,ad=(v,x,z)=>{v.x+=x;v.z+=z};
    m.rotation.z+=l*0.215;m.rotation.y-=l*0.26+f*0.12;if(U.head){U.head.rotation.z-=l*0.17;U.head.rotation.y-=h*0.4-l*0.1;U.head.rotation.x+=Math.abs(l)*0.06;}
    {const a=Math.min(1,Math.abs(f))*g1,q=f>0?1:0,o=1-q,s=q?1:-1; // q = pie que empuja, o = pie que da el paso hacia el nuevo carril
-    U.legs[q].rotation.x*=1-0.5*a;U.knees[q].rotation.x=U.knees[q].rotation.x*(1-0.7*a)+0.1*a;ad(U.legs[q].rotation,0.12*a,s*0.36*a);U.feet[q].rotation.z-=s*0.3*a;
+    U.legs[q].rotation.x*=1-0.5*a;U.knees[q].rotation.x=U.knees[q].rotation.x*(1-0.7*a)+0.1*a;ad(U.legs[q].rotation,0.12*a,s*0.36*a);U.feet[q].rotation.z-=s*0.1*a;
     ad(U.legs[o].rotation,-0.46*a,s*0.16*a);ad(U.knees[o].rotation,0.62*a,0);U.feet[o].rotation.x-=0.12*a;
     if(!p.air&&!p.board)m.position.y-=0.05*a;}
    {const a=Math.min(1,Math.abs(r))*w,q=r>0?1:0,o=1-q,s=q?1:-1; // brazos: el de afuera se abre y el de adentro se recoge
