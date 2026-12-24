@@ -433,6 +433,16 @@ def juego():
             ok("Al cambiar de carril se inclina hacia ese lado y se endereza", v[0] == 0 and v[1] > .5 and v[2] == 0 and v[3] and v[4] < -.5 and v[5] < -.5 and v[6] == 0, v)
             ok("Cambio de carril sin errores", not g.errs, g.errs); c.close()
 
+        # --- postura de patinador (desde la v181)
+        if "function skatePose" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida())
+            v = g.evaluate("""()=>{const x=document.createElement('canvas').getContext('2d'),o=[];for(const sx of ['m','f'])for(const id of ['','carm','festivo','fugi'])for(const [air,sl,l] of [[0,0,0],[0,0,1],[0,0,-1],[1,0,0],[0,1,0]]){
+                const su=DDX.SUITS.find(s=>s.id===id),L=Object.assign(DDX.myLook(),su?DDX.suitLook(su):{},{g:sx});drawPerson(x,80,210,100,0,!!air,sl,L,true,0,0,l&&{l,f:l,a:l,h:l});
+                const U=model3D(L).userData,[a,b]=U.feet.map(f=>f.getWorldPosition(new THREE.Vector3())),y=U.knees[1].getWorldPosition(new THREE.Vector3()).y;
+                if(!(a.z-b.z>.3&&Math.abs(a.x)<.16&&Math.abs(b.x)<.16&&Math.abs(a.y)<.08&&y>.15&&y<.75))o.push([sx,id,air,sl,l,a.toArray(),b.toArray(),y])}return o}""")
+            ok("En la patineta: un pie adelante y otro atrás, los dos sobre la tabla", v == [], v)
+            ok("Postura de patinador sin errores", not g.errs, g.errs); c.close()
+
         # --- guardado en la nube: pestañas, dos celulares y cortes de internet (desde la v178)
         fb = (ROOT / "dd-firebase.js").read_text(encoding="utf-8")
         if "function pushOnce" in fb:
