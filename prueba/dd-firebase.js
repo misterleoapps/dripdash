@@ -45,7 +45,6 @@ css.textContent = `
 #ddErr{color:#ff6b81;font-weight:700;min-height:20px;max-width:320px}
 #ddLogin.hide{display:none}
 #ddLogin.wait #ddGo,#ddLogin.wait p{visibility:hidden}
-#ddLogin h1{animation:none}
 #ddLogin.wait h1{animation:ddp 1s ease-in-out infinite alternate}
 @keyframes ddp{from{opacity:.55}to{opacity:1}}
 `;
