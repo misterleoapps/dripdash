@@ -285,8 +285,11 @@ def juego():
                             for(const p of [{idle:1},{sw:.9},{air:true,fall:.6},{slide:1,sw:0},{board:1,sw:0},{emote:'e_hiphop',t:.3}]){x.clearRect(0,0,160,220);DDX.drawFront(x,80,210,100,L,0,p);const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;o.push(n)}
                             return [!!DDX.init3D(),Math.min(...o),R&&R.r.info.render.triangles,S.items.every(i=>DDX.byId(i)&&DDX.IDESC[i])]}""", [su, sexo])
                         ok(f"Traje {su} ({sexo}) se dibuja quieto, corriendo, saltando, en barrida, patineta y emote", r[0] and r[1] > 1500 and r[2] < 80000 and r[3], r)
+                g.evaluate("()=>{document.getElementById('bPass').click();document.querySelector('#psTabs [data-s=\"1\"]').click()}"); time.sleep(.3)
+                ok("OG 23 es la última recompensa del Pase Élite T2", g.evaluate("()=>{const r=[...document.querySelectorAll('#psList .prow')].pop();return /OG 23/.test(r.querySelector('.el').textContent)&&!r.querySelector('button')&&/OG 23/.test(document.getElementById('psHero').textContent)}"))
+                ok("El traje del pase entrega sus 4 piezas", g.evaluate("()=>{const a=DDG.save.owned.slice();DDX.rwGive(['s','og23']);const r=['s','p','z','m'].every(k=>DDG.save.owned.includes(k+'_og23'))&&DDG.save.owned.length===a.length+4;DDG.save.owned=a;return r}"))
                 g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
-                ok("La Colección Hip Hop sale como PRÓXIMAMENTE en la tienda", g.evaluate("[...document.querySelectorAll('#shConj>div')].slice(0,4).every(d=>/PRÓXIMAMENTE/.test(d.textContent)&&!d.querySelector('[data-cb]'))"))
+                ok("La Colección Hip Hop sale como PRÓXIMAMENTE en la tienda", g.evaluate("[...document.querySelectorAll('#shConj>div')].slice(0,3).every(d=>/B-Boy|Camo|Street/.test(d.textContent)&&/PRÓXIMAMENTE/.test(d.textContent)&&!d.querySelector('[data-cb]'))"))
             g.evaluate("()=>{openWard();document.getElementById('bLab').click();document.querySelector('#labTabs [data-t=suit]').click();document.querySelector('#labItems [data-u=\"1\"]').click()}")
             g.evaluate("document.getElementById('bLabRun').click()"); g.evaluate(LIMPIA); time.sleep(.8)
             ok("El Creador corre con el traje sin que cambie su ropa", g.evaluate("DDR.state==='play'&&DDR.run.look.shirt==='s_carm'&&DDG.save.look.shirt==='s_blanca'&&!DDG.save.owned.includes('s_carm')"))
