@@ -40,9 +40,13 @@ for (const m of src.matchAll(/BANS\.push\(\{id:'([a-z0-9_]+)'[^;]*?g:(\d+)/g)) o
 for (const p of PICS) if (p.g > 0) out.pics[p.id] = p.g;
 for (const s of EXC) out.exc[s.id] = s.set;
 for (const s of SUITS) out.suits[s.id] = s.items;
+// Trajes de la tienda cuyas piezas se agregan aparte (ITEMS[k].push): precio por pieza y candado
+const extra = CONJ.flatMap(c => c.items).filter(id => !(id in out.pieces));
+for (const id of extra) { const m = src.match(new RegExp("\\{id:'" + id + "',n:'[^']*',g:(\\d+)")); if (!m) throw new Error("sin precio: " + id); out.pieces[id] = +m[1]; }
 // Lo que se protege: todo lo que se compra con gemas, lo de invitar amigos y los trajes de eventos
 const EV_LOCAL = ["h_santa", "s_sweater"];  // se ganan en el evento de Navidad del juego
 for (const it of all) if (it.p === -8 || it.p === -9 || (it.p === -7 && !EV_LOCAL.includes(it.id))) out.protect.items.push(it.id);
+out.protect.items.push(...extra);
 for (const s of SUITS) if (s.gift) out.protect.items.push(...s.items);   // trajes de regalo: solo llegan por el buzón del servidor
 const invB = INV.flatMap(t => t.r).filter(r => r.t === "ban").map(r => r.id), invP = INV.flatMap(t => t.r).filter(r => r.t === "pic").map(r => r.id);
 out.protect.bans = [...new Set(Object.keys(out.bans).concat(Object.keys(out.exc), invB))];

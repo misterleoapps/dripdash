@@ -63,6 +63,9 @@ def archivos():
     if falta:
         print(f"⚠️  Aviso: precios.json no conoce estos trajes: {falta} (correr node tools/precios.mjs)")
 
+    sin = [i for c in b["conj"].values() for i in c["items"] if i not in b["protect"]["items"] or not b["pieces"].get(i)]
+    ok("Las piezas de los trajes de la tienda tienen precio y candado", not sin, sin)
+
     tracked = subprocess.run(["git", "ls-files"], cwd=REPO, text=True, capture_output=True).stdout.split("\n")
     malos = [f for f in tracked if re.search(r"\.(jks|keystore|pem|p12)$|(^|/)\.env", f)]
     clave = "-----BEGIN " + "PRIVATE KEY-----"
