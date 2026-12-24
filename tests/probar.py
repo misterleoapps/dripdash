@@ -512,6 +512,23 @@ def juego():
         ok("En el perfil la V va pegada al nombre", 0 <= d < 30, d)
         c.close()
 
+        # --- mazo de los moderadores y set La Ley (desde la v185)
+        if "id:'ley'" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            usa = []
+            for md in (True, False):
+                c, g = abrir(partida(mod=md, influencer=md, banner="ley", pic="ley"))
+                n = g.evaluate("[...document.querySelectorAll('#mName .vchk')].map(e=>e.classList.contains('mod'))")
+                an = g.evaluate("(e=>e?getComputedStyle(e,'::after').animationDuration:'')(document.querySelector('#mName .vchk.mod'))")
+                g.evaluate("document.getElementById('bProf').click()"); time.sleep(.4)
+                usa.append([n, an, None, g.evaluate("document.querySelectorAll('#pVer .vchk.mod').length"), g.evaluate("(b=>b.bn.startsWith('url(')&&document.getElementById('pBan').style.getPropertyValue('--bn')===b.bn)(DDX.BANS.find(b=>b.id==='ley'))")])
+                if md and os.environ.get("DD_FOTO10"): g.screenshot(path=os.environ["DD_FOTO10"])
+                ok(f"Set La Ley sin errores ({'moderador' if md else 'jugador'})", not g.errs, g.errs); c.close()
+            ok("El mazo va después del nombre y de la V, con brillo cada 4 segundos", usa[0][0] == [False, True] and usa[0][1] == "4s" and usa[0][3] == 1, usa)
+            ok("El set La Ley solo lo pueden usar los moderadores", usa[0][4] is True and usa[1][0] == [] and usa[1][3] == 0 and usa[1][4] is False, usa)
+            c, g = abrir(partida(mail=[mail("m", "Moderador", [{"t": "flag", "k": "mod"}])]))
+            g.click("#bMail2"); time.sleep(.2); tx = g.inner_text("#mail"); g.click("#bClaimAll"); time.sleep(.3)
+            ok("La insignia de moderador llega por el buzón", "Insignia de Moderador" in tx and g.evaluate("DDG.save.mod") is True, tx[:200]); c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)

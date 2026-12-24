@@ -13,19 +13,22 @@ service cloud.firestore {
         || (exists(grantsOf(uid)) && get(grantsOf(uid)).data.get('founder', 0) == f)
         || get(/databases/$(database)/documents/users/$(uid)).data.setup.founderNo == f;
     }
-    // Nadie puede ponerse la corona de Creador, la ✔ de influencer ni un número de Fundador falso
+    // Nadie puede ponerse la corona de Creador, la ✔ de influencer, el mazo de moderador ni un número de Fundador falso
     function profFieldsOk(uid) {
       let d = request.resource.data;
       return d.get('cr', false) == false
         && (d.get('verified', false) == false || hasGrant(uid, 'influencer'))
+        && (d.get('mod', false) == false || hasGrant(uid, 'mod'))
         && founderOk(uid, d.get('founder', 0))
+        && ((d.get('pic', '') != 'ley' && d.get('ban', '') != 'ley') || hasGrant(uid, 'mod'))
         && d.get('pic', '') != 'ml' && d.get('ban', '') != 'ml'
         && ((!(d.get('pic', '') in ['estrella', 'viral']) && !(d.get('ban', '') in ['estrella', 'viral'])) || hasGrant(uid, 'influencer'));
     }
     function lbFieldsOk(uid) {
       let d = request.resource.data;
       return d.get('cr', false) == false && founderOk(uid, d.get('f', 0))
-        && (d.get('v', false) == false || hasGrant(uid, 'influencer'));
+        && (d.get('v', false) == false || hasGrant(uid, 'influencer'))
+        && (d.get('md', false) == false || hasGrant(uid, 'mod'));
     }
     function badName(n) { return n.lower().matches('.*(mister ?leo|misterleo|creador|drip ?dash|admin|moderador).*'); }
 

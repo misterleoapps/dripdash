@@ -18,7 +18,7 @@ const fetchM = async (u, o = {}) => {
 const X = new Function("fetch", "Date", src.replace(/async function googleToken\(env\) \{/, "async function googleToken(env) { return 't';") + "\nreturn {eco,yearTop,yearNow,enc,rankMem};")(fetchM, D2);
 let bad = 0; const ok = (n, c, d) => { console.log((c ? "✅ " : "❌ ") + n + (c ? "" : " " + JSON.stringify(d))); if (!c) bad++; };
 const prof = (id, n, x) => DB.set("profiles/" + id, Object.fromEntries(Object.entries({ name: n, pid: id + "1", region: "México", founder: 5, verified: false, cr: false, hide: [], ...x }).map(([k, v]) => [k, X.enc(v)])));
-prof("ana", "Ana"); prof("beto", "Beto", { hide: ["founder"] });
+prof("ana", "Ana", { mod: true }); prof("beto", "Beto", { hide: ["founder"] });
 DB.set("wallets/ana", { gems: X.enc(777), coins: X.enc(50), items: X.enc(["i:s_fugib"]), claims: X.enc(["m:x"]), elite: X.enc(["T1"]) });
 const run = (u, d) => X.eco({}, u, { op: "run", dist: d, got: 3, prize: 0 }, {});
 let r = await run("ana", 1000); ok("Suma la primera carrera y cuenta para 2027", r.yr.y === 2027 && r.yr.m === 1000, r.yr);
@@ -27,6 +27,7 @@ now += 60e3; r = await run("ana", 900); ok("Las carreras se van sumando", r.yr.m
 now += 1e3; r = await run("ana", 90000); ok("No acepta metros imposibles", r.yr.m === 1900 + 48, r.yr);
 now += 3600e3; r = await X.eco({}, "ana", { op: "wallet" }, {}); ok("Al volver a entrar siguen ahí", r.yr.m === 1948, r.yr);
 await run("beto", 5000); let t = await X.yearTop({}, "2027");
+ok("El Top anual lleva el mazo solo del moderador", t.list[1].md === true && t.list[0].md === false, t.list);
 ok("El Top anual sale en orden y con nombres", t.list.map(x => x.n + x.s).join() === "Beto5000,Ana1948" && t.list[0].f === 0 && t.list[1].f === 5, t.list);
 now = Date.parse("2028-01-01T07:59:00Z"); ok("Sigue siendo 2027 hasta medianoche de California", X.yearNow() === 2027);
 now = Date.parse("2028-01-01T08:01:00Z"); r = await run("ana", 100); ok("En 2028 empieza otro año y el anterior se conserva", r.yr.y === 2028 && r.yr.m === 100 && DB.get("wallets/ana").yr.mapValue.fields.m2027.integerValue === "1948", r.yr);

@@ -154,7 +154,7 @@ async function rankTop(env, week) {
   const list = rows.filter(r => r.document).map(r => {
     const f = r.document.fields || {};
     return { id: r.document.name.split("/").pop(), n: String(val(f.name) || "Jugador").slice(0, 20), s: Number(val(f.score) || 0),
-      f: Number(val(f.f) || 0), reg: String(val(f.reg) || ""), u: String(val(f.pid) || ""), cr: !!val(f.cr), v: !!val(f.v) };
+      f: Number(val(f.f) || 0), reg: String(val(f.reg) || ""), u: String(val(f.pid) || ""), cr: !!val(f.cr), v: !!val(f.v), md: !!val(f.md) };
   });
   const at = Date.now();
   const r = await fetch(`${FS}/rankTop/${week}`, {
@@ -193,12 +193,12 @@ async function yearTop(env, year) {
   const DB = FS.replace("https://firestore.googleapis.com/v1/", ""), P = {};
   if (rows.length) {
     const g = await fetch(`${FS}:batchGet`, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-      body: JSON.stringify({ documents: rows.map(r => `${DB}/profiles/${r.id}`), mask: { fieldPaths: ["name", "region", "pid", "founder", "verified", "cr", "hide"] } }) });
+      body: JSON.stringify({ documents: rows.map(r => `${DB}/profiles/${r.id}`), mask: { fieldPaths: ["name", "region", "pid", "founder", "verified", "mod", "cr", "hide"] } }) });
     if (!g.ok) throw new Error("perfiles " + g.status);
     for (const x of await g.json()) if (x.found) P[x.found.name.split("/").pop()] = fieldsOf(x.found);
   }
   const list = rows.filter(r => P[r.id]).map(r => { const p = P[r.id], hd = Array.isArray(p.hide) ? p.hide : [];
-    return { id: r.id, n: String(p.name || "Jugador").slice(0, 20), s: r.s, f: hd.includes("founder") ? 0 : Number(p.founder) || 0, reg: String(p.region || ""), u: String(p.pid || ""), cr: !!p.cr, v: !!p.verified }; });
+    return { id: r.id, n: String(p.name || "Jugador").slice(0, 20), s: r.s, f: hd.includes("founder") ? 0 : Number(p.founder) || 0, reg: String(p.region || ""), u: String(p.pid || ""), cr: !!p.cr, v: !!p.verified, md: !!p.mod }; });
   const at = Date.now();
   const r = await fetch(`${FS}/rankTop/${id}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { at: enc(at), list: enc(list) } }) });
   if (!r.ok) console.log("rankTop anual " + r.status);
