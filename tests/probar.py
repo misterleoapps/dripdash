@@ -518,6 +518,9 @@ def juego():
             for md in (True, False):
                 c, g = abrir(partida(mod=md, influencer=md, banner="ley", pic="ley"))
                 n = g.evaluate("[...document.querySelectorAll('#mName .vchk')].map(e=>e.classList.contains('mod'))")
+                if md and int((ROOT / "version.txt").read_text()) >= 187:
+                    co = g.evaluate("(q=>[...document.querySelectorAll('#mName .vchk')].filter(v=>{const r=v.getBoundingClientRect();return r.top<q.top||r.bottom>q.bottom}).length)(document.getElementById('mName').getBoundingClientRect())")
+                    ok("Las insignias del nombre no salen cortadas", co == 0, co)
                 an = g.evaluate("(e=>e?getComputedStyle(e,'::after').animationDuration:'')(document.querySelector('#mName .vchk.mod'))")
                 g.evaluate("document.getElementById('bProf').click()"); time.sleep(.4)
                 usa.append([n, an, None, g.evaluate("document.querySelectorAll('#pVer .vchk.mod').length"), g.evaluate("(b=>b.bn.startsWith('url(')&&document.getElementById('pBan').style.getPropertyValue('--bn')===b.bn)(DDX.BANS.find(b=>b.id==='ley'))")])
