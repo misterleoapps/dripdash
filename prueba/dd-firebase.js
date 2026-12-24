@@ -45,13 +45,14 @@ css.textContent = `
 #ddErr{color:#ff6b81;font-weight:700;min-height:20px;max-width:320px}
 #ddLogin.hide{display:none}
 #ddLogin.wait #ddGo,#ddLogin.wait p{visibility:hidden}
+#ddLogin h1{animation:none}
 #ddLogin.wait h1{animation:ddp 1s ease-in-out infinite alternate}
 @keyframes ddp{from{opacity:.55}to{opacity:1}}
 `;
 document.head.appendChild(css);
 
-const box = document.createElement("div");
-box.id = "ddLogin";
+const box = document.getElementById("ddLogin") || document.createElement("div");   // ya viene en index.html para tapar el menú desde el inicio
+box.id = "ddLogin"; delete box.dataset.carga;
 box.className = "wait";
 box.innerHTML = `
   <h1>DRIP DASH</h1>
