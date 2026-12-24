@@ -404,6 +404,27 @@ def juego():
             ok("Evento de misiones sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- pantalla de carga: el menú no se ve antes de saber si hay sesión (desde la v173)
+        if "function ddSinNube" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            real = re.search(r'const css = document\.createElement\("style"\);.*?document\.body\.appendChild\(box\);', (ROOT / "dd-firebase.js").read_text(encoding="utf-8"), re.S)[0]
+            c = b.new_context(viewport={"width": 405, "height": 877}, is_mobile=True, has_touch=True)
+            c.route("**/fonts.g*/**", lambda r: r.abort())
+            espera = []
+            c.route("**/dd-firebase.js*", lambda r: espera.append(r))
+            g = c.new_page(); g.goto(url, wait_until="commit"); g.wait_for_selector("#menu", state="attached"); time.sleep(1.5)
+            arriba = "document.elementFromPoint(200,700).closest('#ddLogin')!==null"
+            y = "document.querySelector('#ddLogin h1').getBoundingClientRect().top"
+            r1, y1 = g.evaluate(arriba), g.evaluate(y)
+            espera[0].fulfill(body=real + ";window.__box=box", content_type="text/javascript"); g.wait_for_function("window.__box")
+            r2, y2, n = g.evaluate(arriba), g.evaluate(y), g.evaluate("document.querySelectorAll('#ddLogin').length")
+            ok("Al abrir, el menú queda tapado hasta saber si hay sesión", r1 and r2 and n == 1, [r1, r2, n])
+            ok("El título de la pantalla de carga no brinca", abs(y1 - y2) <= 6, [y1, y2])
+            g.evaluate("()=>{ddSinNube();window.__a=__box.classList.contains('hide');__box.classList.remove('wait')}")
+            ok("Sin sesión sale el botón de Google y no se quita solo", not g.evaluate("window.__a") and g.is_visible("#ddGo") and g.evaluate("getComputedStyle(document.querySelector('#ddLogin h1')).opacity") == "1")
+            if os.environ.get("DD_FOTO6"): g.screenshot(path=os.environ["DD_FOTO6"])
+            c.close()
+            c, g = abrir(partida()); ok("Si la nube no carga, el menú aparece y se puede jugar", not g.is_visible("#ddLogin") and g.is_visible("#menu")); c.close()
+
         # --- V dorada de los influencers, pegada al nombre
         c, g = abrir(partida(influencer=True))
         ok("La V dorada sale después del nombre en el menú", g.evaluate("document.querySelectorAll('#mName .vchk').length") == 1)
