@@ -432,6 +432,11 @@ def juego():
                 c, g = abrir(partida(influencer=inf, banner="viral", pic="viral"))
                 g.evaluate("document.getElementById('bProf').click()"); time.sleep(.9)
                 usa.append([g.evaluate("document.getElementById('pBan').style.getPropertyValue('--bn')===DDX.BANS.find(b=>b.id==='viral').bn&&DDX.BANS.find(b=>b.id==='viral').bn.startsWith('url(')"), g.evaluate("document.getElementById('pBan').classList.contains('viralfx')")])
+                if inf:
+                    g.evaluate("DDR.show('menu')"); time.sleep(.3)
+                    ok("El cuadrito del menú usa el banner Viral sin el 1M", g.evaluate("(b=>!!b.chip&&b.chip!==b.bn&&document.getElementById('mChip').style.background.includes(b.chip.slice(60,200)))(DDX.BANS.find(b=>b.id==='viral'))"))
+                    if os.environ.get("DD_FOTO9"): g.screenshot(path=os.environ["DD_FOTO9"], clip={"x": 0, "y": 0, "width": 405, "height": 110})
+                    g.evaluate("document.getElementById('bProf').click()"); time.sleep(.5)
                 if inf and os.environ.get("DD_FOTO7"): g.screenshot(path=os.environ["DD_FOTO7"])
                 if not inf:
                     g.evaluate("document.getElementById('bShop')?.click();renderShop()"); time.sleep(.5)
