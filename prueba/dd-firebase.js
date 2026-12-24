@@ -2529,8 +2529,20 @@ async function listInfluencers(card) {
 function setupMods(card) {
   const box = card.querySelector("#mdList"), inp = card.querySelector("#mdId"), go = card.querySelector("#mdGo"), msg = card.querySelector("#mdMsg"); if (!box) return;
   const say = (t, c) => { msg.style.color = c; msg.textContent = t; };
-  let found = null; const reset = () => { found = null; go.textContent = "🔨 HACER MODERADOR"; };
-  inp.oninput = () => { reset(); say("", "#fff"); };
+  let found = null, seq = 0; const reset = () => { found = null; go.textContent = "🔨 HACER MODERADOR"; };
+  // Busca de quién es el ID; no da nada todavía
+  const look = async pid => {
+    const p = await getDoc(doc(db, "pids", pid)); if (!p.exists()) throw new Error("Ningún jugador tiene ese ID.");
+    const f = await loadProfile(p.data().uid); if (!f) throw new Error("No se encontró el perfil de ese ID.");
+    return { uid: p.data().uid, name: f.name };
+  };
+  const show = f => { found = f; go.textContent = "✅ HACER MODERADOR A " + f.name.toUpperCase(); say("👤 Jugador: " + f.name + ". Si es, toca el botón.", "#ffd54a"); };
+  // Al completar los 9 números el jugador sale solo, igual que en los regalos
+  inp.oninput = async () => {
+    const n = ++seq, pid = inp.value.replace(/\D/g, ""); reset(); say("", "#fff"); if (pid.length !== 9) return;
+    say("🔎 Buscando…", "#c3c7d1");
+    try { const f = await look(pid); if (n === seq) show(f); } catch (e) { if (n === seq) say("❌ " + (e.message || e.code || "error"), "#ff6b81"); }
+  };
   const list = async () => {
     try {
       const q = await getDocs(query(collection(db, "grants"), where("mod", "==", true), limit(50)));
@@ -2549,10 +2561,8 @@ function setupMods(card) {
     const pid = inp.value.replace(/\D/g, ""); if (pid.length !== 9) return say("Escribe los 9 dígitos del ID.", "#ff6b81");
     go.disabled = true;
     try {
-      if (!found) {   // primero enseña quién es; al segundo toque lo confirma
-        const p = await getDoc(doc(db, "pids", pid)); if (!p.exists()) throw new Error("Ningún jugador tiene ese ID.");
-        const f = await loadProfile(p.data().uid); if (!f) throw new Error("No se encontró el perfil de ese ID.");
-        found = { uid: p.data().uid, name: f.name }; go.textContent = "✅ SÍ, HACER MODERADOR A " + f.name.toUpperCase(); say("¿Es " + f.name + "? Toca otra vez para confirmar.", "#ffd54a");
+      if (!found) {   // si todavía no salió el nombre, lo busca; se confirma con otro toque
+        const n = seq, f = await look(pid); if (n === seq) show(f);
       } else {
         const was = await getDoc(doc(db, "grants", found.uid));
         if (was.exists() && was.data().mod) throw new Error(found.name + " ya es moderador.");
@@ -2560,7 +2570,7 @@ function setupMods(card) {
         await addDoc(collection(db, "mail", found.uid, "items"), { from: "Equipo Drip Dash", title: "🔨 ¡Eres moderador de Drip Dash!",
           body: "Gracias por ayudar a que Drip Dash crezca. Reclama aquí tu insignia de moderador: aparece después de tu nombre y desbloquea el banner y la imagen de perfil La Ley, exclusivos de los moderadores.",
           rewards: [{ t: "flag", k: "mod" }], createdAt: serverTimestamp(), by: curUid });
-        say("✓ " + found.name + " ya es moderador. Le llegó su insignia al buzón.", "#39ff88"); reset(); inp.value = ""; list();
+        say("✓ " + found.name + " ya es moderador. Le llegó su insignia al buzón.", "#39ff88"); reset(); seq++; inp.value = ""; list();
       }
     } catch (e) { say("❌ " + (e.message || e.code || "error"), "#ff6b81"); reset(); }
     go.disabled = false;
