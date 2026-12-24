@@ -1094,6 +1094,23 @@ function init3D(){if(R3!==null)return R3;R3=false;
   const cam=new T.PerspectiveCamera(20.8,1,0.1,50);cam.position.set(0,1.2,6);cam.lookAt(0,1,0);
   R3={r,sc,cam,cache:new Map(),W:0,H:0};size3D();}catch(e){console.warn('3D',e);R3=false}
  return R3}
+// 🛹 Postura de patinador: de lado, un pie adelante y otro atrás bien apoyados en la tabla, rodillas dobladas y brazos abiertos.
+// Los pies se quedan en su lugar de la tabla y las piernas se doblan solas para alcanzarlos, aunque el cuerpo suba, baje o se incline.
+function skatePose(m,U,p,ry,k,ld,fl){const T=THREE,t=performance.now()/1000,tr=p.turn||{l:0,f:0,a:0,h:0},V=(x,y,z)=>new T.Vector3(x,y,z),Q=(x,y,z,a)=>new T.Quaternion().setFromAxisAngle(V(x,y,z),a);
+ const air=p.air?1:0,D=0.045+0.01*Math.sin(t*5)+0.05*Math.abs(tr.f)+0.09*ld+0.05*air+0.3*k,hun=0.15+0.05*Math.abs(tr.l)+0.1*ld+0.5*k,yaw=ry-0.88-tr.l*0.26;
+ m.position.set(0,0,0);m.quaternion.copy(Q(0,0,1,-tr.l*0.2)).multiply(Q(0,1,0,yaw)).multiply(Q(1,0,0,hun));m.updateMatrix();
+ {const c=V(0,0.86,0).applyMatrix4(m.matrix);m.position.set(-0.045-0.14*k+tr.l*0.13-c.x,0.86*m.scale.y+0.03-D-c.y,0.02-c.z);m.updateMatrix();} // la cadera queda encima de la tabla, un poco sentada
+ const inv=m.matrix.clone().invert(),mq=m.quaternion.clone().invert(),A=0.42,B=0.44;
+ U.legs.forEach((L,i)=>{ // 1 = pie de adelante, 0 = pie de atrás
+  const w=i?V(-0.03,0.165,-0.23):V(-0.06,0,0.21),v=w.applyMatrix4(inv).sub(L.position),d=Math.min(0.855,Math.max(0.2,v.length()));v.setLength(d);
+  const kn=Math.acos(Math.max(-1,Math.min(1,(d*d-A*A-B*B)/(2*A*B)))),a=A+B*Math.cos(kn),b=B*Math.sin(kn),z=Math.asin(Math.max(-0.95,Math.min(0.95,v.x/a))),a2=a*Math.cos(z);
+  L.rotation.set(Math.atan2(v.z,v.y)-Math.atan2(-b,-a2),0,z);U.knees[i].rotation.set(kn,0,0);
+  // la suela queda plana sobre la tabla; el pie de adelante apunta un poco hacia el frente
+  U.feet[i].quaternion.copy(L.quaternion.clone().multiply(U.knees[i].quaternion).invert().multiply(mq).multiply(Q(0,1,0,ry-(i?0.55:1.1)))).slerp(Q(0,1,0,i?0.33:-0.22),0.5+0.32*Math.min(1,Math.abs(tr.l)+k));});
+ const up=0.35*fl+0.25*air,s=0.05*Math.sin(t*3.1);
+ U.arms[1].rotation.set(-0.25-0.3*k,0,0.72+up+tr.a*0.34+s-0.3*k);U.elbows[1].rotation.set(-0.42-0.5*k,0,0);
+ U.arms[0].rotation.set(0.12-0.5*k,0,-0.86-up+tr.a*0.34+s+0.45*k);U.elbows[0].rotation.set(-0.5-0.5*k,0,0);
+ if(U.head)U.head.rotation.set(-hun*0.75,0.78-tr.h*0.3,tr.l*0.08);}
 function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
  try{const w=Math.max(8,1.6*u),h=w*1.375;if(h>4000)return false;
   let kk=1;try{const tr=g.getTransform();kk=Math.max(1,Math.hypot(tr.a,tr.b))}catch(e){}
@@ -1149,7 +1166,8 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
    mx(U.arms[1].rotation,0.95,0,0.5);mx(U.elbows[1].rotation,-0.1,0,0);
    if(U.head)U.head.rotation.x=0.45*k;
    const a=th*k;m.rotation.x=a;m.rotation.y=ry+0.32*k;m.position.y=m.position.y*(1-k)+(0.86+(0.27-0.86)*k)-0.86*Math.cos(a);m.position.z=-0.86*Math.sin(a);}
-  if(U.skirt)for(const o of U.skirt){const r=U.legs[o.l].rotation.x;o.g.rotation.x=o.f>0?Math.min(0,r)*0.85:Math.max(0,r)*0.85;}
+  if(run&&p.board)skatePose(m,U,p,ry,k,ld,fl);
+  if(U.skirt)for(const o of U.skirt){const r=U.legs[o.l].rotation.x;o.g.rotation.x=(o.f>0?Math.min(0,r):Math.max(0,r))*(run&&p.board?0.4:0.85);}
   R.sc.add(m);R.cam.aspect=qw/qh;R.cam.updateProjectionMatrix();R.r.setViewport(0,0,qw,qh);R.r.setScissor(0,0,qw,qh);R.r.clear();R.r.render(R.sc,R.cam);R.sc.remove(m);
   g.drawImage(R.r.domElement,1,R.H-qh+1,qw-2,qh-2,px-w/2,py-2.1*u,w,h);return true}
  catch(e){console.warn('3D',e);R3=false;return false}}
@@ -3795,8 +3813,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=180;
+window.DD_VER=181;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=180" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=181" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
