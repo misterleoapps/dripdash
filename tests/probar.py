@@ -425,6 +425,24 @@ def juego():
             c.close()
             c, g = abrir(partida()); ok("Si la nube no carga, el menú aparece y se puede jugar", not g.is_visible("#ddLogin") and g.is_visible("#menu")); c.close()
 
+        # --- set Viral: solo influencers, no se vende (desde la v175)
+        if "id:'viral'" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            usa = []
+            for inf in (True, False):
+                c, g = abrir(partida(influencer=inf, banner="viral", pic="viral"))
+                g.evaluate("document.getElementById('bProf').click()"); time.sleep(.9)
+                usa.append([g.evaluate("document.getElementById('pBan').style.getPropertyValue('--bn')===DDX.BANS.find(b=>b.id==='viral').bn&&DDX.BANS.find(b=>b.id==='viral').bn.startsWith('url(')"), g.evaluate("document.getElementById('pBan').classList.contains('viralfx')")])
+                if inf and os.environ.get("DD_FOTO7"): g.screenshot(path=os.environ["DD_FOTO7"])
+                if not inf:
+                    g.evaluate("document.getElementById('bShop')?.click();renderShop()"); time.sleep(.5)
+                    tj = g.evaluate("[...document.querySelectorAll('#shop button')].filter(b=>/^(p|b)$/.test(b.dataset.p==='viral'?'p':b.dataset.b==='viral'?'b':'')).map(b=>b.innerText.replace(/\\s+/g,' ')+(b.classList.contains('lk')?' [candado]':''))")
+                    ok("En la Tienda el set Viral sale con candado y sin precio", len(tj) == 2 and all("Solo influencers verificados" in x and "[candado]" in x and "💎" not in x and "🪙" not in x for x in tj) and not g.evaluate("SHOP_POOL().some(x=>x.id==='viral')"), tj)
+                    g.evaluate("[...document.querySelectorAll('#shop button')].filter(b=>b.dataset.b==='viral')[0]?.click()"); time.sleep(.3)
+                    if os.environ.get("DD_FOTO8"): g.screenshot(path=os.environ["DD_FOTO8"])
+                    ok("Tocarlo sin ser influencer no lo entrega", g.evaluate("curBan().id") != "viral" and "viral" not in g.evaluate("(DDG.save.ownedBans||[]).concat(DDG.save.ownedPics||[])"))
+                ok(f"Set Viral sin errores ({'influencer' if inf else 'jugador'})", not g.errs, g.errs); c.close()
+            ok("El set Viral solo lo pueden usar los influencers", usa == [[True, True], [False, False]], usa)
+
         # --- V dorada de los influencers, pegada al nombre
         c, g = abrir(partida(influencer=True))
         ok("La V dorada sale después del nombre en el menú", g.evaluate("document.querySelectorAll('#mName .vchk').length") == 1)

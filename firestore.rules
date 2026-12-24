@@ -20,7 +20,7 @@ service cloud.firestore {
         && (d.get('verified', false) == false || hasGrant(uid, 'influencer'))
         && founderOk(uid, d.get('founder', 0))
         && d.get('pic', '') != 'ml' && d.get('ban', '') != 'ml'
-        && ((d.get('pic', '') != 'estrella' && d.get('ban', '') != 'estrella') || hasGrant(uid, 'influencer'));
+        && ((!(d.get('pic', '') in ['estrella', 'viral']) && !(d.get('ban', '') in ['estrella', 'viral'])) || hasGrant(uid, 'influencer'));
     }
     function lbFieldsOk(uid) {
       let d = request.resource.data;
