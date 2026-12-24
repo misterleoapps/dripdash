@@ -955,9 +955,9 @@ function drawPerson(c,px,py,u,ph,air,slide,L,board,fall=0,land=0,turn=0){
  c.save();c.translate(px,py);slide=+slide||0;
  const F=(x,y,w,h,col,r=0)=>{c.fillStyle=col;c.beginPath();if(r&&c.roundRect)c.roundRect(x*u,y*u,w*u,h*u,r*u);else c.rect(x*u,y*u,w*u,h*u);c.fill();};
  let sw=air?0.6:Math.sin(ph);
- if(board){sw=0.12;if(turn)c.rotate(turn*0.13);c.translate(0,-0.1*u);skate(c,u);}
- if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,air:air,slide:slide,fall,land,turn:board?turn*0.6:turn,board})){c.restore();return;}
- if(turn)c.rotate(turn*0.14);if(slide)c.scale(1+0.12*slide,1-0.48*slide);else if(land)c.scale(1+0.08*land,1-0.18*land); // sin 3D: versión sencilla
+ if(board){sw=0.12;if(turn)c.rotate(turn.l*0.13);c.translate(0,-0.1*u);skate(c,u);}
+ if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,air:air,slide:slide,fall,land,turn,board})){c.restore();return;}
+ if(turn)c.rotate(turn.l*0.14);if(slide)c.scale(1+0.12*slide,1-0.48*slide);else if(land)c.scale(1+0.08*land,1-0.18*land); // sin 3D: versión sencilla
  const lL=Math.max(0,sw)*0.22,lR=Math.max(0,-sw)*0.22;
  for(const[x,l]of[[-0.25,lL],[0.05,lR]]){
   legs(F,c,u,sk,pa,zo,x,-0.86,-l,x<0?-1:1);
@@ -1129,13 +1129,17 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
   if(ld>0){const a=0.9,th=-0.38*ld;U.legs.forEach((l,i)=>{mxr(l.rotation,-(a+0.38),0,(i?1:-1)*0.16,ld);mxr(U.knees[i].rotation,2*a,0,0,ld);mxr(U.feet[i].rotation,-a,0,0,ld);});
    U.arms.forEach((o,i)=>mxr(o.rotation,0.35,0,(i?1:-1)*0.95,ld));U.elbows.forEach(e=>mxr(e.rotation,-0.5,0,0,ld));
    m.rotation.x=th;m.position.y=m.position.y*(1-ld)+0.86*(1+(Math.cos(a)-1)*ld)-0.86*Math.cos(th);m.position.z=-0.86*Math.sin(th);}
-  // ↔️ Cambio de carril: se inclina hacia donde va (tn: -1 izquierda, 1 derecha), empuja con el pie contrario y abre ese brazo para equilibrarse
-  const tn=run?(p.turn||0)*(1-Math.min(1,p.slide>0?p.slide:0))*(1-0.7*ld):0;
-  if(tn){const a=Math.abs(tn),q=tn>0?1:0,o=1-q,s=q?1:-1,g1=p.board?0.25:p.air?0.45:1,ad=(v,x,z)=>{v.x+=x;v.z+=z};
-   m.rotation.z+=tn*0.2;m.rotation.y-=tn*0.34;if(U.head){U.head.rotation.z-=tn*0.2;U.head.rotation.y-=tn*0.12;}
-   U.legs[q].rotation.x*=1-0.6*a*g1;U.knees[q].rotation.x*=1-0.75*a*g1;ad(U.legs[q].rotation,0,s*0.34*a*g1);
-   ad(U.legs[o].rotation,-0.4*a*g1,s*0.1*a*g1);ad(U.knees[o].rotation,0.6*a*g1,0);
-   const w=1-fl;U.arms[q].rotation.x*=1-0.5*a*w;ad(U.arms[q].rotation,0,s*0.95*a*w);ad(U.arms[o].rotation,0,-s*0.06*a*w);U.elbows[q].rotation.x*=1-0.55*a*w;U.arms[o].rotation.x*=1-0.3*a*w;}
+  // ↔️ Cambio de carril (ver TURN): la cabeza mira, el pie contrario empuja y baja la cadera, el cuerpo se inclina y los brazos equilibran
+  const tw=run&&p.turn?(1-Math.min(1,p.slide>0?p.slide:0))*(1-0.7*ld)*(p.board?0.62:1):0;
+  if(tw){const l=p.turn.l*tw,f=p.turn.f*tw,h=p.turn.h*tw,r=p.turn.a*tw,g1=p.board?0.3:p.air?0.5:1,w=1-fl,ad=(v,x,z)=>{v.x+=x;v.z+=z};
+   m.rotation.z+=l*0.215;m.rotation.y-=l*0.26+f*0.12;if(U.head){U.head.rotation.z-=l*0.17;U.head.rotation.y-=h*0.4-l*0.1;U.head.rotation.x+=Math.abs(l)*0.06;}
+   {const a=Math.min(1,Math.abs(f))*g1,q=f>0?1:0,o=1-q,s=q?1:-1; // q = pie que empuja, o = pie que da el paso hacia el nuevo carril
+    U.legs[q].rotation.x*=1-0.5*a;U.knees[q].rotation.x=U.knees[q].rotation.x*(1-0.7*a)+0.1*a;ad(U.legs[q].rotation,0.12*a,s*0.36*a);U.feet[q].rotation.z-=s*0.3*a;
+    ad(U.legs[o].rotation,-0.46*a,s*0.16*a);ad(U.knees[o].rotation,0.62*a,0);U.feet[o].rotation.x-=0.12*a;
+    if(!p.air&&!p.board)m.position.y-=0.05*a;}
+   {const a=Math.min(1,Math.abs(r))*w,q=r>0?1:0,o=1-q,s=q?1:-1; // brazos: el de afuera se abre y el de adentro se recoge
+    U.arms[q].rotation.x*=1-0.4*a;ad(U.arms[q].rotation,0.1*a,s*0.82*a);U.elbows[q].rotation.x*=1-0.45*a;
+    ad(U.arms[o].rotation,-0.22*a,-s*0.05*a);U.elbows[o].rotation.x-=0.25*a;}}
   // 🛝 Barrida: se echa hacia atrás, una pierna estirada, la otra doblada y una mano al piso. k va de 0 a 1 para entrar y salir suave
   const k=run&&p.slide>0?Math.min(1,p.slide):0;
   if(k>0){const mx=(o,x,y,z)=>o.set(o.x+(x-o.x)*k,o.y+(y-o.y)*k,o.z+(z-o.z)*k),th=0.8;
@@ -1906,8 +1910,12 @@ const onl=()=>mode==='room'&&!!room&&!!room.rng;
 function roadStep(dz,ex){run.spawn-=dz;while(run.spawn<=0){const e=run.spawn,d=run.dist+e*0.5;spawnRow(FAR+e+ex,d);run.spawn+=Math.max(12,21-Math.floor(d/50)*0.6)+room.rng()*6;}}
 function showBanner(t){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTimeout(showBanner.h);showBanner.h=setTimeout(()=>b.style.opacity=0,1600);}
 
-// Inclinación al cambiar de carril: entra rápido y se endereza suave. Solo es visual: no cambia por dónde va ni los choques
-function turnUpd(o,lane,k){const t=Math.max(-1,Math.min(1,(lane*LANE-o.x)/LANE*1.7)),v=o.tl||0;o.tl=v+(t-v)*Math.min(1,k*(Math.abs(t)>Math.abs(v)||t*v<0?24:9));if(Math.abs(o.tl)<0.01)o.tl=0;}
+// Inclinación al cambiar de carril. Cada parte es un resorte con su propio peso: primero gira la cabeza (th), luego empuja el pie (tf),
+// sigue el cuerpo (tl) y al final los brazos (ta); al frenar se pasan un poquito y regresan. Solo es visual: no cambia por dónde va ni los choques
+const TURN=[['th',27,0.85,1.25],['tf',23,0.7,1.45],['tl',16,0.5,1.75],['ta',12,0.42,2.1]];
+function turnUpd(o,lane,dt){const g=Math.max(-1,Math.min(1,(lane*LANE-o.x)/LANE*1.4)),n=Math.max(1,Math.ceil(dt/0.012)),h=Math.min(dt,0.1)/n;
+ for(const[k,w,z,m]of TURN){let v=o[k]||0,s=o[k+'v']||0;if(!v&&!s&&!g)continue;for(let i=0;i<n;i++){s+=(w*w*(g*m-v)-2*z*w*s)*h;v+=s*h;}if(Math.abs(v)>1.1){v=Math.sign(v)*1.1;if(s*v>0)s=0;}if(!g||Math.abs(g)<0.004)if(Math.abs(v)<0.012&&Math.abs(s)<0.12)v=s=0;o[k]=v;o[k+'v']=s;}}
+const turnOf=o=>o.tl||o.tf||o.ta||o.th?{l:o.tl||0,f:o.tf||0,a:o.ta||0,h:o.th||0}:0;
 function update(dt){
  if(state==='spec'){specUpd(dt);return;}
  if(state!=='play'){run.u+=6*dt;return;}
@@ -2198,13 +2206,13 @@ function updTrail(dt,dz){const tr=myLook().trail;if(tr==='t_none'){run.trail.len
 function drawTrail(k){for(const p of run.trail){if(p.k!==k)continue;const[x,y,s]=P(p.x,p.y,p.z);ctx.globalAlpha=p.l/p.m;ctx.fillStyle=p.c;ctx.beginPath();if(k==='g')ctx.ellipse(x,y,p.r*s,p.r*s*0.35,0,0,7);else ctx.arc(x,y,p.r*s,0,7);ctx.fill();}ctx.globalAlpha=1;}
 function drawPlayer(){
  const[gx,gy,s]=P(run.x,0,0),[px,py]=P(run.x,run.y,0);
- ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(gx,gy,0.45*s*(1-Math.min(run.y,1.6)*0.25),0.12*s,0,0,7);ctx.fill();
+ ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(gx+(run.tl||0)*0.13*s,gy,0.45*s*(1-Math.min(run.y,1.6)*0.25),0.12*s,0,0,7);ctx.fill();
  if(run.sk>0.3&&run.y===0&&run.board<=0){ctx.fillStyle='#d9d4c8';for(let i=0;i<6;i++){const q=(run.u*0.35+i*0.17)%1,sd=i%2?1:-1;ctx.globalAlpha=(1-q)*0.4*run.sk;ctx.beginPath();ctx.arc(px+sd*(0.15+q*0.5)*s,py+0.04*s-q*0.12*s,(0.05+q*0.1)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo de la barrida
  const lt=run.ld||0,lk=lt?(lt<0.07?lt/0.07:1-Math.pow((lt-0.07)/0.25,1.5)):0;
  if(lt){const q=lt/0.32;ctx.fillStyle='#d9d4c8';for(let i=0;i<8;i++){const sd=i%2?1:-1,o=(i>>1)*0.12;ctx.globalAlpha=(1-q)*0.5;ctx.beginPath();ctx.arc(px+sd*(0.15+o+q*0.55)*s,py+0.03*s-q*(0.04+o*0.25)*s,(0.04+q*0.09)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo al caer
- if(run.tl&&Math.abs(run.tl)>0.12&&run.y===0&&run.board<=0&&!(run.sk>0.3)){const sd=-Math.sign(run.tl),a=Math.abs(run.tl);ctx.fillStyle='#d9d4c8';for(let i=0;i<5;i++){const q=(run.u*0.3+i*0.2)%1;ctx.globalAlpha=(1-q)*0.4*a;ctx.beginPath();ctx.arc(px+sd*(0.2+q*0.55)*s,py+0.03*s-q*0.14*s,(0.04+q*0.08)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo del pie que empuja
+ if(run.tf&&Math.abs(run.tf)>0.3&&run.y===0&&run.board<=0&&!(run.sk>0.3)){const sd=-Math.sign(run.tf),a=Math.min(1,(Math.abs(run.tf)-0.3)*1.6);ctx.fillStyle='#d9d4c8';for(let i=0;i<7;i++){const q=(run.u*0.24+i*0.143)%1;ctx.globalAlpha=(1-q)*(1-q)*0.55*a;ctx.beginPath();ctx.arc(px+sd*(0.3+q*0.6+(i%3)*0.05)*s,py+0.03*s-q*(0.08+(i%3)*0.07)*s,(0.03+q*0.1)*s,0,7);ctx.fill();}ctx.globalAlpha=1;} // polvo del pie que empuja
  if(run.safe>0)ctx.globalAlpha=Math.floor(run.safe*10)%2?0.35:0.9;
- drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.y>0||(run.board>0&&!run.b2)?0:run.sk||0,run.look||myLook(),run.board>0,run.fl||0,Math.max(0,lk)*(run.board>0?0.5:1),run.tl||0);ctx.globalAlpha=1;
+ drawPerson(ctx,px,py,s,run.u*0.9,run.y>0,run.y>0||(run.board>0&&!run.b2)?0:run.sk||0,run.look||myLook(),run.board>0,run.fl||0,Math.max(0,lk)*(run.board>0?0.5:1),turnOf(run));ctx.globalAlpha=1;
  if(run.board>0){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.lineCap='round';for(let i=0;i<4;i++){const yy=py-(0.25+i*0.35)*s,xo=(0.42+((run.u*2+i*0.37)%1)*0.18)*s;for(const sx of[-1,1]){ctx.beginPath();ctx.moveTo(px+sx*xo,yy);ctx.lineTo(px+sx*xo,yy+0.22*s);ctx.stroke();}}}
 }
 function draw(){
@@ -3787,8 +3795,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=179;
+window.DD_VER=180;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=179" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=180" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
