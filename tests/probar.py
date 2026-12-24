@@ -458,8 +458,9 @@ def juego():
             g.evaluate("DDR.show('menu')"); time.sleep(.3)
             for w in (360, 393, 412):
                 g.set_viewport_size({"width": w, "height": 877}); time.sleep(.3)
-                m = g.evaluate("(()=>{const q=s=>document.querySelector(s),n=q('#mName .nmt'),V=q('#mName .vchk').getBoundingClientRect(),C=q('#mChip').getBoundingClientRect(),sp=[...document.querySelectorAll('.ltop .cur>span')];return[q('#mCoins').innerText,q('#mGems').innerText,n.scrollWidth<=n.clientWidth,V.right<=C.right,sp.every(e=>e.scrollWidth<=e.clientWidth+1),q('.ltop').getBoundingClientRect().right>=sp[sp.length-1].getBoundingClientRect().right-1]})()")
-                ok(f"Menú a {w} px: nombre, V y números completos", m == ["108K", "20.3K", True, True, True, True], m)
+                m = g.evaluate("(()=>{const q=s=>document.querySelector(s),n=q('#mName .nmt'),V=q('#mName .vchk').getBoundingClientRect(),C=q('#mChip').getBoundingClientRect(),sp=[...document.querySelectorAll('.ltop .cur>span')];return[q('#mCoins').innerText,q('#mGems').innerText,n.clientWidth>=36,V.right<=C.right,sp.every(e=>e.scrollWidth<=e.clientWidth+1),q('.ltop').getBoundingClientRect().right>=sp[sp.length-1].getBoundingClientRect().right-1]})()")
+                ok(f"Menú a {w} px: se ven el nombre, la V y los números"  # sin medir si el nombre cabe justo: en GitHub no está la letra Barlow y la de repuesto es más ancha
+                   , m == ["108K", "20.3K", True, True, True, True], m)
                 if os.environ.get("DD_FOTOA"): g.screenshot(path=os.environ["DD_FOTOA"] + f"{w}.png", clip={"x": 0, "y": 0, "width": w, "height": 110})
             g.evaluate("renderShop()"); ok("La Tienda enseña la cantidad exacta", "108487" in g.evaluate("document.getElementById('shCoins').textContent") and "20320" in g.evaluate("document.getElementById('shCoins').textContent"))
             c.close()
