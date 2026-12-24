@@ -3927,7 +3927,7 @@ const prLine=u=>{const t=PR_T[prOf(u)];return`<small data-pr="${u}" style="white
 const prSort=L=>L.slice().sort((a,b)=>({on:0,race:1}[prOf(a)]??2)-({on:0,race:1}[prOf(b)]??2));
 const prCount=L=>{const n=L.filter(u=>prOf(u)==='on'||prOf(u)==='race').length;return L.some(prOf)?` · 🟢 ${n} en línea`:''};
 // Cambia solo el texto del estado, sin mover la lista, para no tocar un botón equivocado
-window.DDPrPaint=()=>{for(const e of document.querySelectorAll('[data-pr]')){const t=PR_T[prOf(e.dataset.pr)];if(!t)continue;e.textContent=t[0];e.style.color=t[1];}const c=$('prCnt');if(c)c.textContent=prCount(save.fr.list);};
+window.DDPrPaint=()=>{for(const e of document.querySelectorAll('[data-pr]')){const t=PR_T[prOf(e.dataset.pr)];if(!t)continue;e.textContent=t[0];e.style.color=t[1];}for(const b of document.querySelectorAll('#frLists button[data-a="inv"]')){const s=prOf(b.dataset.u);if(!s)continue;const g=s!=='off';b.classList.toggle('alt',!g);b.style.background=b.style.borderColor=g?'#39ff88':'';b.style.color=g?'#04210f':'';}const c=$('prCnt');if(c)c.textContent=prCount(save.fr.list);};
 window.DDPrRender=()=>{if(!$('find').classList.contains('hidden')&&!document.querySelector('#frLists [data-sure]'))renderFriends();};
 function renderFriends(){const F=save.fr,sec=t=>`<p class="psec">${t}</p>`,bt=(a,u,t,pri)=>`<button class="b${pri?'':' alt'}" data-a="${a}" data-u="${u}" style="min-width:104px;width:auto;min-height:38px;padding:5px 10px;font-size:13px;${pri?'background:#39ff88;border-color:#39ff88;color:#04210f':''}">${t}</button>`,
  row=(u,btns,fr)=>{const p=findPlayer(u);if(!p)return'';return`<div class="mis" data-pu="${u}" style="cursor:pointer"><canvas data-fp="${u}" width="96" height="96" style="width:48px;height:48px;border-radius:50%;flex:none;background:radial-gradient(circle at 50% 30%,#2a2160,#0b0c1e)"></canvas><div><b>${esc(p.name)}${vb(p)}</b><br><small style="white-space:nowrap">${esc(rankOf(p.xp).name)}</small><br><small style="white-space:nowrap">ID ${u}</small>${fr?'<br>'+prLine(u):''}</div><div style="flex:none;display:flex;flex-direction:column;gap:6px">${btns}</div></div>`};
@@ -4163,8 +4163,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=188;
+window.DD_VER=190;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=188" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=190" onerror="ddSinNube()"></script>
 </body></html>

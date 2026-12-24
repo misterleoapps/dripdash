@@ -6,7 +6,7 @@ import {
   signInWithPopup, signInWithRedirect, getRedirectResult, signOut, signInWithCredential
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getDatabase, ref as dref, set as dset, update as dupdate, get as dget, onValue, onDisconnect, remove as dremove, off as doff
+  getDatabase, ref as dref, set as dset, update as dupdate, get as dget, onValue, onDisconnect, remove as dremove, off as doff, goOffline, goOnline
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, getDocs, collection,
@@ -731,6 +731,7 @@ onAuthStateChanged(auth, user => {
     loginFlow(user.uid);
     window.dispatchEvent(new CustomEvent("dd-login", { detail: window.DD_USER }));
   } else {
+    if (curUid) prLost();
     curUid = null; synced = false; clearTimeout(pushTimer);
     window.DD_USER = null;
     box.classList.remove("hide", "wait");
@@ -1531,30 +1532,52 @@ const SQMAX = 3;
 // Realtime Database presence/{uid}/{sesión} = "on" | "race". Se borra solo al cerrar el juego, perder la conexión o pasar a otra app.
 // Solo se escribe cuando cambia, y solo se escucha a los amigos mientras se ve la lista.
 window.DDPR = {};
-const PRS = { key: "s" + Math.random().toString(36).slice(2, 12), last: "", busy: false, retry: 0, armed: false };
-async function prTick() {
-  if (!curUid || !synced || PRS.busy || Date.now() < PRS.retry) return;
+// Cada conexión nueva (gen) vuelve a pedir el borrado automático: sin eso el jugador podía quedar "En línea" para siempre.
+const PRS = { key: "s" + Math.random().toString(36).slice(2, 12), last: "", busy: false, retry: 0, armed: false, gen: 0, uid: null, unsub: null, out: false };
+function prWant() {
   const st = window.DDR ? window.DDR.state : "", sv = window.DDG ? window.DDG.save : {};
-  const want = document.hidden || sv.hideOn ? "" : ["play", "count", "intro"].includes(st) ? "race" : "on";
+  return document.hidden || sv.hideOn ? "" : ["play", "count", "intro"].includes(st) ? "race" : "on";
+}
+async function prTick() {
+  if (!curUid || !synced || PRS.out || PRS.busy || Date.now() < PRS.retry) return;
+  const want = prWant();
   if (want === PRS.last) return;
-  const ref = dref(rtdb, "presence/" + curUid + "/" + PRS.key); PRS.busy = true;
+  const uid = curUid, gen = PRS.gen, ref = dref(rtdb, "presence/" + uid + "/" + PRS.key), ok = () => gen === PRS.gen && uid === curUid && !PRS.out;
+  PRS.busy = true;
   try {
-    if (!PRS.armed) { await onDisconnect(ref).remove(); PRS.armed = true; }
+    if (want && PRS.uid !== uid) {                     // al entrar: borra sesiones viejas que quedaron pegadas (otro celular abierto se vuelve a anotar solo)
+      await dremove(dref(rtdb, "presence/" + uid)); if (!ok()) return;
+      PRS.uid = uid; if (PRS.unsub) PRS.unsub();
+      PRS.unsub = onValue(ref, s => { if (s.val() === null && PRS.last && !PRS.busy) { PRS.last = ""; setTimeout(prTick, 300); } }, () => {});
+    }
+    if (want && !PRS.armed) { await onDisconnect(ref).remove(); if (!ok()) return; PRS.armed = true; }
     if (want) await dset(ref, want); else await dremove(ref);
-    PRS.last = want;
+    if (ok()) PRS.last = want;
   } catch (e) { PRS.retry = Date.now() + 300000; console.warn("[DripDash] estado en línea:", e.code || e); }   // p. ej. faltan las reglas: no molesta al jugador
-  finally { PRS.busy = false; }
+  finally { PRS.busy = false; if (prWant() !== PRS.last) setTimeout(prTick, 0); }   // cambió mientras se guardaba
+}
+// Al cerrar sesión: borra todas las sesiones de la cuenta y corta la conexión
+async function prOut() {
+  PRS.out = true;
+  if (curUid) { try { await Promise.race([dremove(dref(rtdb, "presence/" + curUid)), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
+  try { goOffline(rtdb); } catch (e) {}
+}
+// La sesión se cerró desde otra pestaña: ya no hay permiso para borrar, pero al cortar la conexión el servidor lo borra
+function prLost() {
+  if (PRS.unsub) { PRS.unsub(); PRS.unsub = null; }
+  PRS.uid = null; PRS.last = ""; PRS.armed = false; PRS.gen++;
+  if (!PRS.out) { try { goOffline(rtdb); goOnline(rtdb); } catch (e) {} }
 }
 window.DDPrTick = prTick;
 setInterval(prTick, 2000);
 document.addEventListener("visibilitychange", prTick);
-onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.last = ""; PRS.armed = false; prTick(); } });
+onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.gen++; PRS.last = ""; PRS.armed = false; prTick(); } });
 const PRW = { subs: {}, sorted: false, t: 0 };
 function prWatch() {
   const vis = id => { const el = document.getElementById(id); return !!el && !el.classList.contains("hidden") && el.style.display !== "none"; };
   const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop"));
   const want = new Set(open && sv && sv.fr ? sv.fr.list.map(String) : []);
-  for (const pid of Object.keys(PRW.subs)) if (!want.has(pid)) { try { PRW.subs[pid](); } catch (e) {} delete PRW.subs[pid]; }
+  for (const pid of Object.keys(PRW.subs)) if (!want.has(pid)) { try { PRW.subs[pid](); } catch (e) {} delete PRW.subs[pid]; delete window.DDPR[pid]; }   // no enseñar un estado viejo al volver a abrir
   if (!open) { PRW.sorted = false; return; }
   for (const pid of want) {
     const p = window.DDP[pid]; if (PRW.subs[pid] || !p || !p.fuid) continue;
@@ -2349,7 +2372,7 @@ window.ddLogout = async () => {
   if (getFlag("dd_dirty") && synced) {
     try { await Promise.race([pushNow(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
   }
-  if (PRS.last) { try { await Promise.race([dremove(dref(rtdb, "presence/" + curUid + "/" + PRS.key)), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
+  await prOut();
   curUid = null; synced = false; clearTimeout(pushTimer); frozen = true;
   try { await Promise.race([signOut(auth), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
   try { if (window.DDNative) window.DDNative.signOut(); } catch (e) {}
