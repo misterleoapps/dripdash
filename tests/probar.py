@@ -425,6 +425,14 @@ def juego():
             c.close()
             c, g = abrir(partida()); ok("Si la nube no carga, el menú aparece y se puede jugar", not g.is_visible("#ddLogin") and g.is_visible("#menu")); c.close()
 
+        # --- inclinación al cambiar de carril (desde la v179)
+        if "function turnUpd" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida()); g.evaluate("startSolo()"); g.wait_for_function("DDR.state==='play'")
+            v = g.evaluate("""()=>{const r=DDR.run,o=[];requestAnimationFrame=()=>0;const paso=n=>{let m=0;for(let i=0;i<n;i++){r.spawn=1e9;r.objs=[];update(1/60);draw();if(Math.abs(r.tl||0)>Math.abs(m))m=r.tl}return m};
+                paso(5);const a=r.tl||0;goLane(1);const d=paso(12);paso(50);const f=[r.tl,Math.abs(r.x-r.lane*LANE)<.01];goLane(-1);const i=paso(12);paso(50);r.vy=11;goLane(-1);const s=paso(12);paso(90);return [a,d,...f,i,s,r.tl]}""")
+            ok("Al cambiar de carril se inclina hacia ese lado y se endereza", v[0] == 0 and v[1] > .5 and v[2] == 0 and v[3] and v[4] < -.5 and v[5] < -.5 and v[6] == 0, v)
+            ok("Cambio de carril sin errores", not g.errs, g.errs); c.close()
+
         # --- guardado en la nube: pestañas, dos celulares y cortes de internet (desde la v178)
         fb = (ROOT / "dd-firebase.js").read_text(encoding="utf-8")
         if "function pushOnce" in fb:
