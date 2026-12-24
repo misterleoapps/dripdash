@@ -425,6 +425,20 @@ def juego():
             c.close()
             c, g = abrir(partida()); ok("Si la nube no carga, el menú aparece y se puede jugar", not g.is_visible("#ddLogin") and g.is_visible("#menu")); c.close()
 
+        # --- números cortos en el menú (desde la v177)
+        if "function kNum" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(influencer=True, name="DripDash", coins=108487, gems=20320, best=2110))
+            v = g.evaluate("[0,9999,10000,20320,99999,108487,999999,1000000,1250000].map(kNum)")
+            ok("Los números grandes se acortan sin exagerar", v == ["0", "9999", "10K", "20.3K", "99.9K", "108K", "999K", "1M", "1.2M"], v)
+            g.evaluate("DDR.show('menu')"); time.sleep(.3)
+            for w in (360, 393, 412):
+                g.set_viewport_size({"width": w, "height": 877}); time.sleep(.3)
+                m = g.evaluate("(()=>{const q=s=>document.querySelector(s),n=q('#mName .nmt'),V=q('#mName .vchk').getBoundingClientRect(),C=q('#mChip').getBoundingClientRect(),sp=[...document.querySelectorAll('.ltop .cur>span')];return[q('#mCoins').innerText,q('#mGems').innerText,n.scrollWidth<=n.clientWidth,V.right<=C.right,sp.every(e=>e.scrollWidth<=e.clientWidth+1),q('.ltop').getBoundingClientRect().right>=sp[sp.length-1].getBoundingClientRect().right-1]})()")
+                ok(f"Menú a {w} px: nombre, V y números completos", m == ["108K", "20.3K", True, True, True, True], m)
+                if os.environ.get("DD_FOTOA"): g.screenshot(path=os.environ["DD_FOTOA"] + f"{w}.png", clip={"x": 0, "y": 0, "width": w, "height": 110})
+            g.evaluate("renderShop()"); ok("La Tienda enseña la cantidad exacta", "108487" in g.evaluate("document.getElementById('shCoins').textContent") and "20320" in g.evaluate("document.getElementById('shCoins').textContent"))
+            c.close()
+
         # --- set Viral: solo influencers, no se vende (desde la v175)
         if "id:'viral'" in (ROOT / "index.html").read_text(encoding="utf-8"):
             usa = []
