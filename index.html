@@ -1469,8 +1469,8 @@ function epicSuit(G,T,S,fem,rad,tor){
    g.fillStyle='#ffc21f';g.strokeStyle='#a86a00';g.lineWidth=5;g.beginPath();for(let i=0;i<10;i++){const a=-PI/2+i*PI/5,q=i%2?23:54;g.lineTo(192+cos(a)*q,60+sin(a)*q);}g.closePath();g.fill();g.stroke();});
   decal(0.012,1.205,0.178,0.267,new T.MeshStandardMaterial({map:tt,transparent:true,depthWrite:false,roughness:0.65}),TB);
   /* espalda: recuerdo de la Navidad 2026 */
-  const bt=tex3(512,400,(g,w,h)=>{g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';const T2=(s,y,f,c,o)=>{g.font=f+'px Bungee,Impact,sans-serif';g.lineWidth=f*0.16;g.strokeStyle=o;g.strokeText(s,w/2,y);g.fillStyle=c;g.fillText(s,w/2,y);};T2('DD',110,170,'#ffffff','#0e4a22');T2('NAVIDAD',240,74,'#ffc83a','#0e4a22');T2('2026',330,96,'#ffffff','#b0151d');});
-  decal(0,1.24,0.26,0.227,new T.MeshStandardMaterial({map:bt,transparent:true,depthWrite:false,roughness:0.6}),TBk);
+  const bt=tex3(768,640,(g,w,h)=>{g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';const T2=(s,y,f,mw,c,o)=>{g.font=f+'px Bungee,Impact,sans-serif';const q=g.measureText(s).width,sx=Math.min(1,mw/q);g.save();g.translate(w/2,y);g.scale(sx,Math.max(sx,0.9));g.lineWidth=f*0.17;g.strokeStyle=o;g.strokeText(s,0,0);g.fillStyle=c;g.fillText(s,0,0);g.restore();};T2('DD',112,200,600,'#ffc83a','#0b3318');T2('NAVIDAD',318,225,715,'#ffffff','#0b3318');T2('2026',525,205,640,'#ffffff','#b0151d');});
+  decal(0,1.235,0.305,0.29,new T.MeshStandardMaterial({map:bt,transparent:true,depthWrite:false,roughness:0.6,emissive:'#ffffff',emissiveMap:bt,emissiveIntensity:0.18}),TBk);
   /* orilla del suéter y cinturón */
   for(const{g}of sk){const{f,s}=g.userData,Q=f>0?SP:(x,y)=>{const q=SP(x,y);return V(-q.x*0.97,q.y,-q.z)},sg=f>0?s:-s,cut=y=>f>0?0.004+0.03*(-y/SKL):0;
    sheet((u,v)=>{const y=-v*SKL,x=cut(y)+(0.325-cut(y))*u;return Q(sg*x,y)},12,3,M('#1a7d36',{roughness:0.62,side:T.DoubleSide}),g);
@@ -3727,8 +3727,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=171;
+window.DD_VER=172;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=171"></script>
+<script type="module" src="dd-firebase.js?v=172"></script>
 </body></html>
