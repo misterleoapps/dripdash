@@ -272,7 +272,7 @@ def juego():
         # --- trajes de placas (desde la v153)
         if "function epicSuit" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(creator=True))
-            for su in ("artico", "carm"):
+            for su in ("artico", "carm") + (("festivo",) if "id:'festivo'" in (ROOT / "index.html").read_text(encoding="utf-8") else ()):
                 for sexo in ("m", "f"):
                     r = g.evaluate("""([su,sx])=>{const L=Object.assign(DDX.myLook(),DDX.suitLook(DDX.SUITS.find(s=>s.id===su)),{g:sx});const c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d');
                         const R=DDX.init3D();DDX.drawFront(x,80,210,100,L,0,{idle:1});const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;return [!!DDX.init3D(),n,R&&R.r.info.render.triangles]}""", [su, sexo])

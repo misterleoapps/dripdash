@@ -43,6 +43,7 @@ for (const s of SUITS) out.suits[s.id] = s.items;
 // Lo que se protege: todo lo que se compra con gemas, lo de invitar amigos y los trajes de eventos
 const EV_LOCAL = ["h_santa", "s_sweater"];  // se ganan en el evento de Navidad del juego
 for (const it of all) if (it.p === -8 || it.p === -9 || (it.p === -7 && !EV_LOCAL.includes(it.id))) out.protect.items.push(it.id);
+for (const s of SUITS) if (s.gift) out.protect.items.push(...s.items);   // trajes de regalo: solo llegan por el buzón del servidor
 const invB = INV.flatMap(t => t.r).filter(r => r.t === "ban").map(r => r.id), invP = INV.flatMap(t => t.r).filter(r => r.t === "pic").map(r => r.id);
 out.protect.bans = [...new Set(Object.keys(out.bans).concat(Object.keys(out.exc), invB))];
 out.protect.pics = [...new Set(Object.keys(out.pics).concat(Object.keys(out.exc), invP))];
