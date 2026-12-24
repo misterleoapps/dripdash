@@ -26,7 +26,7 @@ Al arreglar un error, agregar una prueba en `tests/probar.py` para que no regres
 ## Pruebas
 `python3 tests/probar.py [prueba]`. Necesita `playwright`. Sin internet, usar `DD_THREE=/ruta/three.min.js`
 (la r149 está en github.com/mrdoob/three.js, etiqueta `r149`, `build/three.min.js`).
-No cubren Firebase, Cloudflare, voz, anuncios ni la app de Android: eso se prueba en el celular.
+`tests/guardado.py` prueba el guardado en la nube con una nube de mentira. No cubren lo demás de Firebase, Cloudflare, voz, anuncios ni la app de Android: eso se prueba en el celular.
 
 ## Cuidado
 - La versión de prueba usa las cuentas y los datos reales.

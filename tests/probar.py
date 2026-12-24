@@ -425,6 +425,13 @@ def juego():
             c.close()
             c, g = abrir(partida()); ok("Si la nube no carga, el menú aparece y se puede jugar", not g.is_visible("#ddLogin") and g.is_visible("#menu")); c.close()
 
+        # --- guardado en la nube: pestañas, dos celulares y cortes de internet (desde la v178)
+        fb = (ROOT / "dd-firebase.js").read_text(encoding="utf-8")
+        if "function pushOnce" in fb:
+            sys.path.insert(0, str(REPO / "tests"))
+            from guardado import probar_guardado
+            probar_guardado(b, fb, ok)
+
         # --- números cortos en el menú (desde la v177)
         if "function kNum" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(influencer=True, name="DripDash", coins=108487, gems=20320, best=2110))
