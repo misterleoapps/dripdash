@@ -164,6 +164,12 @@ window.addEventListener("storage", e => {
 const pidOf = raw => { try { return String(JSON.parse(raw).uid || ""); } catch (e) { return ""; } };
 let dirtySeq = 0, frozen = false;   // frozen: ya decidimos recargar → el juego NO puede escribir su partida vieja
 const localRev = () => parseInt(getFlag("dd_rev") || "0", 10) || 0;
+// Huella de las últimas partidas que ESTE celular mandó a la nube. Si la nube tiene una de ellas, no es de otro celular:
+// solo faltó la respuesta (se cerró el juego o se cortó el internet), así que lo de aquí es igual o más nuevo y no se tira.
+const sigOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return s.length + "." + (h >>> 0).toString(36); };
+const sentList = () => { try { const a = JSON.parse(getFlag("dd_sent") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const markSent = (uid, data) => { const k = uid + ":" + sigOf(data); setFlag("dd_sent", JSON.stringify([k, ...sentList().filter(x => x !== k)].slice(0, 4))); };
+const isMine = (uid, save) => typeof save === "string" && sentList().includes(uid + ":" + sigOf(save));
 
 function safeReload(why) {
   // Evita recargas infinitas: máximo 3 recargas por minuto
@@ -218,24 +224,39 @@ function retryLogin(uid) {
   loginFlow(uid);
 }
 
-async function pushNow() {
+// Un guardado a la vez: si dos salían juntos, el segundo creía que "otro celular" había guardado y se perdía lo último que cambiaste
+let pushing = null, pushAt = 0, pushMore = false;
+function pushNow() {
+  if (pushing && Date.now() - pushAt < 25000) { pushMore = true; return pushing; }
+  pushAt = Date.now();
+  const p = (async () => {
+    do { pushMore = false; pushAt = Date.now(); await pushOnce(); } while (pushMore && pushing === p && synced && !frozen);
+  })().finally(() => { if (pushing === p) pushing = null; });
+  return pushing = p;
+}
+async function pushOnce() {
   if (!curUid || !synced || frozen) return;            // nunca subir antes de leer la nube ni mientras recarga
   const data = getFlag(KEY);
   if (!data) return;
   // Ahorro: si la partida es idéntica a la última que subimos, no se gasta nada en Firebase
   if (data === lastPushed) { setFlag("dd_dirty", null); return; }
   const uid = curUid, seq = dirtySeq, mine = localRev();
+  let base = mine;
+  await null;                                          // para que pushNow ya tenga marcado que hay uno en camino
   const u = auth.currentUser, ref = doc(db, "users", uid);
   let conflict = null;
   try {
     await runTransaction(db, async tx => {
+      conflict = null; base = mine;
       const sn = await tx.get(ref);
       const cloudRev = sn.exists() ? (sn.data().rev || 0) : 0;
-      if (sn.exists() && cloudRev !== mine) { conflict = { save: sn.data().save, rev: cloudRev }; return; }
+      if (sn.exists() && cloudRev > mine && isMine(uid, sn.data().save)) base = cloudRev;
+      else if (sn.exists() && cloudRev !== mine) { conflict = { save: sn.data().save, rev: cloudRev }; return; }
       // Nunca guardar la partida de OTRO jugador (otro ID de 9 dígitos) encima de esta cuenta
       const cp = sn.exists() ? pidOf(sn.data().save) : "", lp = pidOf(data);
       if (cp && lp && cp !== lp && !allowIdentity) { conflict = { save: sn.data().save, rev: cloudRev }; return; }
-      tx.set(ref, { save: data, rev: mine + 1, email: u?.email || null, name: u?.displayName || null, updatedAt: serverTimestamp() }, { merge: true });
+      markSent(uid, data);
+      tx.set(ref, { save: data, rev: base + 1, email: u?.email || null, name: u?.displayName || null, updatedAt: serverTimestamp() }, { merge: true });
     });
   } catch (e) {
     console.warn("[DripDash] No se pudo guardar en la nube:", e.code || e);
@@ -248,13 +269,13 @@ async function pushNow() {
     return;
   }
   cloudOk();
-  allowIdentity = false;
+  if (dirtySeq === seq) allowIdentity = false;
   if (uid !== curUid) return;                          // cambió la sesión mientras tanto
   if (conflict) {                                      // otro dispositivo guardó después → gana la nube
     adoptCloud(uid, conflict.save, conflict.rev, "☁️ Cargando tu partida más reciente…");
     return;
   }
-  setFlag("dd_rev", String(mine + 1));
+  setFlag("dd_rev", String(base + 1));
   lastPushed = data; lastPushAt = Date.now();
   if (dirtySeq === seq) setFlag("dd_dirty", null); else schedulePush();
   if (!toastShown) { toastShown = true; cloudToast("☁️ Guardado en la nube"); }   // solo la primera vez por sesión
@@ -271,14 +292,38 @@ function schedulePush() {
 }
 
 // Cada vez que el juego guarda, marcamos "pendiente" y subimos a la nube
+// Solo guarda la última pestaña que se usó. Si otra pestaña guardó después, esta tiene la partida vieja en memoria:
+// en vez de escribirla encima, se recarga con la buena.
+let myRaw = getFlag(KEY), oldTab = false;
+function tabIsOld() {
+  oldTab = true; frozen = true; synced = false; clearTimeout(pushTimer);
+  if (!document.hidden && !(window.DDBusy && window.DDBusy())) { oldTab = false; safeReload(); }
+}
+document.addEventListener("visibilitychange", () => { if (oldTab && !document.hidden) { oldTab = false; safeReload(); } });
 LS.setItem = function (k, v) {
+  if (k === KEY && oldTab) { tabIsOld(); return; }
   if (k === KEY && frozen) return;                     // recargando: ignorar la partida vieja en memoria
+  if (k === KEY) { const now = getFlag(KEY); if (now !== null && now !== myRaw) { tabIsOld(); return; } }
   rawSet(k, v);
+  if (k === KEY) myRaw = v;
   if (k === KEY) { dirtySeq++; setFlag("dd_dirty", "1"); schedulePush(); }
 };
 const rawRemove = LS.removeItem.bind(LS);
 document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) { clearTimeout(pushTimer); pushNow(); } });
 window.addEventListener("pagehide", () => { if (getFlag("dd_dirty")) { clearTimeout(pushTimer); pushNow(); } });
+
+// Al volver al juego después de un rato: si jugaste en otro celular, se carga lo nuevo ANTES de que cambies algo aquí
+let hidAt = 0;
+async function freshCheck() {
+  const uid = curUid; if (!uid || !synced || frozen || pushing || getFlag("dd_dirty") || (window.DDBusy && window.DDBusy())) return;
+  try {
+    const sn = await getDoc(doc(db, "users", uid)); if (!sn.exists()) return;
+    const d = sn.data(), rev = d.rev || 0;
+    if (uid !== curUid || !synced || frozen || pushing || getFlag("dd_dirty") || (window.DDBusy && window.DDBusy())) return;
+    if (rev > localRev() && d.save && !isMine(uid, d.save)) adoptCloud(uid, d.save, rev, "☁️ Cargando tu partida más reciente…");
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 60000) freshCheck(); });
 
 async function syncOnLoginInner(uid) {
   const owner = getFlag("dd_uid");                     // de quién es la partida guardada en este celular
@@ -297,6 +342,8 @@ async function syncOnLoginInner(uid) {
     // Misma cuenta y misma versión que la nube → la partida del celular está al día
     if (owner === uid && localRev() === cloudRev) { if (d.save === getFlag(KEY)) lastPushed = d.save; return false; }
     // Cualquier otro caso (otro celular guardó después, otra cuenta, navegador nuevo) → gana la nube
+    // La nube tiene algo que mandó este mismo celular (no llegó la respuesta) → se sigue con la de aquí
+    if (owner === uid && cloudRev > localRev() && isMine(uid, d.save) && pidOf(d.save) === pidOf(getFlag(KEY))) { setFlag("dd_rev", String(cloudRev)); if (d.save === getFlag(KEY)) lastPushed = d.save; else setFlag("dd_dirty", "1"); return false; }
     if (!d.save) { setFlag("dd_uid", uid); pageOwner = uid; setFlag("dd_rev", String(cloudRev)); return false; }
     if (adoptCloud(uid, d.save, cloudRev)) return true;
     return false;
