@@ -19,6 +19,11 @@ canvas#c{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
+<!-- Pantalla de carga: tapa el menú desde el primer instante hasta saber si hay sesión. dd-firebase.js la convierte en la de "Entrar con Google".
+     Mismo aspecto que #ddLogin.wait de dd-firebase.js. Si ese archivo no carga (sin internet), se quita sola y se puede jugar. -->
+<style>#ddLogin{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 30%,#2a1240 0%,#0d0f14 70%);font-family:Barlow,system-ui,sans-serif;color:#f4f4f2}#ddLogin h1{margin:0;font:clamp(40px,12vw,64px)/1 Bungee,sans-serif;color:#fff;text-shadow:0 0 18px #ff2bd6,0 0 36px #ff7a1a}#ddLogin.wait h1{animation:ddp 1s ease-in-out infinite alternate}#ddLogin p{margin:0;max-width:320px;font-size:16px}#ddLogin.hide{display:none}@keyframes ddp{from{opacity:.55}to{opacity:1}}</style>
+<div id="ddLogin" class="wait" data-carga="1"><h1>DRIP DASH</h1><p style="visibility:hidden" aria-hidden="true">Entra con tu cuenta de Google para guardar tu progreso, tu ropa y tus premios.</p><div style="height:52px"></div><div style="height:20px"></div></div>
+<script>function ddSinNube(){var b=document.getElementById('ddLogin');if(b&&b.dataset.carga)b.classList.add('hide')}setTimeout(ddSinNube,12000)</script>
 <canvas id="c"></canvas>
 
 <style>
@@ -3727,8 +3732,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=172;
+window.DD_VER=173;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=172"></script>
+<script type="module" src="dd-firebase.js?v=173" onerror="ddSinNube()"></script>
 </body></html>

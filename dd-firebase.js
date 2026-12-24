@@ -50,8 +50,8 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-const box = document.createElement("div");
-box.id = "ddLogin";
+const box = document.getElementById("ddLogin") || document.createElement("div");   // ya viene en index.html para tapar el menú desde el inicio
+box.id = "ddLogin"; delete box.dataset.carga;
 box.className = "wait";
 box.innerHTML = `
   <h1>DRIP DASH</h1>
