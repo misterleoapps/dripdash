@@ -29,7 +29,8 @@ canvas#c{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 <style>
 .hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:12px;font-weight:800;font-size:17px;pointer-events:none}
 .pill{background:rgba(10,12,18,.62);padding:6px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.18);white-space:nowrap}
-#hGifts,#hCoins{display:flex;align-items:center}#hDist{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;padding:5px 12px}#hDist small{font-size:11px;color:#ffd54a;font-weight:800;white-space:nowrap}#hDist.rec{border-color:#39ff88;box-shadow:0 0 12px rgba(57,255,136,.6)}#hDist.rec small{color:#39ff88}
+/* la cámara de muchos celulares está arriba al centro: ahí no va nada */
+#hGifts{margin-left:auto}#hGifts,#hCoins{display:flex;align-items:center;padding:6px 9px}@media(max-width:400px){.hud{gap:5px!important}#hGifts,#hCoins{font-size:15px;padding:6px 8px}}#hDist{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;padding:5px 12px}#hDist small{font-size:11px;color:#ffd54a;font-weight:800;white-space:nowrap}#hDist.rec{border-color:#39ff88;box-shadow:0 0 12px rgba(57,255,136,.6)}#hDist.rec small{color:#39ff88}
 #lb{position:fixed;top:70px;left:10px;background:rgba(10,12,18,.6);border-radius:12px;padding:8px 10px;font-size:13px;font-weight:700;pointer-events:none;min-width:150px}
 #lb div{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}
 #lb .me{color:var(--acc)}#lb .out{opacity:.45;text-decoration:line-through}
@@ -4205,8 +4206,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=194;
+window.DD_VER=195;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=194" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=195" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
