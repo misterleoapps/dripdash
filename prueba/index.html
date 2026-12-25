@@ -182,6 +182,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .topback{position:sticky;top:0;align-self:flex-start;z-index:6;min-height:40px;padding:6px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.35);background:rgba(10,12,30,.88);color:#fff;font:800 14px Barlow,sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.4);margin-bottom:-6px}
 .topback:active{transform:scale(.95)}
 .tbar{position:sticky;top:-24px;z-index:6;align-self:stretch;display:flex;margin:-24px -18px -4px;padding:24px 18px 8px;background:linear-gradient(180deg,#0a0c14 82%,rgba(10,12,20,0))}
+.screen.top>.tbar{margin-top:-24px}
 .tbar .topback{position:static;margin:0}
 .snowfx{position:relative;overflow:hidden}
 .snowfx::before{content:'';position:absolute;top:0;bottom:0;left:-24px;right:-24px;pointer-events:none;z-index:1;background-image:radial-gradient(circle at 14px 22px,#fff 0 1.7px,transparent 2.3px),radial-gradient(circle at 44px 8px,rgba(255,255,255,.85) 0 1.2px,transparent 1.8px),radial-gradient(circle at 70px 64px,#fff 0 2.4px,transparent 3px),radial-gradient(circle at 30px 40px,rgba(255,255,255,.75) 0 1px,transparent 1.5px),radial-gradient(circle at 60px 30px,rgba(255,255,255,.95) 0 1.9px,transparent 2.5px);background-size:80px 80px,60px 60px,120px 120px,50px 50px,100px 100px;animation:snowfall 7s linear infinite,snowsway 3.5s ease-in-out infinite alternate}
@@ -4375,8 +4376,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=198;
+window.DD_VER=199;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=198" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=199" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
