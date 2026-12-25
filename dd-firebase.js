@@ -1816,7 +1816,8 @@ ecss.textContent = `
 #ddEvPop .ev span{flex:1}
 #ddEvPop .ddX{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font:900 20px Barlow,sans-serif;line-height:38px;padding:0;z-index:5}
 #ddEvPop .nwImg{width:100%;max-height:260px;object-fit:cover;border-radius:12px;display:block}
-#ddEvPop .ev button{border:0;border-radius:10px;padding:8px 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,80,100,.6)}`;
+#ddEvPop .nwGoB,#ddEvPop .ev .nwGoB{width:100%;border:0;border-radius:14px;min-height:46px;padding:8px 12px;font:900 16px Barlow,sans-serif;color:#fff;background:linear-gradient(90deg,#ff2bd6,#ff7a1a)}
+#ddEvPop .ev button{border:0;border-radius:10px;padding:8px 10px;font:800 12px Barlow,sans-serif;color:#fff;background:rgba(255,80,100,.6)}`.replace(".ev button{", ".ev button:not(.nwGoB){");
 document.head.appendChild(ecss);
 const evPop = document.createElement("div"); evPop.id = "ddEvPop"; evPop.className = "hide"; evPop.innerHTML = `<div class="card"></div>`;
 document.body.appendChild(evPop);
@@ -2391,15 +2392,29 @@ window.DDNEWS = [];
 const seenNews = () => { try { return JSON.parse(localStorage.getItem("dd_news_seen") || "[]"); } catch (e) { return []; } };
 const markSeen = ids => { try { const s = new Set(seenNews()); ids.forEach(i => s.add(i)); localStorage.setItem("dd_news_seen", JSON.stringify([...s].slice(-200))); } catch (e) {} };
 async function loadNews() {
+  let ok = false;
   try {
     const q = await getDocs(query(collection(db, "news"), where("end", ">", Date.now())));
     window.DDNEWS = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((x, y) => (y.start || 0) - (x.start || 0));
+    ok = true;
   } catch (e) { console.warn("[DripDash] anuncios:", e.code || e); }
   const sn = seenNews(), dot = document.getElementById("dNews");
   if (dot) dot.classList.toggle("hidden", !window.DDNEWS.some(n => !sn.includes(n.id)));
+  return ok;
 }
+// 🔗 Destino del anuncio (campo "go"): un evento del panel ("ev:id"), la solicitud de influencer o un lugar del juego (window.DDGO, en index.html)
+function newsGo(n) {
+  const k = typeof n.go === "string" ? n.go : "";
+  if (!k) return null;
+  if (k === "infl") return { b: "VER REQUISITOS", go: openInflForm };
+  if (k.startsWith("ev:")) { const e = (window.DDEV || []).find(x => x.id === k.slice(3) && x.end > Date.now()); return e ? { b: "IR AL EVENTO", go: () => openEvent(e.id) } : null; }
+  const d = window.DDGO && window.DDGO().find(x => x.k === k);
+  return d && d.ok ? d : null; // si el evento ya terminó, el anuncio se queda sin botón
+}
+function followNews(n) { const d = newsGo(n); if (!d) return; nwQ = []; closeEv(); d.go(); }
+const goBtn = n => { const d = newsGo(n); return d ? `<button class="nwGoB">${evEsc(d.b)} ➜</button>` : ""; };
 const nwImgOk = u => typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(u);
-const newsCard = n => `<div class="ev" style="flex-direction:column;align-items:stretch;border-left:4px solid ${evEsc(n.color || "#7b2ff7")}">${nwImgOk(n.img) ? `<img class="nwImg" src="${n.img}" alt="">` : ""}<div style="display:flex;gap:8px;align-items:flex-start"><span style="font-size:28px;flex:none">${evEsc(n.emoji || "📢")}</span><span><b>${evEsc(n.title)}</b><br><small style="color:#c3c7d1;white-space:pre-line">${evEsc(n.body)}</small></span></div></div>`;
+const newsCard = n => `<div class="ev" data-nw="${evEsc(n.id)}" style="${newsGo(n) ? "cursor:pointer;" : ""}flex-direction:column;align-items:stretch;border-left:4px solid ${evEsc(n.color || "#7b2ff7")}">${nwImgOk(n.img) ? `<img class="nwImg" src="${n.img}" alt="">` : ""}<div style="display:flex;gap:8px;align-items:flex-start"><span style="font-size:28px;flex:none">${evEsc(n.emoji || "📢")}</span><span><b>${evEsc(n.title)}</b><br><small style="color:#c3c7d1;white-space:pre-line">${evEsc(n.body)}</small></span></div>${goBtn(n)}</div>`;
 const xBtn = `<button class="ddX" aria-label="Cerrar">✕</button>`;
 async function openNews() {
   const card = evPop.querySelector(".card");
@@ -2415,27 +2430,46 @@ async function openNews() {
   await loadNews();
   const box = card.querySelector("#nwList");
   if (box) box.innerHTML = window.DDNEWS.length ? window.DDNEWS.map(newsCard).join("") : `<small style="color:#9aa0ad">No hay anuncios nuevos por ahora.</small>`;
+  if (box) box.querySelectorAll("[data-nw]").forEach(el => el.onclick = () => { const n = window.DDNEWS.find(x => x.id === el.dataset.nw); if (n) followNews(n); });
   markSeen(window.DDNEWS.map(n => n.id)); const dot = document.getElementById("dNews"); if (dot) dot.classList.add("hidden");
   if (curUid) try { const a = await getDoc(doc(db, "inflApps", curUid)); const st = card.querySelector("#nwSt"); if (a.exists() && st) { const v = a.data().status;
     st.textContent = v === "aprobado" ? "✔ Ya eres influencer oficial" : v === "rechazado" ? "Tu solicitud no fue aprobada esta vez" : "⏳ Tu solicitud está en revisión"; } } catch (e) {}
 }
-// Al entrar al juego: muestra los anuncios marcados como "mostrar al entrar" que aún no ha visto
+// Al entrar al juego: los anuncios con "popup" salen en grande. freq: "dia" (una vez al día, también los anuncios viejos), "siempre" o "una".
+// Esperan en una fila hasta que el jugador esté en el menú y sin otra ventana abierta.
+let nwQ = [], nwTry = 0, nwAway = 0;
+const nwDay = () => new Date().toDateString();
+const nwPops = () => { try { return JSON.parse(localStorage.getItem("dd_news_pop") || "{}") || {}; } catch (e) { return {}; } };
 async function newsOnEntry() {
-  await loadNews();
-  const sn = seenNews(), L = window.DDNEWS.filter(n => n.popup && !sn.includes(n.id));
+  if (!await loadNews()) { if (nwTry++ < 5) setTimeout(newsOnEntry, 8000); return; }
+  nwTry = 0;
+  if (!(window.DDEV || []).length && window.DDNEWS.some(n => String(n.go || "").startsWith("ev:"))) await loadEvents(); // para que el botón sepa si el evento sigue activo
+  const p = nwPops(), hoy = nwDay();
+  nwQ = window.DDNEWS.filter(n => n.popup && (n.freq === "siempre" || (n.freq === "una" ? !p[n.id] : p[n.id] !== hoy))).slice(0, 3);
+  nwTick();
+}
+function nwTick() {
   const menu = document.getElementById("menu");
-  if (!L.length || !evPop.classList.contains("hide") || (menu && menu.classList.contains("hidden"))) return;
-  const card = evPop.querySelector(".card"), n = L[0];
+  if (!nwQ.length || document.hidden || !evPop.classList.contains("hide") || !menu || menu.classList.contains("hidden") || document.querySelector(".modal:not(.hidden)")) return;
+  const n = nwQ.shift(); if (n.end > Date.now()) popNews(n);
+}
+setInterval(nwTick, 700);
+function popNews(n) {
+  const card = evPop.querySelector(".card"), d = newsGo(n);
   card.style.boxShadow = `0 0 0 2px ${n.color || "#7b2ff7"} inset, 0 0 28px ${n.color || "#7b2ff7"}66`;
   card.style.position = "relative";
-  card.innerHTML = `${xBtn}<small style="font-weight:900;letter-spacing:2px;color:#b99bff">📢 ANUNCIO</small>${nwImgOk(n.img) ? `<img class="nwImg" src="${n.img}" alt="">` : `<div style="font-size:54px;line-height:1">${evEsc(n.emoji || "📢")}</div>`}
+  card.innerHTML = `${xBtn}<small style="font-weight:900;letter-spacing:2px;color:#b99bff">📢 ANUNCIO</small>${nwImgOk(n.img) ? `<img class="nwImg" src="${n.img}" alt=""${d ? ' style="cursor:pointer"' : ""}>` : `<div style="font-size:54px;line-height:1">${evEsc(n.emoji || "📢")}</div>`}
     <h2 style="color:#fff;font-size:20px">${nwImgOk(n.img) ? evEsc(n.emoji || "📢") + " " : ""}${evEsc(n.title)}</h2><p style="margin:0;color:#e6e8ee;font-weight:600;white-space:pre-line">${evEsc(n.body)}</p>
-    ${L.length > 1 ? `<div class="row"><button class="btn" id="nwAll">VER TODOS (${L.length})</button></div>` : ""}`;
-  evPop.classList.remove("hide");
+    ${goBtn(n)}${nwQ.length ? `<div class="row"><button class="btn" id="nwAll">VER TODOS (${nwQ.length + 1})</button></div>` : ""}`;
+  evPop.classList.remove("hide"); card.scrollTop = 0;
   markSeen([n.id]);
-  card.querySelector(".ddX").onclick = () => { closeEv(); setTimeout(newsOnEntry, 400); };
-  const all = card.querySelector("#nwAll"); if (all) all.onclick = () => { markSeen(L.map(x => x.id)); openNews(); };
+  try { const p = nwPops(), q = {}; for (const x of window.DDNEWS) if (p[x.id]) q[x.id] = p[x.id]; q[n.id] = nwDay(); localStorage.setItem("dd_news_pop", JSON.stringify(q)); } catch (e) {}
+  card.querySelector(".ddX").onclick = closeEv; // si hay otro en la fila, sale solo
+  card.querySelectorAll(".nwGoB,.nwImg").forEach(b => b.onclick = () => followNews(n));
+  const all = card.querySelector("#nwAll"); if (all) all.onclick = () => { nwQ = []; openNews(); };
 }
+// En la app el juego se queda abierto: volver después de 30 minutos también cuenta como entrar
+document.addEventListener("visibilitychange", () => { if (document.hidden) { nwAway = Date.now(); return; } if (newsStarted2 && nwAway && Date.now() - nwAway > 18e5) newsOnEntry().catch(() => {}); });
 // 📍 Pregunta el país una vez, cuando la partida ya cargó y no hay otro aviso abierto
 const regIv = setInterval(() => { if (!curUid || !synced || document.hidden || !newsStarted2 || !evPop.classList.contains("hide")) return; try { if (window.DDAskReg && window.DDAskReg()) clearInterval(regIv); } catch (e) { clearInterval(regIv); } }, 1500);
 let newsStarted = false, newsStarted2 = false;
@@ -2611,13 +2645,18 @@ function setupNewsAdmin(card) {
     <div id="nwIP" style="display:none;width:100%;position:relative"><img id="nwIPi" class="nwImg" alt=""><button id="nwIX" style="position:absolute;top:6px;right:6px;border-radius:50%;width:32px;height:32px;padding:0">✕</button></div>
     <label>Color</label><select id="nwC">${EV_COLORS.map((c, i) => `<option value="${c}">${["Rosa neón", "Azul", "Naranja", "Verde", "Dorado", "Morado", "Rojo"][i]}</option>`).join("")}</select>
     <label>Cuánto tiempo se ve</label><select id="nwD">${[1, 3, 7, 14, 30].map(d => `<option value="${d}"${d === 7 ? " selected" : ""}>${d} ${d === 1 ? "día" : "días"}</option>`).join("")}</select>
-    <label style="display:flex;gap:8px;align-items:center;color:#e6e8ee"><input id="nwP" type="checkbox" checked style="width:22px;height:22px;flex:none;margin:0"><span>Mostrarlo en grande al entrar al juego</span></label>
+    <label>Al tocarlo, llevar a… (enlace)</label><select id="nwL"></select>
+    <label>Mostrarlo en grande al entrar al juego</label><select id="nwP"><option value="dia" selected>Una vez al día</option><option value="siempre">Cada vez que entren</option><option value="una">Solo una vez</option><option value="">No, solo en la sección Anuncios</option></select>
     <div class="row"><button class="btn" id="nwGo" style="background:linear-gradient(90deg,#7b2ff7,#00a8ff)">📢 PUBLICAR ANUNCIO</button></div>
     <p id="nwMsg" style="margin:0;font-weight:800"></p>
     <div id="nwAct" style="width:100%;display:flex;flex-direction:column;gap:6px"></div>`;
+  const places = () => [{ k: "", n: "Ningún lado (solo el mensaje)" }, ...(window.DDEV || []).filter(e => e.end > Date.now()).map(e => ({ k: "ev:" + e.id, n: (e.type === "wheel" ? "🎰 " : "🎟️ ") + (e.title || "Evento") })), ...(window.DDGO ? window.DDGO().filter(x => x.ok) : []), { k: "infl", n: "🎬 Solicitud de influencer" }];
+  box.querySelector("#nwL").innerHTML = places().map(x => `<option value="${evEsc(x.k)}">${evEsc(x.n)}</option>`).join("");
+  const goTxt = n => { if (!n.go) return ""; const d = places().find(x => x.k === n.go); return "🔗 " + (d ? d.n : "Enlace terminado") + " · "; };
+  const popTxt = n => !n.popup ? "" : n.freq === "siempre" ? "Sale cada vez que entran · " : n.freq === "una" ? "Sale una vez al entrar · " : "Sale al entrar, una vez al día · ";
   const list = async () => {
     await loadNews(); const el = box.querySelector("#nwAct");
-    el.innerHTML = window.DDNEWS.length ? window.DDNEWS.map(n => `<div class="ev"><span>${evEsc(n.emoji || "📢")} <b>${evEsc(n.title)}</b><br><small>${n.popup ? "Sale al entrar · " : ""}Termina en ${leftTxt(n.end - Date.now())}</small></span><button data-del="${evEsc(n.id)}">Quitar</button></div>`).join("") : `<small style="color:#9aa0ad">No hay anuncios activos.</small>`;
+    el.innerHTML = window.DDNEWS.length ? window.DDNEWS.map(n => `<div class="ev"><span>${evEsc(n.emoji || "📢")} <b>${evEsc(n.title)}</b><br><small>${evEsc(goTxt(n))}${popTxt(n)}Termina en ${leftTxt(n.end - Date.now())}</small></span><button data-del="${evEsc(n.id)}">Quitar</button></div>`).join("") : `<small style="color:#9aa0ad">No hay anuncios activos.</small>`;
     el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "¿Seguro?"; return; }
       b.disabled = true; try { await deleteDoc(doc(db, "news", b.dataset.del)); } catch (e) {} list();
@@ -2648,9 +2687,9 @@ function setupNewsAdmin(card) {
     try {
       const now = Date.now();
       await addDoc(collection(db, "news"), { title: t, body, emoji: box.querySelector("#nwE").value, color: box.querySelector("#nwC").value,
-        popup: box.querySelector("#nwP").checked, img, start: now, end: now + (parseInt(box.querySelector("#nwD").value, 10) || 7) * 864e5, by: curUid, createdAt: serverTimestamp() });
+        popup: !!box.querySelector("#nwP").value, freq: box.querySelector("#nwP").value || "una", go: box.querySelector("#nwL").value, img, start: now, end: now + (parseInt(box.querySelector("#nwD").value, 10) || 7) * 864e5, by: curUid, createdAt: serverTimestamp() });
       m.style.color = "#39ff88"; m.textContent = "✓ ¡Publicado! Ya lo ven todos en 📢 Anuncios.";
-      box.querySelector("#nwT").value = ""; box.querySelector("#nwB").value = ""; img = ""; fin.value = ""; prev.style.display = "none"; list();
+      box.querySelector("#nwT").value = ""; box.querySelector("#nwB").value = ""; box.querySelector("#nwL").value = ""; img = ""; fin.value = ""; prev.style.display = "none"; list();
     } catch (e) { m.style.color = "#ff6b81"; m.textContent = "❌ No se pudo publicar (" + (e.code || "error") + "). ¿Publicaste las reglas nuevas?"; }
   };
   list();
