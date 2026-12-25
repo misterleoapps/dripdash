@@ -275,6 +275,21 @@ def juego():
             ok("Perfil: el puesto espera al ranking y sale bien", (a, g.inner_text("#pPos")) == ("…", "#4"), (a, g.inner_text("#pPos")))
             c.close()
 
+        # --- el botón VOLVER no tapa las pestañas del ranking al bajar (desde la v198)
+        c, g = abrir(partida())
+        g.evaluate("DDR.show('rank')")
+        g.evaluate("document.getElementById('rkList').style.minHeight='1600px'")
+        malo = g.evaluate("""()=>{const s=document.getElementById('rank'),v=s.querySelector('.topback'),bar=v.parentElement;
+          for(let y=0;y<=260;y+=10){s.scrollTop=y;const b=v.getBoundingClientRect(),f=bar.getBoundingClientRect();
+            if(b.top<0||b.bottom>f.bottom||f.left>0||f.right<innerWidth)return y;
+            for(const t of document.querySelectorAll('#rkTabs button')){const r=t.getBoundingClientRect();
+              if(r.top>=f.bottom){const e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(!t.contains(e))return y;}}}
+          return -1}""")
+        alto = g.evaluate("(()=>{document.getElementById('rank').scrollTop=0;return document.querySelector('#rank .topback').getBoundingClientRect().top})()")
+        ok("Ranking: no queda un hueco de más arriba de VOLVER", alto <= 26, alto)
+        ok("Ranking: VOLVER va en su propia barra y no tapa las pestañas", malo == -1, malo)
+        c.close()
+
         # --- podio del ranking (desde la v151)
         if "function podMedal" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(region="México"), servidor=True)
@@ -520,6 +535,8 @@ def juego():
             probar_guardado(b, fb, ok)
             from presencia import probar_presencia
             probar_presencia(b, fb, ok)
+            from anuncios import probar_anuncios
+            probar_anuncios(abrir, partida, fb, ok)
 
         # --- lista de amigos: el botón INVITAR cambia de color cuando cambia el estado (desde la v190)
         c, g = abrir(partida())
