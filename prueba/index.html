@@ -199,26 +199,26 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .rg{font-style:normal;display:inline-block;filter:hue-rotate(150deg) saturate(2.4) brightness(1.05)}
 .pack .bonus{white-space:nowrap}
 @media(max-width:380px){.cur>span:first-of-type{display:none}}
+.mpic{position:relative;flex:none;display:block;line-height:0;z-index:2}.mped{position:absolute;right:-5px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:#0d0f14;border:1px solid #7ff6ff;font:normal 9px/17px sans-serif;text-align:center}.mpic .dot{top:-2px;right:-4px;width:9px;height:9px}
+.psw{width:100%;display:flex;flex-direction:column;align-items:center;gap:inherit}#psTabs button{position:relative;padding:8px 12px}
 /* el nombre se corta antes que la V, y los números no le quitan espacio */
 .ltop .me-chip{flex:0 1 auto}#mName{display:flex;align-items:center;max-width:130px}#mName .nmt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mName .vchk{flex:none}.ltop .cur{flex:none;gap:5px}.ltop .cur>span{padding:5px 7px;font-size:13px}@media(max-width:408px){.ltop{gap:5px}.ltop .me-chip{gap:6px;padding-right:6px}.ltop .cur{gap:4px}.ltop .cur>span{padding:5px;font-size:12px}}
 </style>
 <div class="screen" id="menu">
   <div class="ltop">
-    <button class="me-chip" id="mChip"><canvas id="mMini" width="72" height="72"></canvas><span><b id="mName">—</b><small id="mLv">—</small></span></button>
+    <button class="me-chip" id="mChip" aria-label="Mi perfil"><span class="mpic"><canvas id="mMini" width="72" height="72"></canvas><i class="mped">✏️</i><i class="dot hidden" id="dProf"></i></span><span><b id="mName">—</b><small id="mLv">—</small></span></button>
     <div class="cur"><button class="mailb" id="bMail" aria-label="Buzón">📬<i class="dot hidden" id="dMail"></i></button><span>🏆 <span id="mBest">0</span> m</span><span>🪙 <span id="mCoins">0</span></span><span><i class="rg">💎</i> <span id="mGems">0</span></span></div>
   </div>
   <h1 class="logo">DRIP <em>DASH</em></h1>
   <button class="mus" id="bMusic" aria-label="Ajustes">⚙️</button>
   <button class="mus" id="bFind" aria-label="Amigos" style="left:12px;right:auto">🤝<i class="dot hidden" id="dFind"></i></button>
   <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">⚙️ AJUSTES</h2><b>🎮 Gráficos</b><div style="display:flex;gap:6px;width:100%" id="gfxB"><button class="b alt" data-g="auto" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Automático</button><button class="b alt" data-g="low" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Bajo</button><button class="b alt" data-g="high" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Alto</button></div><p class="note" id="gfxN" style="margin:0"></p><b>🛹 Patineta</b><div style="display:flex;gap:6px;width:100%" id="abB"><button class="b alt" data-s="l" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">⬅️ Izquierda</button><button class="b alt" data-s="r" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Derecha ➡️</button></div><button class="b alt" id="abT" style="min-width:0;width:100%;font-size:14px"></button><b>🟢 Estado</b><button class="b alt" id="prHide" style="min-width:0;width:100%;font-size:14px"></button><b>🎵 Música</b><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
-  <button class="season" id="mSeason"><span>🔥 TEMPORADA 1 · CIUDAD DE FUEGO</span><small id="mSeasonT"></small></button>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
   <button class="season mevbtn hidden" id="mMEV"><span id="mMEVn"></span><small id="mMEVt"></small></button>
   <button class="season nybtn hidden" id="mNY"><span>🕛 EVENTO MEDIANOCHE 2027</span><small id="mNYT"></small></button>
   <div class="stage">
     <div class="side">
       <button class="nb" id="bPass" style="--nc:#c13bd6;font-size:9.5px;line-height:1.05;text-align:center;gap:2px;background:linear-gradient(160deg,rgba(193,59,214,.35),rgba(10,12,30,.85))"><i class="ic" style="font-size:21px">🔥</i>Pase de<br>Temporada<i class="dot hidden" id="dPass"></i></button>
-      <button class="nb" id="bMiss" style="--nc:#00f0ff"><i class="ic">🎯</i>Misiones<i class="dot hidden" id="dMiss"></i></button>
       <button class="nb" id="bRank" style="--nc:#ffd54a"><i class="ic">🏆</i>Ranking</button>
       <button class="nb" id="bMail2" style="--nc:#7b8cff"><i class="ic">📬</i>Buzón<i class="dot hidden" id="dMail2"></i></button>
       <button class="nb" id="mNews" style="--nc:#a46bff"><i class="ic">📢</i>Anuncios<i class="dot hidden" id="dNews"></i></button>
@@ -227,7 +227,6 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
     <div class="side">
       <button class="nb" id="bShop" style="--nc:#ff4d6d"><i class="ic">🛒</i>Tienda</button>
       <button class="nb" id="bWard" style="--nc:#ff2bd6"><i class="ic">👕</i>Vestidor<i class="dot hidden" id="dWard"></i></button>
-      <button class="nb" id="bProf" style="--nc:#39ff88"><i class="ic">👤</i>Perfil<i class="dot hidden" id="dProf"></i></button>
       <button class="nb" id="bRoom" style="--nc:#ff7a1a"><i class="ic">👥</i>Sala</button>
     </div>
   </div>
@@ -712,16 +711,16 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   </div>
   <button class="b alt" id="bBackMail">VOLVER</button>
 </div>
-<div class="screen top hidden" id="miss">
-  <h2>MISIONES DIARIAS</h2>
-  <p class="sub" id="mReset"></p>
-  <div class="list" id="mList"></div>
-  <p class="note">Cada misión da monedas y experiencia para el pase de temporada. Se renuevan cada día.</p>
-  <button class="b alt" id="bBackM">VOLVER</button>
-</div>
 <div class="screen top hidden" id="pass">
   <h2 id="psTitle">PASE · TEMPORADA 1</h2>
-  <div class="tabs" id="psTabs"><button data-s="0" class="on">T1 · Ciudad de Fuego</button><button data-s="1">T2 · Calle Legendaria</button></div>
+  <div class="tabs" id="psTabs"><button data-s="0" class="on">🔥 Pase</button><button data-s="2">🎯 Misiones<i class="dot hidden" id="dMiss"></i></button><button data-s="1">🔒 Temporada 2</button></div>
+  <div class="psw hidden" id="psMiss">
+    <p class="sub" id="mReset"></p>
+    <div class="list" id="mList"></div>
+    <p class="note">Cada misión da monedas y experiencia para el pase de temporada. Se renuevan cada día.</p>
+  </div>
+  <div class="psw hidden" id="psSoon"><div style="width:100%;max-width:420px;box-sizing:border-box;padding:34px 18px;border-radius:20px;border:2px dashed rgba(193,59,214,.7);background:radial-gradient(circle at 50% 30%,rgba(193,59,214,.35),rgba(10,12,30,.92) 70%);text-align:center"><div style="font-size:64px;line-height:1.1">🔒</div><div style="font:46px/1.2 Bungee,Impact,sans-serif;color:#fff;text-shadow:0 0 18px #c13bd6">???</div><b style="display:block;margin:8px 0;font-size:18px;color:#ffd54a">PRÓXIMAMENTE</b><p class="note" style="margin:0">El próximo pase es un secreto. Se revela cuando termine la Temporada 1.</p></div></div>
+  <div class="psw" id="psMain">
   <p class="sub" id="psEnd"></p>
   <div style="width:100%;max-width:520px"><b id="psLv"></b> <small id="psXp" style="color:#9aa0ad"></small><div class="pbar"><i id="psBar"></i></div></div>
   <button class="b elite" id="bElite">DESBLOQUEAR PASE ÉLITE · $4.99</button>
@@ -731,6 +730,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <div id="psHero" class="hidden" style="display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:center;width:100%;box-sizing:border-box;padding:12px;border-radius:16px;border:1px solid #ffd54a;background:linear-gradient(135deg,rgba(200,30,40,.35),rgba(10,12,30,.92));box-shadow:0 0 18px rgba(255,213,74,.3);text-align:left"></div>
   <div class="phead"><span>Nivel</span><span>Gratis</span><span>Élite</span></div>
   <div class="list" id="psList"></div>
+  </div>
   <button class="b alt" id="bBackPs">VOLVER</button>
 </div>
 <div class="screen hidden" id="buy">
@@ -2607,13 +2607,13 @@ function useBoard(){if(state==='play'&&run.charge>=1&&run.board<=0){run.board=ru
 $('ability').addEventListener('pointerdown',e=>{e.stopPropagation();useBoard()});
 
 /* ---------- pantallas ---------- */
-const screens=['menu','over','ad','lobby','intro','rover','ward','prof','miss','pass','buy','rank','mail','shop','lab','event','mev','nyev','find'];
+const screens=['menu','over','ad','lobby','intro','rover','ward','prof','pass','buy','rank','mail','shop','lab','event','mev','nyev','find'];
 function show(id){if(state==='spec'&&id!==null){SP=null;state='rover';}document.body.classList.toggle('spec',state==='spec');bgDirty=true;abSide();if(id!=='ward'&&id!=='prof')try{nwFlush()}catch(e){}
  if(id==='menu')try{nyMenu();mevMenu()}catch(e){}
  for(const s of screens)$(s).classList.toggle('hidden',s!==id);
  const playing=id===null;$('ability').classList.toggle('hidden',!playing||state==='spec');$('hud').style.opacity=playing?1:0;
  $('lb').classList.toggle('hidden',!(playing&&mode==='room'));
- if(id==='menu'){zoneIdx=3;updDots();ensurePass();$('mBest').textContent=save.best;$('mCoins').textContent=kNum(save.coins);avatar($('mAv'),myLook());$('mTags').innerHTML=tags(me());miniAv($('mMini'));$('mName').innerHTML=`<span class="nmt">${esc(save.name)}</span>`+(vbMe());$('mName').classList.toggle('gname',!!save.creator);$('mChip').style.background=banBg(0.45);$('mLv').textContent=rankOf(save.xp).name+' · Nv '+passLv();$('mSeasonT').textContent='Temporada activa';$('mEventG').textContent='🎁 '+save.ev.gifts;}
+ if(id==='menu'){zoneIdx=3;updDots();ensurePass();$('mBest').textContent=save.best;$('mCoins').textContent=kNum(save.coins);avatar($('mAv'),myLook());$('mTags').innerHTML=tags(me());miniAv($('mMini'));$('mName').innerHTML=`<span class="nmt">${esc(save.name)}</span>`+(vbMe());$('mName').classList.toggle('gname',!!save.creator);$('mChip').style.background=banBg(0.45);$('mLv').textContent=rankOf(save.xp).name+' · Nv '+passLv();$('mEventG').textContent='🎁 '+save.ev.gifts;}
 }
 function miniAv(cv){drawPicTo(cv,g=>{const H=cv.height,u=H*1.5;drawFront(g,cv.width/2,H*0.58+1.744*u,u,myLook())});}
 function me(){return{name:save.name,look:myLook(),founder:save.founder,tester:save.tester,creator:!!save.creator,verified:!!save.influencer,mod:!!save.mod,xp:save.xp,me:true}}
@@ -2779,8 +2779,8 @@ function renderWard(){
  for(const b of $('tabs').querySelectorAll('button'))b.onclick=()=>{if(b.dataset.t!==tab)nwFlush();tab=b.dataset.t;renderWard()};
  const L=save.look,wb=$('wBody'),mine=wView==='mine';
  // Qué va en cada lado: la lista completa de la sección y cuáles ya son tuyos
- const secAll=tab==='suit'?SUITS:tab==='emote'?EMOTES:tab==='trail'?TRAILS:ITEMS[tab]?ITEMS[tab].filter(it=>!FULLOF[it.id]):null;
- const secOwn=x=>tab==='suit'?x.items.every(id=>owns(byId(id))):tab==='emote'?ownE(x.id):tab==='trail'?ownT(x.id):owns(x),inView=x=>!!secOwn(x)===mine;
+ const secOwn=x=>tab==='suit'?x.items.every(id=>owns(byId(id))):tab==='emote'?ownE(x.id):tab==='trail'?ownT(x.id):owns(x),secL=tab==='suit'?SUITS:tab==='emote'?EMOTES:tab==='trail'?TRAILS:ITEMS[tab]?ITEMS[tab].filter(it=>!FULLOF[it.id]):null;
+ const secAll=secL&&secL.filter(x=>!t2Hid(x)||secOwn(x)),inView=x=>!!secOwn(x)===mine&&(!mine?!t2Hid(x):true);
  let vw='';if(secAll){const n=secAll.filter(secOwn).length;vw=`<div class="wvw"><button data-vw="mine" class="${mine?'on':''}">👕 LO MÍO (${n})</button><button data-vw="get" class="${mine?'':'on'}">🛒 POR CONSEGUIR (${secAll.length-n})</button></div>`;
   if(!secAll.some(inView))vw+=`<p class="sub">${mine?(tab==='suit'?'Todavía no tienes trajes completos. Mira los que hay en POR CONSEGUIR.':'Todavía no tienes nada aquí.'):'🎉 ¡Ya tienes todo lo de esta sección!'}</p>`;}
  const wireVw=()=>{for(const b of wb.querySelectorAll('[data-vw]'))b.onclick=()=>{if(wView===b.dataset.vw)return;nwFlush();wView=b.dataset.vw;renderWard();};};
@@ -3413,10 +3413,10 @@ const colRk=(x,ok)=>ok?0:x.soon?2:1;
 function curPicId(){return(PICS.find(x=>x.id===save.pic&&picOk(x))||PICS[0]).id}
 function picStatus(pc){if(picOk(pc))return curPicId()===pc.id?'✓ PUESTA':'PONER';if(pc.soon)return'⏳ Próximamente · '+pc.soon;if(pc.inv)return'🔒 Invita '+pc.inv+' amigos';if(pc.g)return'💎 '+pc.g;if(pc.ps)return'🔒 '+(pc.el?'Élite':'Pase')+' T'+pc.ps;if(pc.ev)return'🔒 '+pc.ev;if(pc.req)return'🔒 '+(REQN[pc.req]||'Bloqueada');return'🪙 '+pc.p}
 function banStatus(b){if(banOk(b)){const l=banLeft(b.id);return(curBan().id===b.id?'✓ PUESTO':'PONER')+(l?' · '+l:'')}if(b.soon)return'⏳ Próximamente · '+b.soon;if(b.g)return'💎 '+b.g;if(b.inv)return'🔒 Invita '+b.inv+' amigos';if(b.ev)return'🔒 '+b.ev;if(b.s)return'🔒 '+(b.el?'Élite':'Pase')+' T'+b.s;if(b.req&&REQN[b.req])return'🔒 '+REQN[b.req];return'🔒 Bloqueado'}
-function colPics(el,L){const nw=nwSet(),nk=x=>nw.has('p:'+x.id);for(const k of nw)if(k[0]==='p')nwShown.add(k);const cur=curPicId(),arr=PICS.slice().sort((a,b)=>(nk(b)?1:0)-(nk(a)?1:0)||colRk(a,picOk(a))-colRk(b,picOk(b)));
+function colPics(el,L){const nw=nwSet(),nk=x=>nw.has('p:'+x.id);for(const k of nw)if(k[0]==='p')nwShown.add(k);const cur=curPicId(),arr=PICS.filter(x=>picOk(x)||!t2Hid(x)).sort((a,b)=>(nk(b)?1:0)-(nk(a)?1:0)||colRk(a,picOk(a))-colRk(b,picOk(b)));
  el.innerHTML=arr.map(pc=>{const ok=picOk(pc);return`<button data-p="${pc.id}" class="${cur===pc.id?'on':''}${ok?'':' lk'}${pc.soon?' sn':''}">${nk(pc)?NWB('NUEVO'):pc.soon?'<span class="soonb">PRONTO</span>':''}<canvas width="96" height="96"></canvas><b>${esc(pc.n)}</b><small>${stH(picStatus(pc))}</small></button>`}).join('');
  el.querySelectorAll('button').forEach(b=>{const pc=PICS.find(x=>x.id===b.dataset.p),cv=b.querySelector('canvas'),g=cv.getContext('2d');if(pc.id==='char'){const u=cv.height*0.9;drawFront(g,cv.width/2,cv.height*0.5+1.42*u,u,L||myLook())}else drawIcon(g,cv.width,cv.height,pc);b.onclick=()=>{pSelPic=pc.id;showItem('pic',pc.id);};});}
-function colBans(el){const nw=nwSet(),nk=x=>nw.has('b:'+x.id);for(const k of nw)if(k[0]==='b')nwShown.add(k);const cur=curBan().id,arr=BANS.slice().sort((a,b)=>(nk(b)?1:0)-(nk(a)?1:0)||colRk(a,banOk(a))-colRk(b,banOk(b)));
+function colBans(el){const nw=nwSet(),nk=x=>nw.has('b:'+x.id);for(const k of nw)if(k[0]==='b')nwShown.add(k);const cur=curBan().id,arr=BANS.filter(x=>banOk(x)||!t2Hid(x)).sort((a,b)=>(nk(b)?1:0)-(nk(a)?1:0)||colRk(a,banOk(a))-colRk(b,banOk(b)));
  el.innerHTML=arr.map(b=>{const ok=banOk(b);return`<button data-b="${b.id}" class="${cur===b.id?'on':''}${ok?'':' lk'}${b.soon?' sn':''}">${nk(b)?NWB('NUEVO'):b.soon?'<span class="soonb">PRONTO</span>':''}<span class="bth" style="--bn:${b.bn}"></span><b>${esc(b.n)}</b><small>${stH(banStatus(b))}</small></button>`}).join('');
  for(const x of el.querySelectorAll('button'))x.onclick=()=>{pSelBan=x.dataset.b;showItem('ban',x.dataset.b);};}
 function animCV(){return window._ddAnim||(window._ddAnim=new Map())}setInterval(()=>{for(const[cv,pc]of animCV()){if(!cv.isConnected){animCV().delete(cv);continue}const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);pc.draw(g,cv.width,cv.height);}},40);
@@ -3561,7 +3561,7 @@ $('pRgB').onclick=askReg;
 $('pInfl').onclick=()=>{save.influencer=!save.influencer;if(save.influencer){save.banner='estrella';save.pic='estrella';showBanner('V · VERIFICADO');beep(1318,0.2,'triangle');}else{if(['estrella','viral'].includes(save.banner))save.banner='ml';if(['estrella','viral'].includes(save.pic))save.pic='ml';}persist();renderProf();miniAv($('mMini'));$('prof').scrollTop=0;};
 $('pUidCp').onclick=()=>{try{navigator.clipboard.writeText(save.uid).then(()=>{$('pUidCp').textContent='✓ Copiado';setTimeout(()=>$('pUidCp').textContent='📋 Copiar',1500)}).catch(()=>{$('pUidCp').textContent=save.uid})}catch(e){$('pUidCp').textContent=save.uid}};
 $('pUidCp2').onclick=()=>{const b=$('pUidCp2');try{navigator.clipboard.writeText(save.uid).then(()=>{b.textContent='✓ Copiado';setTimeout(()=>b.textContent='📋 Copiar',1500)}).catch(()=>{b.textContent='Mantén presionado el ID'})}catch(e){b.textContent='Mantén presionado el ID'}};
-$('bProf').onclick=openProf;$('mChip').onclick=openProf;
+$('mChip').onclick=openProf;
 for(const[id,d]of[['pioMinus',-1],['pioPlus',1]])$(id).onclick=()=>{let m=(save.pioMonths>=1?save.pioMonths:7)+d;m=Math.max(1,Math.min(7,m));save.pioMonths=m>6?0:m;if(!save.pioMonths&&save.look.shirt==='s_pio')save.look.shirt='s_blanca';persist();renderProf();};$('bBackP').onclick=()=>show('menu');
 
 /* ---------- misiones diarias ---------- */
@@ -3573,12 +3573,12 @@ function ensureDaily(){const d=today();if(save.daily&&save.daily.date===d)return
  save.daily={date:d,m:ms};persist();}
 function prog(t,v=1,set=false){ensureDaily();for(const m of save.daily.m){if(m.t!==t||m.p>=m.x)continue;m.p=set?Math.max(m.p,v):m.p+v;if(m.p>=m.x){m.p=m.x;showBanner('✓ MISIÓN CUMPLIDA');beep(1046,0.2,'triangle')}}}
 function untilTxt(ms){const h=Math.floor(ms/3600000),d=Math.floor(h/24);return d>0?`${d} d ${h%24} h`:`${h} h ${Math.floor(ms/60000)%60} min`}
-function renderMiss(){ensureDaily();const now=new Date(),tm=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+const missRdy=()=>{ensureDaily();return save.daily.m.some(m=>m.p>=m.x&&!m.cl)};
+function renderMiss(){ensureDaily();$('dMiss').classList.toggle('hidden',!missRdy());const now=new Date(),tm=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
  $('mReset').textContent='Nuevas misiones en '+untilTxt(tm-now);
  $('mList').innerHTML=save.daily.m.map((m,i)=>`<div class="mis${m.cl?' done':''}"><div><b>${esc(m.n)}</b><br><small>🪙 ${m.c} · +150 XP de pase · ${Math.min(m.p,m.x)}/${m.x}</small><div class="pbar"><i style="width:${Math.min(100,m.p/m.x*100)}%"></i></div></div>${m.cl?'<span class="tag">HECHA</span>':`<button class="b" data-i="${i}" ${m.p<m.x?'disabled':''}>RECLAMAR</button>`}</div>`).join('');
  for(const b of $('mList').querySelectorAll('button'))b.onclick=()=>{const mi=+b.dataset.i,m=save.daily.m[mi];if(m.p<m.x||m.cl)return;const fin=()=>{m.cl=true;addPassXP(150);gainXP(20);persist();beep(1200,0.15,'triangle');renderMiss()};if(CSRV()){coinOp({op:'mission',d:save.daily.date,i:mi},fin);return;}save.coins+=m.c;fin()};
 }
-$('bMiss').onclick=()=>{renderMiss();show('miss')};$('bBackM').onclick=()=>show('menu');
 
 /* ---------- pase de temporada ---------- */
 // Dificultad del pase (v143): cada tramo cuesta más. Niveles 2-10: 600 XP, 11-20: 1,200 XP, 21-30: 1,800 XP (total 35,400).
@@ -3596,6 +3596,8 @@ function trackOf(si,t){const o={},FL=[1,3,5,8,13,15,18,23,25,28,30],FC=[100,100,
  const it=SEASONS[si][t==='f'?'free':'elite'];for(const l in it)o[l]=typeof it[l]==='string'?['i',it[l]]:it[l];return o;}
 const FREE=trackOf(0,'f'),ELITE=trackOf(0,'e');let psView=0;
 const seasonId=()=>'T1';
+// El próximo pase es sorpresa: mientras dure la Temporada 1, lo de la T2 no sale en el Pase, el Vestidor ni el Perfil de quien no lo tiene
+const t2Sec=()=>seasonId()==='T1',t2Hid=x=>t2Sec()&&(x.p===-5||x.s===2||x.ps===2||x.pass==='T2');
 function ensurePass(){const s=seasonId();if(save.pass.season!==s){save.pass={season:s,xp:0,elite:false,cf:[],ce:[],cv:2};persist();}else if(passConv())persist();}
 const passLv=()=>{passConv();return lvOfXp(save.pass.xp)};
 function addPassXP(v){ensurePass();const a=passLv();save.pass.xp+=v;const b=passLv();if(b>a){showBanner('PASE: NIVEL '+b);beep(784,0.25,'triangle')}}
@@ -3635,7 +3637,11 @@ function rwHtml(r,l,track,lv,pre){if(!r)return`<div class="rw${track==='e'?' el'
  const got=!pre&&(track==='f'?save.pass.cf:save.pass.ce).includes(l),open=!pre&&l<=lv&&(track==='f'||save.pass.elite);
  const lab=rwLabel(r);if(lab===null)return'';
  return`<div class="rw${track==='e'?' el':''}">${lab}${got?'<span class="lock">✓ Reclamado</span>':open?`<button data-l="${l}" data-t="${track}">Reclamar</button>`:`<span class="lock">${pre?'Próximamente':track==='e'&&!save.pass.elite?'🔒 Élite':'🔒 Nivel '+l}</span>`}</div>`}
-function renderPass(){ensurePass();if(paBusy)return;updPassAll();const lv=passLv();
+function renderPass(){ensurePass();if(paBusy)return;renderMiss();
+ {const v=psView===2?'psMiss':psView===1&&t2Sec()?'psSoon':'psMain';for(const k of['psMiss','psSoon','psMain'])$(k).classList.toggle('hidden',k!==v);
+  for(const x of $('psTabs').querySelectorAll('button'))x.classList.toggle('on',+x.dataset.s===psView);
+  if(v!=='psMain'){$('psTitle').textContent=v==='psMiss'?'MISIONES DIARIAS':'TEMPORADA 2';$('psTitle').style.color=v==='psMiss'?'#00f0ff':'#c13bd6';return;}}
+ updPassAll();const lv=passLv();
  $('psEnd').textContent='🔥 Temporada 1 activa';
  $('psLv').textContent='Nivel '+lv+' de '+PMAX;$('psXp').textContent=lv>=PMAX?'¡Pase completo!':`${(save.pass.xp-PCUM[lv]).toLocaleString('es')} / ${PNEED(lv).toLocaleString('es')} XP para el nivel ${lv+1}`;
  $('psBar').style.width=(lv>=PMAX?100:(save.pass.xp-PCUM[lv])/PNEED(lv)*100)+'%';
@@ -3670,7 +3676,7 @@ async function claimPassAll(){if(paBusy||cBusy)return;const L=passPend();if(!L.l
  if(n){beep(1200,0.15,'triangle');setTimeout(()=>beep(1568,0.2,'triangle'),120);showBanner('🎁 ¡'+n+' PREMIOS RECLAMADOS!'+(coins?' +🪙'+coins.toLocaleString('es'):''));}
  if(err)ecoErr({message:(n?'Reclamaste '+n+' de '+L.length+'. ':'')+(err.message||'Error')+' Lo que falta sigue ahí: toca Reclamar todo otra vez.'});}
 $('bPassAll').onclick=claimPassAll;
-$('bPass').onclick=()=>{psView=0;renderPass();show('pass')};$('mSeason').onclick=$('bPass').onclick;
+$('bPass').onclick=()=>{psView=0;renderPass();show('pass')};
 for(const b of $('psTabs').querySelectorAll('button'))b.onclick=()=>{psView=+b.dataset.s;renderPass()};$('bBackPs').onclick=()=>show('menu');
 const DEMO_OK=()=>!SRV||!!save.creator; // pagos y niveles de prueba: solo en la demo o para el Creador
 $('bElite').onclick=()=>{const ok=DEMO_OK();$('bBuyOk').textContent=ok?(SRV?'ACTIVAR (PRUEBA DEL CREADOR)':'ACTIVAR (DEMO)'):'💳 PRÓXIMAMENTE';$('bBuyOk').disabled=!ok;$('buyNote').textContent=ok?(SRV?'Solo tu cuenta de Creador puede activarlo gratis para probar.':'Demo: en la app real este pago se hace con Google Play. Aquí puedes activarlo gratis para probar.'):'💳 El Pase Élite se podrá comprar con Google Play cuando se lance el juego.';show('buy')};
@@ -4143,9 +4149,9 @@ $('muClose').onclick=()=>{MU.preview=null;$('muPop').classList.add('hidden');};
 $('bShop').onclick=()=>{renderShop();show('shop');$('shop').scrollTop=0;};$('bBackShop').onclick=()=>show('menu');
 // Números cortos para el menú: 9999 · 20.3K · 108K · 1.2M. Se corta hacia abajo para no enseñar más de lo que hay. En la Tienda sale la cantidad exacta
 function kNum(n){n=Math.max(0,Math.floor(+n||0));if(n<10000)return String(n);const[d,s]=n<1e6?[1e3,'K']:[1e6,'M'],v=n/d;return(v>=100?Math.floor(v):Math.floor(v*10)/10)+s}
-function updDots(){if(save.pendRk!=null){const pi=save.pendRk;save.pendRk=null;persist();setTimeout(()=>rankUpPop(pi),450);}if($('dFind'))$('dFind').classList.toggle('hidden',!(save.fr&&save.fr.inc.length));if($('mGems'))$('mGems').textContent=kNum(save.gems);{const nm=(save.mail||[]).some(m=>!m.read||(!m.claimed&&m.rewards.length));$('dMail2').classList.toggle('hidden',!nm&&!reqN);}$('dMail').classList.toggle('hidden',!(save.mail||[]).some(m=>!m.read||(!m.claimed&&m.rewards.length)));{const nw=[...nwSet()];$('dWard').classList.toggle('hidden',!nw.some(k=>nwTab(k)));$('dProf').classList.toggle('hidden',!nw.some(k=>k[0]==='p'||k[0]==='b'));}ensureDaily();$('dMiss').classList.toggle('hidden',!save.daily.m.some(m=>m.p>=m.x&&!m.cl));$('dPass').classList.toggle('hidden',!claimable());}
+function updDots(){if(save.pendRk!=null){const pi=save.pendRk;save.pendRk=null;persist();setTimeout(()=>rankUpPop(pi),450);}if($('dFind'))$('dFind').classList.toggle('hidden',!(save.fr&&save.fr.inc.length));if($('mGems'))$('mGems').textContent=kNum(save.gems);{const nm=(save.mail||[]).some(m=>!m.read||(!m.claimed&&m.rewards.length));$('dMail2').classList.toggle('hidden',!nm&&!reqN);}$('dMail').classList.toggle('hidden',!(save.mail||[]).some(m=>!m.read||(!m.claimed&&m.rewards.length)));{const nw=[...nwSet()];$('dWard').classList.toggle('hidden',!nw.some(k=>nwTab(k)));$('dProf').classList.toggle('hidden',!nw.some(k=>k[0]==='p'||k[0]==='b'));}ensureDaily();$('dPass').classList.toggle('hidden',!claimable()&&!missRdy());}
 
-for(const[sc,bk]of[['shop','bBackShop'],['pass','bBackPs'],['rank','bBackR'],['mail','bBackMail'],['miss','bBackM'],['event','bBackEv'],['prof','bBackP'],['ward','bBackW'],['find','bBackFd'],['lab','bBackLab']]){const s=$(sc),b=$(bk);if(!s||!b)continue;const t=document.createElement('button');t.className='topback';t.textContent='← VOLVER';t.onclick=()=>b.click();s.insertBefore(t,s.firstChild);}
+for(const[sc,bk]of[['shop','bBackShop'],['pass','bBackPs'],['rank','bBackR'],['mail','bBackMail'],['event','bBackEv'],['prof','bBackP'],['ward','bBackW'],['find','bBackFd'],['lab','bBackLab']]){const s=$(sc),b=$(bk);if(!s||!b)continue;const t=document.createElement('button');t.className='topback';t.textContent='← VOLVER';t.onclick=()=>b.click();s.insertBefore(t,s.firstChild);}
 try{fixSuit(save.look);persist();}catch(e){}
 window.DDX={rwGive,ITEMS,SUITS,BANS,PICS,byId,catOf,grantThing,payGems,ecoRefresh,ecoErr,suitLook,myLook,drawIcon,init3D,drawFront,avatar,esc,ask,showBanner,beep,persist,IDESC,get save(){return save}};
 window.DDRestoreCreator=o=>{const add=(k,ids)=>{const a=save[k]=save[k]||[];for(const id of ids)if(id&&!a.includes(id))a.push(id);};
@@ -4163,8 +4169,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=190;
+window.DD_VER=191;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=190" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=191" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
