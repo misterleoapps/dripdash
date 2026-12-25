@@ -45,6 +45,7 @@ body.spec #specBar{display:flex}body.spec #hGifts,body.spec #hCoins{visibility:h
 #specBar>div{display:flex;align-items:center;gap:6px;background:rgba(10,12,18,.72);border-radius:28px;padding:5px;max-width:92vw}
 #specBar span{min-width:120px;max-width:52vw;text-align:center;font:700 12px Barlow,sans-serif;color:#c3c7d1}#specBar b{display:block;font-size:16px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #specBar button{pointer-events:auto;border:0;border-radius:24px;min-width:46px;min-height:46px;background:#7b2ff7;color:#fff;font:800 16px Barlow,sans-serif}#specBar #spX{padding:0 20px;min-height:44px;font-size:14px;background:rgba(10,12,18,.8);box-shadow:0 0 0 2px rgba(255,255,255,.3) inset}
+#bPause{position:fixed;left:12px;top:66px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(10,12,18,.62);display:flex;align-items:center;justify-content:center;gap:5px;padding:0;touch-action:none}#bPause i{width:5px;height:17px;border-radius:2px;background:#fff}
 #count{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:96px Bungee,sans-serif;color:#fff;text-shadow:0 6px 20px #000;pointer-events:none}
 </style>
 <div class="hud" id="hud"><span class="pill" id="hDist"><b id="hDv">0 m</b><small id="hBest"></small></span><span class="pill" id="hGifts">🎁 0</span><span class="pill" id="hCoins">🪙 0</span></div>
@@ -53,6 +54,14 @@ body.spec #specBar{display:flex}body.spec #hGifts,body.spec #hCoins{visibility:h
 <div id="banner"></div>
 <div id="specBar"><div><button id="spA" aria-label="Jugador anterior">◀</button><span>👀 Viendo a<b id="spN"></b></span><button id="spB" aria-label="Jugador siguiente">▶</button></div><button id="spX">VER RESULTADOS</button></div>
 <div id="count" class="hidden"></div>
+<button id="bPause" class="hidden" aria-label="Pausa"><i></i><i></i></button>
+<div class="screen hidden" id="pausa" style="z-index:40">
+  <h2>⏸️ PAUSA</h2>
+  <div class="stats"><div class="stat"><b id="paD">0</b><small>Metros</small></div><div class="stat"><b id="paC">0</b><small>Monedas</small></div></div>
+  <button class="b" id="paGo">▶ CONTINUAR</button>
+  <button class="b alt" id="paEnd">TERMINAR CARRERA</button>
+  <p class="note">Si terminas, se guardan tus metros y monedas.</p>
+</div>
 
 <style>
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;background:rgba(10,12,18,.88);text-align:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y}
@@ -251,7 +260,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 </style>
 <div id="recFx"><div class="t1">¡NUEVO<br>RÉCORD!</div><div class="t2" id="recD"></div><div class="t3" id="recP"></div></div>
 <div class="screen hidden" id="over">
-  <h2>¡TE CAÍSTE!</h2>
+  <h2 id="oTit">¡TE CAÍSTE!</h2>
   <div class="stats"><div class="stat"><b id="oDist">0</b><small>Metros</small></div><div class="stat"><b id="oCoins">0</b><small>Monedas</small></div><div class="stat"><b id="oGifts">0</b><small>🎁 Regalos</small></div></div>
   <p class="sub" id="oRec"></p>
   <button class="b" id="bRevive">▶ REVIVIR (ver anuncio)</button>
@@ -925,7 +934,7 @@ function muTick(){if(!MU.on||!AC||AC.state!=='running')return;const race=state==
  const st=STY[key]||STY.lofi,sx=60/st.bpm/4;if(MU.next<AC.currentTime)MU.next=AC.currentTime+0.02;while(MU.next<AC.currentTime+0.15){try{st.f(MU.next,MU.step,sx)}catch(e){}MU.next+=sx;MU.step++;}}
 setInterval(muTick,30);
 function muStart(){if(muInit()){MU.on=true;MU.track=null;}}
-addEventListener('pointerdown',()=>{if(save.music!==false&&!MU.on)muStart();else if(MU.on&&AC&&AC.state==='suspended')AC.resume();});
+addEventListener('pointerdown',()=>{if(save.music!==false&&!MU.on)muStart();else if(MU.on&&AC&&AC.state==='suspended'&&!paused)AC.resume();});
 document.addEventListener('visibilitychange',()=>{try{if(!AC)return;if(document.hidden)AC.suspend();else if(MU.on)AC.resume();}catch(e){}});
 /* ---------- personaje ---------- */
 function shade(hex,k){const n=parseInt(hex.slice(1),16);const r=Math.min(255,(n>>16)*k)|0,g=Math.min(255,(n>>8&255)*k)|0,b=Math.min(255,(n&255)*k)|0;return`rgb(${r},${g},${b})`}
@@ -2354,7 +2363,7 @@ function renderLB(){
 function die(){
  beep(140,0.35,'sawtooth',0.08);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
  if(mode==='room'){finishRoom();return;}
- state='over';
+ state='over';$('oTit').textContent='¡TE CAÍSTE!';
  $('oDist').textContent=Math.floor(run.dist);$('oCoins').textContent=run.coins;$('oGifts').textContent=run.gifts||0;
  if(Math.floor(run.dist)>save.best&&run.dist>=30)recordFx(Math.floor(run.dist),save.best);
   $('oRec').textContent=run.dist>save.best?'¡Nuevo récord!':'Récord: '+Math.floor(Math.max(save.best,run.dist))+' m';
@@ -2570,8 +2579,23 @@ let last=performance.now();
 let bgT=0;
 // En celulares lentos cada cuadro avanza mucho y el corredor "saltaba" por encima de los obstáculos sin chocar (y de las monedas sin recogerlas).
 // Ahora el avance se reparte en pasos cortos: se choca igual en todos los celulares
+// Pausa: solo en la carrera de uno (en sala o escuadra los demás siguen corriendo). El estado sigue siendo 'play' para que nada recargue el juego a media carrera
+let paused=false,paIv=0;
+const canPause=()=>state==='play'&&mode==='solo';
+function pauseUi(){$('bPause').classList.toggle('hidden',paused||!canPause());}
+function pauseGame(){if(!canPause())return;clearInterval(paIv);paIv=0;if(!paused)muPause(true);paused=true;$('count').classList.add('hidden');$('paD').textContent=Math.floor(run.dist);$('paC').textContent=run.coins;$('pausa').classList.remove('hidden');$('ability').classList.add('hidden');pauseUi();}
+function pauseOff(){clearInterval(paIv);paIv=0;if(!paused)return;paused=false;last=performance.now();fired=true;tapT=0;$('count').classList.add('hidden');$('pausa').classList.add('hidden');muPause(false);}
+function pauseGo(){if(!paused||paIv)return;$('pausa').classList.add('hidden');const c=$('count');let n=3;c.textContent=n;c.classList.remove('hidden');
+ paIv=setInterval(()=>{if(--n>0){c.textContent=n;return;}pauseOff();show(null);beep(880,0.2,'triangle');},700);}
+function muPause(on){try{if(AC){if(on)AC.suspend();else AC.resume();}}catch(e){}}
+$('bPause').addEventListener('click',e=>{e.stopPropagation();pauseGame()});
+$('paGo').onclick=pauseGo;
+$('paEnd').onclick=()=>{if(!paused)return;pauseOff();run.revived=true;die();$('oTit').textContent='CARRERA TERMINADA';};
+// Si entra una llamada o sales de la app, la carrera se pausa sola
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();else if(paused)muPause(true);});
 function updateSteps(dt){const n=Math.max(1,Math.ceil(dt*Math.min(36,run.speed+1)/0.9));for(let i=0;i<n;i++){update(dt/n);if(state!=='play')return;}}
 function loop(t){requestAnimationFrame(loop);const ms=t-last,dt=Math.min(0.05,ms/1000);last=t;
+ if(paused)return;
  if(state==='play'||state==='spec'){gfxTick(ms);if(state==='play')updateSteps(dt);else update(dt);draw();return;}
  if(state!=='count'){const live=GFX.q===2&&state==='menu'&&!$('menu').classList.contains('hidden');if(live?t-bgT<32:!bgDirty)return;update(live&&bgT?Math.min(0.05,(t-bgT)/1000):0);bgT=t;bgDirty=false;draw();return;}
  update(dt);draw();}
@@ -2587,7 +2611,7 @@ function carWall(x0){let hit=null;for(const o of run.objs){if(o.type!=='car'||o.
 function crash(o){if(run.board>0){run.board=0;run.safe=1.5;o.dead=true;showBanner('💥 ¡PATINETA ROTA!');beep(170,0.25,'sawtooth',0.07);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}return false;}die();return true;}
 function goLane(d){const l=run.lane+d;if(Math.abs(l)>LMAX)return;if(run.wl){if(run.wl!==d)run.wl=0;return;}if(sideCar(l)){run.wl=d;run.wt=0.4;return;}run.lane=l;beep(300,0.04);}
 function act(d){
- if(state!=='play')return;
+ if(state!=='play'||paused)return;
  if(d==='left')goLane(-1);
  else if(d==='right')goLane(1);
  else if(d==='up'&&run.y===0){run.vy=11;run.slide=0;beep(440,0.08,'triangle');prog('jump')}
@@ -2597,13 +2621,13 @@ let sx=0,sy=0,fired=true,st0=0,tapT=0,tapX=0,tapY=0;
 cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;fired=false;st0=e.timeStamp});
 cv.addEventListener('pointermove',e=>{if(fired)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.hypot(dx,dy)<28)return;fired=true;tapT=0;if(Math.abs(dx)>Math.abs(dy))act(dx>0?'right':'left');else act(dy<0?'up':'down');});
 // Doble toque en la pista = patineta (se puede apagar en Ajustes). Deslizar no cuenta como toque
-cv.addEventListener('pointerup',e=>{const n=e.timeStamp,tap=!fired&&n-st0<400;fired=true;if(!tap||state!=='play'||save.dtOff)return;
+cv.addEventListener('pointerup',e=>{const n=e.timeStamp,tap=!fired&&n-st0<400;fired=true;if(!tap||state!=='play'||paused||save.dtOff)return;
  // el tiempo se cuenta entre que levantas el dedo y vuelves a tocar (0.5 s), para que sirva un doble toque tranquilo
  if(tapT&&st0-tapT<500&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<180){tapT=0;if(run.board<=0&&run.charge<1){showBanner('🛹 CARGANDO… '+Math.floor(run.charge*100)+'%');beep(220,0.08);}else useBoard();}else{tapT=n;tapX=e.clientX;tapY=e.clientY;}});
 cv.addEventListener('pointercancel',()=>{fired=true;tapT=0});
 const abSide=()=>document.body.classList.toggle('abL',!!save.abL);
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'up'}[e.key];if(k){e.preventDefault();act(k)}if(e.key==='Shift')useBoard();});
-function useBoard(){if(state==='play'&&run.charge>=1&&run.board<=0){run.board=run.boardMax=run.b2?6.5+save.board*1.5:2+save.board*0.7;run.charge=0;prog('board');beep(260,0.25,'triangle',0.06);showBanner('¡PATINETA!')}}
+function useBoard(){if(state==='play'&&!paused&&run.charge>=1&&run.board<=0){run.board=run.boardMax=run.b2?6.5+save.board*1.5:2+save.board*0.7;run.charge=0;prog('board');beep(260,0.25,'triangle',0.06);showBanner('¡PATINETA!')}}
 $('ability').addEventListener('pointerdown',e=>{e.stopPropagation();useBoard()});
 
 /* ---------- pantallas ---------- */
@@ -2611,7 +2635,7 @@ const screens=['menu','over','ad','lobby','intro','rover','ward','prof','pass','
 function show(id){if(state==='spec'&&id!==null){SP=null;state='rover';}document.body.classList.toggle('spec',state==='spec');bgDirty=true;abSide();if(id!=='ward'&&id!=='prof')try{nwFlush()}catch(e){}
  if(id==='menu')try{nyMenu();mevMenu()}catch(e){}
  for(const s of screens)$(s).classList.toggle('hidden',s!==id);
- const playing=id===null;$('ability').classList.toggle('hidden',!playing||state==='spec');$('hud').style.opacity=playing?1:0;
+ const playing=id===null;$('ability').classList.toggle('hidden',!playing||state==='spec');$('hud').style.opacity=playing?1:0;pauseUi();
  $('lb').classList.toggle('hidden',!(playing&&mode==='room'));
  if(id==='menu'){zoneIdx=3;updDots();ensurePass();$('mBest').textContent=save.best;$('mCoins').textContent=kNum(save.coins);avatar($('mAv'),myLook());$('mTags').innerHTML=tags(me());miniAv($('mMini'));$('mName').innerHTML=`<span class="nmt">${esc(save.name)}</span>`+(vbMe());$('mName').classList.toggle('gname',!!save.creator);$('mChip').style.background=banBg(0.45);$('mLv').textContent=rankOf(save.xp).name+' · Nv '+passLv();$('mEventG').textContent='🎁 '+save.ev.gifts;}
 }
@@ -4169,8 +4193,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=192;
+window.DD_VER=193;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=192" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=193" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
