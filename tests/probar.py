@@ -598,8 +598,8 @@ def juego():
             c, g = abrir(partida())
             g.evaluate("()=>{const d=document.createElement('div');d.id='tPino';d.className='pban';d.style.cssText='position:fixed;left:0;top:0;width:235px;height:108px;z-index:9999';d.style.background=DDX.BANS.find(b=>b.id==='pino26').bn;document.body.appendChild(d)}"); time.sleep(1)
             r = g.evaluate("document.getElementById('tPino').getAnimations({subtree:true}).filter(a=>a.animationName==='pinoSweep').map(a=>[a.effect.getTiming().duration,a.startTime])")
-            ok("El destello del Pino de Cristal pasa cada 4 segundos, a la par en imagen y banner", r == [[4000, 0]], r)
-            g.evaluate("()=>{const v=document.createElement('canvas');v.width=v.height=120;const p=DDX.PICS.find(x=>x.id==='pino26'),o=performance.now;try{for(let t=0;t<4000;t+=100){performance.now=()=>t;p.draw(v.getContext('2d'),120,120)}}finally{performance.now=o}}")
+            ok("El destello del Pino de Cristal pasa cada 5 segundos, a la par en imagen y banner", r == [[5000, 0]], r)
+            g.evaluate("()=>{const v=document.createElement('canvas');v.width=v.height=120;const p=DDX.PICS.find(x=>x.id==='pino26'),o=performance.now;try{for(let t=0;t<5000;t+=100){performance.now=()=>t;p.draw(v.getContext('2d'),120,120)}}finally{performance.now=o}}")
             ok("Pino de Cristal sin errores", not g.errs, g.errs); c.close()
 
         # --- buzón, compras, ropa y guardado
