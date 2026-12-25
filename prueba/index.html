@@ -189,9 +189,9 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .galfx{position:relative;overflow:hidden}
 .galfx::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background-image:radial-gradient(circle at 10px 12px,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 37px 30px,#cfe9ff 0 1.4px,transparent 2px),radial-gradient(circle at 70px 8px,#ffd1f5 0 1.1px,transparent 1.7px);background-size:50px 40px,80px 46px,90px 60px;animation:galdrift 14s linear infinite,twinkle 2.2s ease-in-out infinite alternate}
 .linefx{position:relative;overflow:hidden}
-.linefx::before{content:'';position:absolute;top:0;bottom:0;left:0;width:42%;pointer-events:none;z-index:1;mix-blend-mode:screen;will-change:transform;background:linear-gradient(180deg,transparent,#fff 28%,#fff 72%,transparent) calc(100% - 13px) 0/2px 100% no-repeat,radial-gradient(closest-side,rgba(190,238,255,.95),rgba(70,175,255,.5) 45%,transparent) 100% 50%/28px 116% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'%3E%3Cg fill='%23fff'%3E%3Cpath opacity='1' d='M46 10Q46 17 53 17Q46 17 46 24Q46 17 39 17Q46 17 46 10z'/%3E%3Cpath opacity='0.8' d='M24 31.5Q24 36 28.5 36Q24 36 24 40.5Q24 36 19.5 36Q24 36 24 31.5z'/%3E%3Cpath opacity='0.95' d='M40 49.5Q40 55 45.5 55Q40 55 40 60.5Q40 55 34.5 55Q40 55 40 49.5z'/%3E%3Cpath opacity='0.6' d='M12 62.5Q12 66 15.5 66Q12 66 12 69.5Q12 66 8.5 66Q12 66 12 62.5z'/%3E%3Cpath opacity='0.9' d='M33 76Q33 82 39 82Q33 82 33 88Q33 82 27 82Q33 82 33 76z'/%3E%3Cpath opacity='0.5' d='M6 21Q6 24 9 24Q6 24 6 27Q6 24 3 24Q6 24 6 21z'/%3E%3C/g%3E%3C/svg%3E") calc(100% - 16px) 50%/auto 100% no-repeat,linear-gradient(90deg,transparent,rgba(60,140,255,.12) 40%,rgba(120,215,255,.42)) 0 0/calc(100% - 13px) 100% no-repeat;transform:translateX(-130%) skewX(-14deg);animation:pinoSweep 4s linear infinite}
-/* el destello cruza en 1.8 s y vuelve a salir cada 4 s, a la vez que el de la imagen de perfil */
-@keyframes pinoSweep{0%{transform:translateX(-130%) skewX(-14deg);animation-timing-function:cubic-bezier(.45,.05,.55,.95)}45%,100%{transform:translateX(265%) skewX(-14deg)}}
+.linefx::before{content:'';position:absolute;top:0;bottom:0;left:0;width:42%;pointer-events:none;z-index:1;mix-blend-mode:screen;will-change:transform;background:linear-gradient(180deg,transparent,#fff 28%,#fff 72%,transparent) calc(100% - 13px) 0/2px 100% no-repeat,radial-gradient(closest-side,rgba(190,238,255,.95),rgba(70,175,255,.5) 45%,transparent) 100% 50%/28px 116% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'%3E%3Cg fill='%23fff'%3E%3Cpath opacity='1' d='M46 10Q46 17 53 17Q46 17 46 24Q46 17 39 17Q46 17 46 10z'/%3E%3Cpath opacity='0.8' d='M24 31.5Q24 36 28.5 36Q24 36 24 40.5Q24 36 19.5 36Q24 36 24 31.5z'/%3E%3Cpath opacity='0.95' d='M40 49.5Q40 55 45.5 55Q40 55 40 60.5Q40 55 34.5 55Q40 55 40 49.5z'/%3E%3Cpath opacity='0.6' d='M12 62.5Q12 66 15.5 66Q12 66 12 69.5Q12 66 8.5 66Q12 66 12 62.5z'/%3E%3Cpath opacity='0.9' d='M33 76Q33 82 39 82Q33 82 33 88Q33 82 27 82Q33 82 33 76z'/%3E%3Cpath opacity='0.5' d='M6 21Q6 24 9 24Q6 24 6 27Q6 24 3 24Q6 24 6 21z'/%3E%3C/g%3E%3C/svg%3E") calc(100% - 16px) 50%/auto 100% no-repeat,linear-gradient(90deg,transparent,rgba(60,140,255,.12) 40%,rgba(120,215,255,.42)) 0 0/calc(100% - 13px) 100% no-repeat;transform:translateX(-130%) skewX(-14deg);animation:pinoSweep 5s linear infinite}
+/* el destello cruza en 2.8 s y vuelve a salir cada 5 s, a la vez que el de la imagen de perfil */
+@keyframes pinoSweep{0%{transform:translateX(-130%) skewX(-14deg);animation-timing-function:cubic-bezier(.45,.05,.55,.95)}56%,100%{transform:translateX(265%) skewX(-14deg)}}
 .betafx{position:relative;overflow:hidden}
 .betafx::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(circle at 22.5% 45%,rgba(90,235,255,.6),rgba(60,130,255,.18) 22%,transparent 38%);mix-blend-mode:screen;animation:betaPulse 1.8s ease-in-out infinite alternate}
 @keyframes betaPulse{from{opacity:.1;transform:scale(.97)}to{opacity:.95;transform:scale(1.03)}}
@@ -3435,7 +3435,7 @@ PICS.push({id:'pino26',n:'Pino de Cristal 2026',ev:'Exclusivo de Navidad 2026',e
  g.fillStyle='#e9f6ff';g.beginPath();g.moveTo(0,h*0.9);g.quadraticCurveTo(w/2,h*0.84,w,h*0.9);g.lineTo(w,h);g.lineTo(0,h);g.closePath();g.fill();
  crystalPine(g,w/2,h*0.16,h*0.62,w*0.06);
  g.font='900 '+Math.round(w*0.11)+'px Bungee,Barlow,sans-serif';g.textAlign='center';g.lineWidth=w*0.012;g.strokeStyle='#ffffff';g.strokeText('2026',w/2,h*0.975);g.fillStyle='#1d5fe0';g.fillText('2026',w/2,h*0.975);
- const t=(performance.now()%4000)/1800;if(t<1){const e=t<0.5?2*t*t:1-2*(1-t)*(1-t),x=-w*0.15+e*w*1.95;
+ const t=(performance.now()%5000)/2800;if(t<1){const e=t<0.5?2*t*t:1-2*(1-t)*(1-t),x=-w*0.15+e*w*1.95;
   g.save();g.globalCompositeOperation='lighter';
   const d=Math.abs(x-w*0.54)/(w*0.2);if(d<1){const f=1-d,sx=w/2,sy=h*0.148,sg=g.createRadialGradient(sx,sy,0,sx,sy,w*0.2);sg.addColorStop(0,'rgba(255,255,255,'+0.9*f+')');sg.addColorStop(0.35,'rgba(130,215,255,'+0.45*f+')');sg.addColorStop(1,'rgba(80,170,255,0)');g.fillStyle=sg;g.fillRect(sx-w*0.2,sy-w*0.2,w*0.4,w*0.4);}
   g.transform(1,0,-0.25*w/h,1,x,0);
@@ -4214,8 +4214,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=196;
+window.DD_VER=197;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=196" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=197" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
