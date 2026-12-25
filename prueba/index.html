@@ -4370,14 +4370,20 @@ window.DDRestoreCreator=o=>{const add=(k,ids)=>{const a=save[k]=save[k]||[];for(
  persist();};
 window.DDR={live:liveIn,get spec(){return state==='spec'?SP&&SP.p:null},get room(){return room},set room(v){room=v},get run(){return run},get state(){return state},renderSlots,startIntro,countdown,finishRoom,roverList,renderLB,show,me,ask,toMenu:()=>{room=null;toMenu()}};
 window.DDBusy=()=>state!=='menu';
+// 🔗 Lugares a donde puede llevar un anuncio (los usa dd-firebase.js). ok=false: ese evento ya terminó
+window.DDGO=()=>{const tap=i=>()=>$(i).click(),n=new Date(),sh=k=>()=>{$('bShop').click();shopTab(k);};return[
+ ...MEV.map(E=>({k:'mev:'+E.id,n:E.e+' Evento '+E.n,b:'IR AL EVENTO',ok:n<mevE(E),go:()=>openMev(E.su)})),
+ {k:'ny',n:'🕛 Evento Medianoche 2027',b:'IR AL EVENTO',ok:n<nyE(),go:tap('mNY')},{k:'nav',n:'🎄 Evento de Navidad',b:'IR AL EVENTO',ok:!$('mEvent').classList.contains('hidden'),go:tap('mEvent')},
+ {k:'shop:hoy',n:'🛒 Tienda: hoy',b:'IR A LA TIENDA',ok:true,go:sh('hoy')},{k:'shop:traje',n:'🥷 Tienda: trajes',b:'VER LOS TRAJES',ok:true,go:sh('traje')},{k:'shop:gem',n:'💎 Tienda: Gemas Rojas',b:'IR A LA TIENDA',ok:true,go:sh('gem')},
+ {k:'pass',n:'🔥 Pase de Temporada',b:'VER EL PASE',ok:true,go:tap('bPass')},{k:'rank',n:'🏆 Ranking',b:'VER EL RANKING',ok:true,go:tap('bRank')},{k:'ward',n:'👕 Vestidor',b:'IR AL VESTIDOR',ok:true,go:tap('bWard')},{k:'mail',n:'📬 Buzón',b:'ABRIR EL BUZÓN',ok:true,go:tap('bMail2')},{k:'room',n:'👥 Sala',b:'IR A LA SALA',ok:true,go:tap('bRoom')}]};
 window.DDG={get save(){return save},persist,renderMail,updDots,showBanner,beep,renderInv,mailOpen:()=>!$('mail').classList.contains('hidden')};
 show('menu');
 }
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=199;
+window.DD_VER=200;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=199" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=200" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
