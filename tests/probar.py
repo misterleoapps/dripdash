@@ -142,13 +142,34 @@ def juego():
         c, g = abrir(partida())
         ok("El juego abre y muestra el menú", g.is_visible("#menu") and g.evaluate("DDR.state") == "menu")
         ok("Los personajes 3D cargan", g.evaluate("!!DDX.init3D()"))
-        for n, bt, sc in [("Tienda", "bShop", "shop"), ("Misiones", "bMiss", "miss"), ("Pase", "bPass", "pass"), ("Ranking", "bRank", "rank"),
-                          ("Buzón", "bMail2", "mail"), ("Amigos", "bFind", "find"), ("Perfil", "bProf", "prof")]:
+        for n, bt, sc in [("Tienda", "bShop", "shop"), ("Pase", "bPass", "pass"), ("Ranking", "bRank", "rank"),
+                          ("Buzón", "bMail2", "mail"), ("Amigos", "bFind", "find"), ("Perfil", "mChip", "prof")]:
             g.evaluate("i=>{DDR.show('menu');document.getElementById(i).click()}", bt)
             time.sleep(.25)
             ok(f"Abre la pantalla {n}", g.evaluate("s=>!document.getElementById(s).classList.contains('hidden')&&document.getElementById(s).innerText.length>20", sc))
         g.evaluate("()=>{DDR.show('menu');openWard()}"); time.sleep(.4)
         ok("Abre la pantalla Vestidor", g.is_visible("#ward"))
+        # Menú limpio (v191): sin barra de temporada, Misiones dentro del Pase y el próximo pase en secreto
+        if 'id="psSoon"' in (ROOT / "index.html").read_text(encoding="utf-8"):
+            g.evaluate("()=>{DDR.show('menu');DDG.save.daily.m[0].p=DDG.save.daily.m[0].x;DDR.show('menu')}")
+            ok("El menú no repite botones y conserva Anuncios", g.evaluate("!['mSeason','bMiss','bProf'].some(i=>document.getElementById(i))") and g.is_visible("#mNews"))
+            ok("El Pase avisa con el puntito si hay una misión lista", g.is_visible("#dPass"))
+            if os.environ.get("DD_FOTOM"): time.sleep(1); g.screenshot(path=os.environ["DD_FOTOM"] + "menu.png")
+            g.click("#bPass"); g.click("#psTabs [data-s='2']"); m = g.evaluate("DDG.save.coins")
+            if os.environ.get("DD_FOTOM"): g.screenshot(path=os.environ["DD_FOTOM"] + "mis.png")
+            ok("Las Misiones están dentro del Pase", g.locator("#mList .mis").count() == 3 and g.is_visible("#dMiss") and not g.is_visible("#psMain"))
+            g.click("#mList button:not([disabled])")
+            ok("Reclamar una misión da monedas y quita el puntito", g.evaluate("DDG.save.coins") > m and not g.is_visible("#dMiss"))
+            g.click("#psTabs [data-s='1']")
+            if os.environ.get("DD_FOTOM"): g.screenshot(path=os.environ["DD_FOTOM"] + "t2.png")
+            ok("El próximo pase es secreto", g.is_visible("#psSoon") and not g.is_visible("#psMain") and "Legendaria" not in g.inner_text("#pass"))
+            g.click("#psTabs [data-s='0']"); ok("El Pase vuelve a mostrar sus niveles", g.is_visible("#psMain") and g.locator("#psList .prow").count() == 30)
+            if os.environ.get("DD_FOTOM"): g.screenshot(path=os.environ["DD_FOTOM"] + "pase.png")
+            g.evaluate("()=>{DDR.show('menu');openWard()}"); tx = ""
+            for tb in ("suit", "shirt", "pants", "shoes", "hat", "chain", "emote", "trail"):
+                g.evaluate("t=>document.querySelector(`#tabs [data-t=${t}]`).click()", tb); g.evaluate("document.querySelector('#wBody [data-vw=get]').click()"); tx += g.inner_text("#wBody")
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('mChip').click();document.getElementById('pEditBig').click()}"); tx += g.inner_text("#prof")
+            ok("Lo del próximo pase no se ve en el Vestidor ni en el Perfil", not [x for x in ("OG 23", "Bomber", "Baggy", "Retro", "Snapback Leyenda", "Hip Hop", "Spray", "Grafiti", "Boombox", "Micrófono de Oro", "Escenario Legendario") if x.lower() in tx.lower()])
         g.evaluate("()=>{DDR.show('menu');document.getElementById('bMusic').click()}"); time.sleep(.2)
         ok("Abre Ajustes con gráficos y patineta", g.is_visible("#gfxB") and g.is_visible("#abB"))
         for q in ("high", "low", "auto"):
@@ -215,7 +236,7 @@ def juego():
         if "function pPosPaint" in (ROOT / "index.html").read_text(encoding="utf-8"):  # desde la v149
             c, g = abrir(partida(region="México"), servidor=True)
             g.evaluate("""()=>{const l=[900,800,700].map((s,i)=>({n:'J'+i,s,reg:'México'})).concat([{n:'X',s:5000,reg:'Honduras'}]);
-                window.DDLoadRank=()=>new Promise(r=>setTimeout(()=>{window.DDRANK={list:l};r()},800));document.getElementById('bRank').click();DDG.save.week.best=100;DDR.show('menu');document.getElementById('bProf').click()}""")
+                window.DDLoadRank=()=>new Promise(r=>setTimeout(()=>{window.DDRANK={list:l};r()},800));document.getElementById('bRank').click();DDG.save.week.best=100;DDR.show('menu');document.getElementById('mChip').click()}""")
             a = g.inner_text("#pPos"); time.sleep(1.2)
             ok("Perfil: el puesto espera al ranking y sale bien", (a, g.inner_text("#pPos")) == ("…", "#4"), (a, g.inner_text("#pPos")))
             c.close()
@@ -238,7 +259,7 @@ def juego():
         if "function askName" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(gems=150, region="Estados Unidos"))
             def nombre(n):
-                g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click();document.getElementById('pName').click()}")
+                g.evaluate("()=>{DDR.show('menu');document.getElementById('mChip').click();document.getElementById('pName').click()}")
                 if not g.query_selector("#nmIn"):
                     return False
                 g.fill("#nmIn", n); g.click("#shPopOk"); time.sleep(.1); g.click("#shPopOk"); time.sleep(.2)
@@ -254,7 +275,7 @@ def juego():
             g.evaluate("()=>document.getElementById('bRank').click()"); g.evaluate("()=>{const b=document.querySelector('#rkTabs [data-r=reg]');b.click()}")
             g.select_option("#rkReg", "Chile"); time.sleep(.1)
             ok("Mirar otro país en el ranking no cambia el tuyo", g.evaluate("DDG.save.region") == "Honduras" and "mirando Chile" in g.inner_text("#rkList"))
-            g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click();document.getElementById('pRgB').click()}")
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('mChip').click();document.getElementById('pRgB').click()}")
             g.select_option("#rgIn", "México"); g.click("#shPopOk"); time.sleep(.1); g.evaluate("document.getElementById('pRgB').click()"); time.sleep(.1)
             ok("Después de cambiar de país hay que esperar 30 días", g.evaluate("DDG.save.region") == "México" and "30 días" in g.inner_text("#shPopB"), g.inner_text("#shPopB"))
             g.evaluate("()=>{DDG.save.regAt-=31*864e5}"); g.click("#shPopOk"); g.evaluate("document.getElementById('pRgB').click()"); time.sleep(.1)
@@ -267,7 +288,7 @@ def juego():
             usa = []
             for t in (True, False):
                 c, g = abrir(partida(tester=t, banner="beta12"))
-                g.evaluate("document.getElementById('bProf').click()"); time.sleep(.2)
+                g.evaluate("document.getElementById('mChip').click()"); time.sleep(.2)
                 usa.append(g.evaluate("document.getElementById('pBan').style.getPropertyValue('--bn')===DDX.BANS.find(b=>b.id==='beta12').bn"))
                 c.close()
             ok("El banner Tester Beta solo lo pueden usar los testers", usa == [True, False], usa)
@@ -288,8 +309,6 @@ def juego():
                             for(const p of [{idle:1},{sw:.9},{air:true,fall:.6},{slide:1,sw:0},{board:1,sw:0},{emote:'e_hiphop',t:.3}]){x.clearRect(0,0,160,220);DDX.drawFront(x,80,210,100,L,0,p);const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;o.push(n)}
                             return [!!DDX.init3D(),Math.min(...o),R&&R.r.info.render.triangles,S.items.every(i=>DDX.byId(i)&&DDX.IDESC[i])]}""", [su, sexo])
                         ok(f"Traje {su} ({sexo}) se dibuja quieto, corriendo, saltando, en barrida, patineta y emote", r[0] and r[1] > 1500 and r[2] < 80000 and r[3], r)
-                g.evaluate("()=>{document.getElementById('bPass').click();document.querySelector('#psTabs [data-s=\"1\"]').click()}"); time.sleep(.3)
-                ok("OG 23 es la última recompensa del Pase Élite T2", g.evaluate("()=>{const r=[...document.querySelectorAll('#psList .prow')].pop();return /OG 23/.test(r.querySelector('.el').textContent)&&!r.querySelector('button')&&/OG 23/.test(document.getElementById('psHero').textContent)}"))
                 ok("El traje del pase entrega sus 4 piezas", g.evaluate("()=>{const a=DDG.save.owned.slice();DDX.rwGive(['s','og23']);const r=['s','p','z','m'].every(k=>DDG.save.owned.includes(k+'_og23'))&&DDG.save.owned.length===a.length+4;DDG.save.owned=a;return r}"))
                 g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
                 ok("La Colección Hip Hop sale como PRÓXIMAMENTE en la tienda", g.evaluate("[...document.querySelectorAll('#shConj>div')].slice(0,3).every(d=>/B-Boy|Camo|Street/.test(d.textContent)&&/PRÓXIMAMENTE/.test(d.textContent)&&!d.querySelector('[data-cb]'))"))
@@ -337,7 +356,7 @@ def juego():
             if os.environ.get("DD_FOTO3"): g.screenshot(path=os.environ["DD_FOTO3"])
             g.evaluate("document.querySelector('#rkTabs [data-r=glo]').click()")
             ok("Al volver a Global sale el ranking semanal", "SEMANAL" in g.inner_text("#rkTit") and g.is_visible("#rank .prize"))
-            g.evaluate("()=>{DDR.show('menu');document.getElementById('bProf').click()}"); time.sleep(.2)
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('mChip').click()}"); time.sleep(.2)
             ok("El Perfil muestra desde cuándo juega", "Cuenta creada el 20 de diciembre de 2026" in g.inner_text("#pSince"), g.inner_text("#pSince"))
             if os.environ.get("DD_FOTO3"): g.screenshot(path=os.environ["DD_FOTO3"].replace(".png", "b.png"))
             ok("Ranking anual y fecha sin errores", not g.errs, g.errs)
@@ -494,13 +513,13 @@ def juego():
             usa = []
             for inf in (True, False):
                 c, g = abrir(partida(influencer=inf, banner="viral", pic="viral"))
-                g.evaluate("document.getElementById('bProf').click()"); time.sleep(.9)
+                g.evaluate("document.getElementById('mChip').click()"); time.sleep(.9)
                 usa.append([g.evaluate("document.getElementById('pBan').style.getPropertyValue('--bn')===DDX.BANS.find(b=>b.id==='viral').bn&&DDX.BANS.find(b=>b.id==='viral').bn.startsWith('url(')"), g.evaluate("document.getElementById('pBan').classList.contains('viralfx')")])
                 if inf:
                     g.evaluate("DDR.show('menu')"); time.sleep(.3)
                     ok("El cuadrito del menú usa el banner Viral sin el 1M", g.evaluate("(b=>!!b.chip&&b.chip!==b.bn&&document.getElementById('mChip').style.background.includes(b.chip.slice(60,200)))(DDX.BANS.find(b=>b.id==='viral'))"))
                     if os.environ.get("DD_FOTO9"): g.screenshot(path=os.environ["DD_FOTO9"], clip={"x": 0, "y": 0, "width": 405, "height": 110})
-                    g.evaluate("document.getElementById('bProf').click()"); time.sleep(.5)
+                    g.evaluate("document.getElementById('mChip').click()"); time.sleep(.5)
                 if inf and os.environ.get("DD_FOTO7"): g.screenshot(path=os.environ["DD_FOTO7"])
                 if not inf:
                     g.evaluate("document.getElementById('bShop')?.click();renderShop()"); time.sleep(.5)
@@ -530,7 +549,7 @@ def juego():
                     co = g.evaluate("(q=>[...document.querySelectorAll('#mName .vchk')].filter(v=>{const r=v.getBoundingClientRect();return r.top<q.top||r.bottom>q.bottom}).length)(document.getElementById('mName').getBoundingClientRect())")
                     ok("Las insignias del nombre no salen cortadas", co == 0, co)
                 an = g.evaluate("(e=>e?getComputedStyle(e,'::after').animationDuration:'')(document.querySelector('#mName .vchk.mod'))")
-                g.evaluate("document.getElementById('bProf').click()"); time.sleep(.4)
+                g.evaluate("document.getElementById('mChip').click()"); time.sleep(.4)
                 usa.append([n, an, None, g.evaluate("document.querySelectorAll('#pVer .vchk.mod').length"), g.evaluate("(b=>b.bn.startsWith('url(')&&document.getElementById('pBan').style.getPropertyValue('--bn')===b.bn)(DDX.BANS.find(b=>b.id==='ley'))")])
                 if md and os.environ.get("DD_FOTO10"): g.screenshot(path=os.environ["DD_FOTO10"])
                 ok(f"Set La Ley sin errores ({'moderador' if md else 'jugador'})", not g.errs, g.errs); c.close()
