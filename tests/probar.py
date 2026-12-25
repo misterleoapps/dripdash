@@ -619,6 +619,25 @@ def juego():
             g.evaluate("()=>{const v=document.createElement('canvas');v.width=v.height=120;const p=DDX.PICS.find(x=>x.id==='pino26'),o=performance.now;try{for(let t=0;t<5000;t+=100){performance.now=()=>t;p.draw(v.getContext('2d'),120,120)}}finally{performance.now=o}}")
             ok("Pino de Cristal sin errores", not g.errs, g.errs); c.close()
 
+        # --- vitrina del perfil (desde la v205)
+        if "vitMine=" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            lobo = ["s_lobo", "p_lobo", "z_lobo", "m_lobo"]
+            c, g = abrir(partida(owned=["s_blanca", "p_jeans", "z_blancos", "s_roja"] + lobo, ownedEmotes=["e_fuego"], vit=["s:dragon", "xx"]))
+            g.click("#mChip"); time.sleep(.4)
+            ok("Vitrina: no enseña trajes que no tienes", g.evaluate("document.querySelectorAll('#pVit .vno').length") == 2)
+            g.evaluate("document.querySelector('#pVit [data-v=\"0\"]').click()"); time.sleep(.3)
+            ks = g.evaluate("[...document.querySelectorAll('#vitList button')].map(b=>b.dataset.k)")
+            ok("Vitrina: solo ofrece los trajes completos que ya tienes", ks == ["s:lobo"], ks)
+            g.click('#vitList [data-k="s:lobo"]'); time.sleep(.3)
+            g.evaluate("document.querySelector('#pVit [data-v=\"1\"]').click()"); g.click('#vitTabs [data-t="e"]'); time.sleep(.2); g.click('#vitList [data-k="e:e_fuego"]'); time.sleep(.6)
+            ok("Vitrina: se guardan los 2 espacios", g.evaluate("DDG.save.vit") == ["s:lobo", "e:e_fuego"] and g.evaluate("document.querySelectorAll('#pVit canvas').length") == 2, g.evaluate("DDG.save.vit"))
+            if os.environ.get("DD_FOTO11"): g.evaluate("document.getElementById('pVit').scrollIntoView({block:'center'})"); time.sleep(.6); g.screenshot(path=os.environ["DD_FOTO11"])
+            g.reload(wait_until="load"); g.wait_for_function("window.DDR&&window.DDG"); time.sleep(.8); g.click("#mChip"); time.sleep(.4)
+            ok("Vitrina: sigue ahí al volver a abrir", g.evaluate("document.querySelectorAll('#pVit canvas').length") == 2)
+            g.evaluate("document.querySelector('#pVit [data-v=\"0\"]').click()"); g.click("#vitDel"); time.sleep(.2)
+            ok("Vitrina: un espacio se puede dejar vacío", g.evaluate("DDG.save.vit") == ["", "e:e_fuego"], g.evaluate("DDG.save.vit"))
+            ok("Vitrina sin errores", not g.errs, g.errs); c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
