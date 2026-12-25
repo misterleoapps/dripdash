@@ -208,6 +208,14 @@ def juego():
         if 'id="bPause"' in (ROOT / "index.html").read_text(encoding="utf-8"):  # pausa (v193)
             g.evaluate("()=>{DDR.toMenu();startSolo()}"); g.evaluate(LIMPIA); time.sleep(.5); g.evaluate("()=>{DDR.run.dist=1500}"); time.sleep(.1)
             if os.environ.get("DD_FOTOP"): g.screenshot(path=os.environ["DD_FOTOP"] + "a.png")
+            if "#hGifts{margin-left:auto}" in (ROOT / "index.html").read_text(encoding="utf-8"):  # v195
+                libre = []
+                for w in (360, 384, 405, 412):
+                    g.set_viewport_size({"width": w, "height": 800}); g.evaluate("()=>{DDR.run.coins=188;DDR.run.gifts=28;DDG.save.best=12000}"); time.sleep(.25)
+                    libre.append(g.evaluate("()=>{const q=i=>document.getElementById(i).getBoundingClientRect(),m=innerWidth/2;return [Math.round(m-q('hDist').right),Math.round(q('hGifts').left-m),Math.round(innerWidth-q('hCoins').right)]}"))
+                    if os.environ.get("DD_FOTOH"): g.screenshot(path=os.environ["DD_FOTOH"] + f"{w}.png", clip={"x": 0, "y": 0, "width": w, "height": 120})
+                ok("En la carrera nada queda debajo de la cámara del centro", all(a >= 12 and b >= 12 and c >= 0 for a, b, c in libre), libre)
+                g.evaluate("()=>{DDR.run.coins=0;DDR.run.gifts=0;DDG.save.best=900}"); g.set_viewport_size({"width": 405, "height": 877}); g.evaluate("document.getElementById('recFx').classList.remove('on')"); time.sleep(.2)
             g.click("#bPause"); a = g.evaluate("DDR.run.dist"); g.keyboard.press("ArrowLeft"); time.sleep(.6)
             ok("La pausa detiene la carrera", g.is_visible("#pausa") and a == g.evaluate("DDR.run.dist") and g.evaluate("DDR.run.lane") == 0 and not g.is_visible("#bPause"))
             if os.environ.get("DD_FOTOP"): g.screenshot(path=os.environ["DD_FOTOP"] + "b.png")
