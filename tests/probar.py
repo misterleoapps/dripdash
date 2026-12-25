@@ -593,6 +593,15 @@ def juego():
             g.click("#bMail2"); time.sleep(.2); tx = g.inner_text("#mail"); g.click("#bClaimAll"); time.sleep(.3)
             ok("La insignia de moderador llega por el buzón", "Insignia de Moderador" in tx and g.evaluate("DDG.save.mod") is True, tx[:200]); c.close()
 
+        # --- destello del Pino de Cristal (desde la v196)
+        if "pinoSweep" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida())
+            g.evaluate("()=>{const d=document.createElement('div');d.id='tPino';d.className='pban';d.style.cssText='position:fixed;left:0;top:0;width:235px;height:108px;z-index:9999';d.style.background=DDX.BANS.find(b=>b.id==='pino26').bn;document.body.appendChild(d)}"); time.sleep(1)
+            r = g.evaluate("document.getElementById('tPino').getAnimations({subtree:true}).filter(a=>a.animationName==='pinoSweep').map(a=>[a.effect.getTiming().duration,a.startTime])")
+            ok("El destello del Pino de Cristal pasa cada 4 segundos, a la par en imagen y banner", r == [[4000, 0]], r)
+            g.evaluate("()=>{const v=document.createElement('canvas');v.width=v.height=120;const p=DDX.PICS.find(x=>x.id==='pino26'),o=performance.now;try{for(let t=0;t<4000;t+=100){performance.now=()=>t;p.draw(v.getContext('2d'),120,120)}}finally{performance.now=o}}")
+            ok("Pino de Cristal sin errores", not g.errs, g.errs); c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
