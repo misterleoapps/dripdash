@@ -2583,14 +2583,25 @@ let bgT=0;
 let paused=false,paIv=0;
 const canPause=()=>state==='play'&&mode==='solo';
 function pauseUi(){$('bPause').classList.toggle('hidden',paused||!canPause());}
-function pauseGame(){if(!canPause())return;clearInterval(paIv);paIv=0;if(!paused)muPause(true);paused=true;$('count').classList.add('hidden');$('paD').textContent=Math.floor(run.dist);$('paC').textContent=run.coins;$('pausa').classList.remove('hidden');$('ability').classList.add('hidden');pauseUi();}
+function pauseGame(){if(!canPause())return;clearInterval(paIv);paIv=0;if(!paused)muPause(true);paused=true;$('count').classList.add('hidden');$('paD').textContent=Math.floor(run.dist);$('paC').textContent=run.coins;$('pausa').classList.remove('hidden');$('ability').classList.add('hidden');pauseUi();pauseSave();}
+// Si el celular cierra el juego para liberar memoria mientras está en pausa, la carrera queda guardada (hasta 6 horas) y al volver se ofrece continuar
+const RUNK='dd_run';
+function pauseSave(){if(run.look||run.banked)return;try{persist();const s=Object.assign({},run,{trail:[]});for(const k of['hdv','hab','hbT'])delete s[k];localStorage.setItem(RUNK,JSON.stringify({v:1,uid:save.uid,t:Date.now(),run:s}));}catch(e){}}
+function pauseDrop(){try{localStorage.removeItem(RUNK)}catch(e){}}
+function pauseBack(){let o=null;try{o=JSON.parse(localStorage.getItem(RUNK)||'null')}catch(e){}if(!o)return;
+ if(o.v!==1||!o.run||!(o.run.dist>0)||!Array.isArray(o.run.objs)||!(Date.now()-o.t<216e5)){pauseDrop();return;}
+ let n=0;const iv=setInterval(()=>{if(++n>240||!localStorage.getItem(RUNK)){clearInterval(iv);return;}
+  const lg=$('ddLogin');if(state!=='menu'||$('menu').classList.contains('hidden')||(lg&&!lg.classList.contains('hide'))||[...document.querySelectorAll('.modal')].some(m=>m.offsetParent!==null||m.getClientRects().length))return;
+  clearInterval(iv);if(o.uid!==save.uid){pauseDrop();return;}
+  mode='solo';newRun();Object.assign(run,o.run);zoneIdx=Math.floor(run.dist/600)%4;state='play';show(null);pauseGame();},500);}
+
 function pauseOff(){clearInterval(paIv);paIv=0;if(!paused)return;paused=false;last=performance.now();fired=true;tapT=0;$('count').classList.add('hidden');$('pausa').classList.add('hidden');muPause(false);}
 function pauseGo(){if(!paused||paIv)return;$('pausa').classList.add('hidden');const c=$('count');let n=3;c.textContent=n;c.classList.remove('hidden');
- paIv=setInterval(()=>{if(--n>0){c.textContent=n;return;}pauseOff();show(null);beep(880,0.2,'triangle');},700);}
+ paIv=setInterval(()=>{if(--n>0){c.textContent=n;return;}pauseOff();pauseDrop();show(null);beep(880,0.2,'triangle');},700);}
 function muPause(on){try{if(AC){if(on)AC.suspend();else AC.resume();}}catch(e){}}
 $('bPause').addEventListener('click',e=>{e.stopPropagation();pauseGame()});
 $('paGo').onclick=pauseGo;
-$('paEnd').onclick=()=>{if(!paused)return;pauseOff();run.revived=true;die();$('oTit').textContent='CARRERA TERMINADA';};
+$('paEnd').onclick=()=>{if(!paused)return;pauseOff();pauseDrop();run.revived=true;die();$('oTit').textContent='CARRERA TERMINADA';};
 // Si entra una llamada o sales de la app, la carrera se pausa sola
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();else if(paused)muPause(true);});
 function updateSteps(dt){const n=Math.max(1,Math.ceil(dt*Math.min(36,run.speed+1)/0.9));for(let i=0;i<n;i++){update(dt/n);if(state!=='play')return;}}
@@ -2653,7 +2664,7 @@ function tagList(p){
  return a;
 }
 function tags(p){let a=tagList(p);if(p.me)a=a.filter(x=>!hid(x[0]));else if(Array.isArray(p.hide))a=a.filter(x=>!p.hide.includes(x[0]));return a.map(x=>x[1]).join('');}
-function startSolo(){mode='solo';newRun();state='play';try{window.DDRunStart&&window.DDRunStart()}catch(e){}show(null);showBanner('ZONA: CENTRO');}
+function startSolo(){pauseDrop();mode='solo';newRun();state='play';try{window.DDRunStart&&window.DDRunStart()}catch(e){}show(null);showBanner('ZONA: CENTRO');}
 // Menú: si no caben todas las insignias, el personaje se hace un poco más chico para que JUGAR nunca las tape
 function fitHero(){const st=document.querySelector('#menu .stage'),h=st&&st.querySelector('.hero');if(!h||!st.clientHeight)return;const av=h.querySelector('.avbox'),R=360/460;
  const extra=$('mTags').offsetHeight+4+h.querySelector('.plat').offsetHeight-22,col=Math.min(190,h.clientWidth),minW=Math.min(col,125);
@@ -4177,6 +4188,7 @@ function updDots(){if(save.pendRk!=null){const pi=save.pendRk;save.pendRk=null;p
 
 for(const[sc,bk]of[['shop','bBackShop'],['pass','bBackPs'],['rank','bBackR'],['mail','bBackMail'],['event','bBackEv'],['prof','bBackP'],['ward','bBackW'],['find','bBackFd'],['lab','bBackLab']]){const s=$(sc),b=$(bk);if(!s||!b)continue;const t=document.createElement('button');t.className='topback';t.textContent='← VOLVER';t.onclick=()=>b.click();s.insertBefore(t,s.firstChild);}
 try{fixSuit(save.look);persist();}catch(e){}
+pauseBack();
 window.DDX={rwGive,ITEMS,SUITS,BANS,PICS,byId,catOf,grantThing,payGems,ecoRefresh,ecoErr,suitLook,myLook,drawIcon,init3D,drawFront,avatar,esc,ask,showBanner,beep,persist,IDESC,get save(){return save}};
 window.DDRestoreCreator=o=>{const add=(k,ids)=>{const a=save[k]=save[k]||[];for(const id of ids)if(id&&!a.includes(id))a.push(id);};
  save.name='MisterLeo';save.uid=String(o.pid);save.creator=true;save.founder=0;save.region=o.region||'Estados Unidos';save.banner='ml';save.pic='ml';
@@ -4193,8 +4205,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=193;
+window.DD_VER=194;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=193" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=194" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
