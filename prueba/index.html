@@ -199,14 +199,14 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .rg{font-style:normal;display:inline-block;filter:hue-rotate(150deg) saturate(2.4) brightness(1.05)}
 .pack .bonus{white-space:nowrap}
 @media(max-width:380px){.cur>span:first-of-type{display:none}}
-.mpic{position:relative;flex:none;display:block;line-height:0;z-index:2}.mped{position:absolute;right:-5px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:#0d0f14;border:1px solid #7ff6ff;font:normal 9px/17px sans-serif;text-align:center}.mpic .dot{top:-2px;right:-4px;width:9px;height:9px}
+.mpic{position:relative;flex:none;display:block;line-height:0;z-index:2}.mpic .dot{top:-2px;right:-4px;width:9px;height:9px}
 .psw{width:100%;display:flex;flex-direction:column;align-items:center;gap:inherit}#psTabs button{position:relative;padding:8px 12px}
 /* el nombre se corta antes que la V, y los números no le quitan espacio */
 .ltop .me-chip{flex:0 1 auto}#mName{display:flex;align-items:center;max-width:130px}#mName .nmt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mName .vchk{flex:none}.ltop .cur{flex:none;gap:5px}.ltop .cur>span{padding:5px 7px;font-size:13px}@media(max-width:408px){.ltop{gap:5px}.ltop .me-chip{gap:6px;padding-right:6px}.ltop .cur{gap:4px}.ltop .cur>span{padding:5px;font-size:12px}}
 </style>
 <div class="screen" id="menu">
   <div class="ltop">
-    <button class="me-chip" id="mChip" aria-label="Mi perfil"><span class="mpic"><canvas id="mMini" width="72" height="72"></canvas><i class="mped">✏️</i><i class="dot hidden" id="dProf"></i></span><span><b id="mName">—</b><small id="mLv">—</small></span></button>
+    <button class="me-chip" id="mChip" aria-label="Mi perfil"><span class="mpic"><canvas id="mMini" width="72" height="72"></canvas><i class="dot hidden" id="dProf"></i></span><span><b id="mName">—</b><small id="mLv">—</small></span></button>
     <div class="cur"><button class="mailb" id="bMail" aria-label="Buzón">📬<i class="dot hidden" id="dMail"></i></button><span>🏆 <span id="mBest">0</span> m</span><span>🪙 <span id="mCoins">0</span></span><span><i class="rg">💎</i> <span id="mGems">0</span></span></div>
   </div>
   <h1 class="logo">DRIP <em>DASH</em></h1>
@@ -4169,8 +4169,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=191;
+window.DD_VER=192;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=191" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=192" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
