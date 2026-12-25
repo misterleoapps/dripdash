@@ -189,8 +189,9 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .galfx{position:relative;overflow:hidden}
 .galfx::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background-image:radial-gradient(circle at 10px 12px,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 37px 30px,#cfe9ff 0 1.4px,transparent 2px),radial-gradient(circle at 70px 8px,#ffd1f5 0 1.1px,transparent 1.7px);background-size:50px 40px,80px 46px,90px 60px;animation:galdrift 14s linear infinite,twinkle 2.2s ease-in-out infinite alternate}
 .linefx{position:relative;overflow:hidden}
-.linefx::before{content:'';position:absolute;top:-10%;bottom:-10%;left:-15%;width:2px;pointer-events:none;z-index:1;background:#bfe9ff;box-shadow:0 0 5px 1px rgba(80,190,255,.8),0 0 12px 2px rgba(60,150,255,.35);transform:skewX(-14deg);animation:lineSweep 2.6s linear infinite}
-@keyframes lineSweep{0%{left:-15%}100%{left:115%}}
+.linefx::before{content:'';position:absolute;top:0;bottom:0;left:0;width:42%;pointer-events:none;z-index:1;mix-blend-mode:screen;will-change:transform;background:linear-gradient(180deg,transparent,#fff 28%,#fff 72%,transparent) calc(100% - 13px) 0/2px 100% no-repeat,radial-gradient(closest-side,rgba(190,238,255,.95),rgba(70,175,255,.5) 45%,transparent) 100% 50%/28px 116% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'%3E%3Cg fill='%23fff'%3E%3Cpath opacity='1' d='M46 10Q46 17 53 17Q46 17 46 24Q46 17 39 17Q46 17 46 10z'/%3E%3Cpath opacity='0.8' d='M24 31.5Q24 36 28.5 36Q24 36 24 40.5Q24 36 19.5 36Q24 36 24 31.5z'/%3E%3Cpath opacity='0.95' d='M40 49.5Q40 55 45.5 55Q40 55 40 60.5Q40 55 34.5 55Q40 55 40 49.5z'/%3E%3Cpath opacity='0.6' d='M12 62.5Q12 66 15.5 66Q12 66 12 69.5Q12 66 8.5 66Q12 66 12 62.5z'/%3E%3Cpath opacity='0.9' d='M33 76Q33 82 39 82Q33 82 33 88Q33 82 27 82Q33 82 33 76z'/%3E%3Cpath opacity='0.5' d='M6 21Q6 24 9 24Q6 24 6 27Q6 24 3 24Q6 24 6 21z'/%3E%3C/g%3E%3C/svg%3E") calc(100% - 16px) 50%/auto 100% no-repeat,linear-gradient(90deg,transparent,rgba(60,140,255,.12) 40%,rgba(120,215,255,.42)) 0 0/calc(100% - 13px) 100% no-repeat;transform:translateX(-130%) skewX(-14deg);animation:pinoSweep 5s linear infinite}
+/* el destello cruza en 2.8 s y vuelve a salir cada 5 s, a la vez que el de la imagen de perfil */
+@keyframes pinoSweep{0%{transform:translateX(-130%) skewX(-14deg);animation-timing-function:cubic-bezier(.45,.05,.55,.95)}56%,100%{transform:translateX(265%) skewX(-14deg)}}
 .betafx{position:relative;overflow:hidden}
 .betafx::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(circle at 22.5% 45%,rgba(90,235,255,.6),rgba(60,130,255,.18) 22%,transparent 38%);mix-blend-mode:screen;animation:betaPulse 1.8s ease-in-out infinite alternate}
 @keyframes betaPulse{from{opacity:.1;transform:scale(.97)}to{opacity:.95;transform:scale(1.03)}}
@@ -3222,7 +3223,7 @@ function pandillaBan(){try{const c=document.createElement('canvas');c.width=480;
  g.strokeStyle='#39ff88';g.lineWidth=3;g.strokeRect(5,5,470,210);
  return`url(${c.toDataURL('image/jpeg',0.9)}) center/cover no-repeat`}catch(e){return null}}
 BANS.push({id:'pandilla',n:'Líder de Pandilla',bn:pandillaBan()||'linear-gradient(135deg,#1f0b3a,#39ff88)',req:'own'});
-{const FXF=()=>[['beta12','betafx'],['nevada','snowfx'],['galaxia','galfx'],['skullgold','goldfx'],['fenix','firefx'],['escenario','goldfx'],['prereg','bluefx'],['pino26','linefx'],['viral','viralfx']].map(([id,cl])=>{const bn=(BANS.find(b=>b.id===id)||{}).bn||'',e=bn.lastIndexOf(')');return[e>100?bn.slice(e-90,e-10):'',cl];});setInterval(()=>{const FX=FXF();for(const el of document.querySelectorAll('.pban,.ipb,[data-xv],.bth,#plPopB>div:first-child,#mChip,#ipChip,.slot.me,#iCard')){const st=el.getAttribute('style')||'';for(const[k,cl]of FX)el.classList.toggle(cl,!!k&&st.includes(k));}},400);}
+{const FXF=()=>[['beta12','betafx'],['nevada','snowfx'],['galaxia','galfx'],['skullgold','goldfx'],['fenix','firefx'],['escenario','goldfx'],['prereg','bluefx'],['pino26','linefx'],['viral','viralfx']].map(([id,cl])=>{const bn=(BANS.find(b=>b.id===id)||{}).bn||'',e=bn.lastIndexOf(')');return[e>100?bn.slice(e-90,e-10):'',cl];});setInterval(()=>{const FX=FXF();for(const el of document.querySelectorAll('.pban,.ipb,[data-xv],.bth,#plPopB>div:first-child,#mChip,#ipChip,.slot.me,#iCard')){const st=el.getAttribute('style')||'';for(const[k,cl]of FX)el.classList.toggle(cl,!!k&&st.includes(k));if(el.classList.contains('linefx')&&el.getAnimations)for(const a of el.getAnimations({subtree:true}))if(a.animationName==='pinoSweep'&&a.startTime!==0)try{a.startTime=0;}catch(e){}}},400);}
 function starBan(){try{const c=document.createElement('canvas');c.width=480;c.height=220;const g=c.getContext('2d'),r=seeded('star-ban');const bg=g.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#0d0620');bg.addColorStop(1,'#2a0d3a');g.fillStyle=bg;g.fillRect(0,0,480,220);
  for(const[x,col]of[[60,'rgba(0,194,255,.28)'],[420,'rgba(255,43,214,.28)'],[240,'rgba(255,213,74,.22)']]){const sg=g.createLinearGradient(x,0,240,220);sg.addColorStop(0,col);sg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=sg;g.beginPath();g.moveTo(x-10,0);g.lineTo(x+10,0);g.lineTo(300,220);g.lineTo(180,220);g.fill();}
  g.fillStyle='#b3122f';g.beginPath();g.moveTo(200,140);g.lineTo(280,140);g.lineTo(380,220);g.lineTo(100,220);g.fill();g.strokeStyle='#e6b422';g.lineWidth=3;g.beginPath();g.moveTo(200,140);g.lineTo(100,220);g.moveTo(280,140);g.lineTo(380,220);g.stroke();
@@ -3434,8 +3435,15 @@ PICS.push({id:'pino26',n:'Pino de Cristal 2026',ev:'Exclusivo de Navidad 2026',e
  g.fillStyle='#e9f6ff';g.beginPath();g.moveTo(0,h*0.9);g.quadraticCurveTo(w/2,h*0.84,w,h*0.9);g.lineTo(w,h);g.lineTo(0,h);g.closePath();g.fill();
  crystalPine(g,w/2,h*0.16,h*0.62,w*0.06);
  g.font='900 '+Math.round(w*0.11)+'px Bungee,Barlow,sans-serif';g.textAlign='center';g.lineWidth=w*0.012;g.strokeStyle='#ffffff';g.strokeText('2026',w/2,h*0.975);g.fillStyle='#1d5fe0';g.fillText('2026',w/2,h*0.975);
- const t=(performance.now()%2400)/2400,x=-w*0.2+t*w*1.4;g.save();g.globalCompositeOperation='lighter';g.shadowColor='#4fc3ff';g.shadowBlur=w*0.03;
- g.strokeStyle='rgba(170,225,255,.95)';g.lineWidth=Math.max(1,w*0.009);g.beginPath();g.moveTo(x,0);g.lineTo(x-w*0.18,h);g.stroke();g.restore();}});
+ const t=(performance.now()%5000)/2800;if(t<1){const e=t<0.5?2*t*t:1-2*(1-t)*(1-t),x=-w*0.15+e*w*1.95;
+  g.save();g.globalCompositeOperation='lighter';
+  const d=Math.abs(x-w*0.54)/(w*0.2);if(d<1){const f=1-d,sx=w/2,sy=h*0.148,sg=g.createRadialGradient(sx,sy,0,sx,sy,w*0.2);sg.addColorStop(0,'rgba(255,255,255,'+0.9*f+')');sg.addColorStop(0.35,'rgba(130,215,255,'+0.45*f+')');sg.addColorStop(1,'rgba(80,170,255,0)');g.fillStyle=sg;g.fillRect(sx-w*0.2,sy-w*0.2,w*0.4,w*0.4);}
+  g.transform(1,0,-0.25*w/h,1,x,0);
+  const tr=g.createLinearGradient(-w*0.45,0,0,0);tr.addColorStop(0,'rgba(60,140,255,0)');tr.addColorStop(1,'rgba(120,215,255,.42)');g.fillStyle=tr;g.fillRect(-w*0.45,0,w*0.45,h);
+  g.save();g.translate(0,h/2);g.scale(w*0.075,h*0.6);const hl=g.createRadialGradient(0,0,0,0,0,1);hl.addColorStop(0,'rgba(190,238,255,.9)');hl.addColorStop(0.45,'rgba(70,175,255,.45)');hl.addColorStop(1,'rgba(70,175,255,0)');g.fillStyle=hl;g.fillRect(-1,-1,2,2);g.restore();
+  const cl=g.createLinearGradient(0,0,0,h);cl.addColorStop(0,'rgba(255,255,255,0)');cl.addColorStop(0.28,'#fff');cl.addColorStop(0.72,'#fff');cl.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=cl;const lw=Math.max(1,w*0.014);g.fillRect(-lw/2,0,lw,h);
+  for(const[a,b,z,o]of[[-0.09,0.17,0.05,1],[-0.24,0.36,0.032,0.8],[-0.12,0.55,0.04,0.95],[-0.32,0.66,0.026,0.6],[-0.17,0.8,0.044,0.9],[-0.36,0.25,0.022,0.5]]){const X=w*a,Y=h*b,q=w*z*(0.75+0.35*Math.sin(t0*9+b*20));g.fillStyle='rgba(255,255,255,'+o+')';g.beginPath();g.moveTo(X,Y-q);g.quadraticCurveTo(X,Y,X+q,Y);g.quadraticCurveTo(X,Y,X,Y+q);g.quadraticCurveTo(X,Y,X-q,Y);g.quadraticCurveTo(X,Y,X,Y-q);g.fill();}
+  g.restore();}}});
 BDESC.pino26=['Legendaria','Un pino de cristal azul cubierto de nieve con NAVIDAD 2026: DICIEMBRE 2026, el mes en que nació Drip Dash. Una línea de luz azul lo recorre. Edición única de Navidad 2026: nunca se volverá a dar.'];
 PDESC.pino26=['Legendaria','Un pino de cristal azul con nieve cayendo y una línea de luz azul que lo recorre. Recuerdo de diciembre 2026, el mes en que nació Drip Dash. Edición única: nunca se volverá a dar.'];
 PICS.push({id:'escuadra',n:'Escuadra',e:'🤝',bg:['#39ff88','#0b3a2a'],inv:5});
@@ -4206,8 +4214,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=195;
+window.DD_VER=197;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=195" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=197" onerror="ddSinNube()"></script>
 </body></html>
