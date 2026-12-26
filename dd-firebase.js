@@ -418,7 +418,8 @@ async function pushProfile(raw) {
     pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "",
     pic: sv.pic || "char", ban: sv.banner || "neon", founder: sv.founder || 0,
     verified: !!sv.influencer, mod: !!sv.mod, cr: !!window.DD_ADMIN, look: sv.look || null,
-    hide: (sv.hideTags || []).slice(0, 30).map(String), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null   // insignias que el jugador eligió ocultar
+    hide: (sv.hideTags || []).slice(0, 30).map(String), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null,   // insignias que el jugador eligió ocultar
+    vit: (Array.isArray(sv.vit) ? sv.vit : []).slice(0, 2).map(x => String(x || "").slice(0, 26))   // vitrina: 2 cosas para presumir
   };
   const key = JSON.stringify(prof);
   if (key === lastProfile) return;
@@ -922,12 +923,22 @@ function toPlayer(fuid, x) {
   return { uid: String(x.pid), fuid, name: String(x.name || "Jugador"), xp: x.xp | 0, region: x.region || "",
     pic: x.pic || "char", ban: x.ban || "neon", founder: x.founder | 0, verified: !!x.verified, mod: !!x.mod,
     creator: !!x.cr || fuid === CREATOR_UID, look: x.look || null,
-    hide: Array.isArray(x.hide) ? x.hide.map(String) : [], rkb: Number.isInteger(x.rkb) ? x.rkb : null };
+    hide: Array.isArray(x.hide) ? x.hide.map(String) : [], rkb: Number.isInteger(x.rkb) ? x.rkb : null,
+    vit: Array.isArray(x.vit) ? x.vit.slice(0, 2).map(String) : [] };
 }
 async function loadProfile(fuid) {
   try { const p = await getDoc(doc(db, "profiles", fuid)); if (!p.exists()) return null;
     const pl = toPlayer(fuid, p.data()); window.DDP[pl.uid] = pl; return pl; } catch (e) { return null; }
 }
+// Al abrir la ficha de alguien se vuelve a pedir su perfil: antes se leía una vez por sesión y se quedaban viejos la ropa, el banner y la vitrina.
+// Máximo una lectura cada 15 s por jugador. Regresa true si algo cambió
+const PROF_AT = {};
+window.DDProfNew = async pid => {
+  pid = String(pid); const old = window.DDP[pid];
+  if (!curUid || !old || !old.fuid || Date.now() - (PROF_AT[pid] || 0) < 15000) return false;
+  PROF_AT[pid] = Date.now(); const was = JSON.stringify(old), n = await loadProfile(old.fuid);
+  return !!n && JSON.stringify(n) !== was;
+};
 window.DDFindPid = async pid => {
   try {
     const r = await getDoc(doc(db, "pids", String(pid)));
