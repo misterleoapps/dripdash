@@ -799,6 +799,15 @@ const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const rnd=n=>Math.floor(Math.random()*n);
+// 💎 En Drip Dash todas las gemas son ROJAS: pinta sola cualquier gema que salga en un texto (avisos, buzón, paneles, mensajes del servidor…).
+// Las listas para elegir (<option>) no aceptan color: ahí se usa ♦️.
+{const G='💎',NO={SCRIPT:1,STYLE:1,TEXTAREA:1,TITLE:1};
+ const txt=n=>{if(!n.data.includes(G))return;const p=n.parentElement;if(!p||NO[p.tagName]||p.closest('.rg'))return;
+  if(p.tagName==='OPTION'){if(!p.hasAttribute('value'))p.setAttribute('value',p.value);n.data=n.data.replaceAll(G,'♦️');return}
+  const w=document.createElement('dd-g');n.data.split(G).forEach((s,i)=>{if(i){const r=document.createElement('i');r.className='rg';r.textContent=G;w.append(r)}if(s)w.append(s)});n.replaceWith(w)};
+ const ver=n=>{if(n.nodeType===3)return txt(n);if(n.nodeType!==1||!n.textContent.includes(G))return;const L=[],t=document.createTreeWalker(n,4);while(t.nextNode())L.push(t.currentNode);L.forEach(txt)};
+ new MutationObserver(M=>{for(const m of M){if(m.type==='characterData')txt(m.target);else m.addedNodes.forEach(ver)}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+ ver(document.body)}
 const VCHK='<span class="vchk" role="img" aria-label="Influencer verificado" title="Influencer verificado"></span>',MCHK='<span class="vchk mod" role="img" aria-label="Moderador" title="Moderador"></span>';
 // Insignias que van después del nombre: V de influencer y mazo de moderador
 const vb=p=>(p.verified?VCHK:'')+(p.mod?MCHK:''),vbMe=()=>vb({verified:save.influencer,mod:save.mod});
@@ -4771,8 +4780,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=207;
+window.DD_VER=209;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=207" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=209" onerror="ddSinNube()"></script>
 </body></html>

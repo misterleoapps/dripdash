@@ -1997,7 +1997,7 @@ function drawWheel(cv, won, rot, accent) {
     g.save(); g.rotate(i * a); g.textAlign = "center"; g.textBaseline = "middle";
     if (done) { g.translate(0, -R * 0.64); g.rotate(-(i * a + rot)); g.fillStyle = "#39ff88"; g.font = "900 " + (W * 0.09 | 0) + "px Barlow,sans-serif"; g.fillText("✓", 0, 0); }
     else if (WHEEL[i].k === "grand") { g.fillStyle = "#1d1400"; g.font = "900 " + (W * 0.1 | 0) + "px Barlow,sans-serif"; g.fillText("★", 0, -R * 0.7); g.font = "900 " + (W * 0.04 | 0) + "px Barlow,sans-serif"; g.fillText("PREMIO", 0, -R * 0.48); }
-    else { const sl = WHEEL[i]; g.fillStyle = sl.k === "gems" ? "#ff4d6d" : "#ffd54a"; g.font = "900 " + (W * 0.055 | 0) + "px Barlow,sans-serif"; g.fillText(sl.k === "gems" ? "💎" : "🪙", 0, -R * 0.74); g.fillStyle = "#fff"; g.font = "900 " + (W * 0.05 | 0) + "px Barlow,sans-serif"; g.fillText(sl.n, 0, -R * 0.52); }
+    else { const sl = WHEEL[i]; g.fillStyle = sl.k === "gems" ? "#ff4d6d" : "#ffd54a"; g.font = "900 " + (W * 0.055 | 0) + "px Barlow,sans-serif"; if (sl.k === "gems") g.filter = "hue-rotate(150deg) saturate(2.4) brightness(1.05)"; g.fillText(sl.k === "gems" ? "💎" : "🪙", 0, -R * 0.74); g.filter = "none"; g.fillStyle = "#fff"; g.font = "900 " + (W * 0.05 | 0) + "px Barlow,sans-serif"; g.fillText(sl.n, 0, -R * 0.52); }
     g.restore();
   }
   g.restore();
@@ -2486,6 +2486,7 @@ const regIv = setInterval(() => { if (!curUid || !synced || document.hidden || !
 let newsStarted = false, newsStarted2 = false;
 onAuthStateChanged(auth, u => { if (u && !newsStarted) { newsStarted = true; setTimeout(() => newsOnEntry().catch(() => {}).finally(() => { newsStarted2 = true; }), 3500); } });
 setInterval(() => { if (!document.hidden) loadNews(); }, 300000);
+const INFL_MIN = 2000; // seguidores mínimos para aplicar, en la red con la que aplica
 async function openInflForm() {
   const card = evPop.querySelector(".card");
   if (!curUid) { card.innerHTML = `<h2 style="color:#ffd54a">🎬 INFLUENCER</h2><p style="margin:0">Inicia sesión con Google para enviar tu solicitud.</p><div class="row"><button class="btn" id="ifB">VOLVER</button></div>`; card.querySelector("#ifB").onclick = openNews; return; }
@@ -2501,13 +2502,13 @@ async function openInflForm() {
   const sv = window.DDG ? window.DDG.save : {};
   card.innerHTML = `<h2 style="color:#ffd54a">🎬 SER INFLUENCER</h2>
     <p style="margin:0;color:#c3c7d1;font-size:13px">El equipo de Drip Dash revisa cada solicitud. Tu cuenta debe ser pública y tener videos de juegos. Solo se acepta una solicitud por jugador.</p>
-    <div class="ev" id="ifReq" style="flex-direction:column;align-items:flex-start;gap:2px;border:1px solid rgba(255,214,74,.55)"><b style="color:#ffd54a">📅 Requisito para aplicar</b><small>Haber subido contenido de Drip Dash durante los últimos 2 meses, hasta la fecha de tu solicitud, en la misma red social con la que aplicas.</small></div>
-    <div class="ev" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:#ffd54a">Lo que reciben los influencers oficiales</b><small>V dorada de verificado · 💎 Gemas Rojas · 🦹 Los trajes nuevos antes que todos · 🌟 Banners e imágenes Estrella y Viral</small></div>
+    <div class="ev" id="ifReq" style="flex-direction:column;align-items:flex-start;gap:2px;border:1px solid rgba(255,214,74,.55)"><b style="color:#ffd54a">📋 Requisitos para aplicar</b><small>👥 Tener ${INFL_MIN.toLocaleString("en-US")} seguidores o más en la red social con la que aplicas.</small><small>📅 Haber subido contenido de Drip Dash durante los últimos 2 meses, hasta la fecha de tu solicitud, en la misma red social con la que aplicas.</small></div>
+    <div class="ev" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:#ffd54a">Lo que reciben los influencers oficiales</b><small>V dorada de verificado · <i class="rg">💎</i> Gemas Rojas · 🦹 Los trajes nuevos antes que todos · 🌟 Banners e imágenes Estrella y Viral</small></div>
     <label>¿En qué red publicas?</label>
     <div class="row" id="ifP">${Object.entries(INFL_PLAT).map(([k, t]) => `<button class="btn" data-p="${k}" style="font-size:13px;min-height:44px">${t}</button>`).join("")}</div>
     <label>Tu usuario</label><input id="ifU" maxlength="30" placeholder="@tuusuario" autocapitalize="off">
     <label>Link de tu perfil</label><input id="ifL" maxlength="150" placeholder="https://www.tiktok.com/@tuusuario" autocapitalize="off" inputmode="url">
-    <label>¿Cuántos seguidores tienes?</label><input id="ifF" type="number" inputmode="numeric" min="0" max="100000000" placeholder="Ej: 5000">
+    <label>¿Cuántos seguidores tienes?</label><input id="ifF" type="number" inputmode="numeric" min="${INFL_MIN}" max="100000000" placeholder="Mínimo ${INFL_MIN}">
     <label>Link de un video tuyo jugando Drip Dash (opcional)</label><input id="ifV" maxlength="150" placeholder="https://…" autocapitalize="off" inputmode="url">
     <label>Correo para contactarte</label><input id="ifE" maxlength="80" type="email" value="${evEsc((window.DD_USER && window.DD_USER.email) || "")}">
     <label style="display:flex;gap:8px;align-items:flex-start;color:#e6e8ee"><input id="ifOk" type="checkbox" style="width:22px;height:22px;flex:none;margin:0"><span>Confirmo que la cuenta es mía y que los datos son reales.</span></label>
@@ -2524,6 +2525,7 @@ async function openInflForm() {
     if (user.length < 2) return bad("Escribe tu usuario.");
     if (!/^https?:\/\/\S+\.\S+/.test(link)) return bad("Pon el link completo de tu perfil (empieza con https://).");
     if (!(fol >= 0)) return bad("Escribe cuántos seguidores tienes.");
+    if (fol < INFL_MIN) return bad("Necesitas " + INFL_MIN.toLocaleString("en-US") + " seguidores o más en esa red social para aplicar.");
     if (vid && !/^https?:\/\/\S+\.\S+/.test(vid)) return bad("El link del video no es válido.");
     if (!/^\S+@\S+\.\S+$/.test(mail)) return bad("Escribe un correo válido.");
     if (!card.querySelector("#ifOk").checked) return bad("Confirma que la cuenta es tuya.");
