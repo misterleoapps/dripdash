@@ -4481,7 +4481,7 @@ function genPlayer(name,score,region,f){const r=seeded('pl'+name),uid=String(100
  return GEN[uid]={uid,name,xp:Math.floor(score*1.5+r()*800),region,pic:f?'fund':pics[Math.floor(r()*pics.length)],ban:f?'oro':bans[Math.floor(r()*bans.length)],founder:f?2+Math.floor(r()*98):0,verified:false};}
 function openFindUid(uid,from){openPlayerPop(uid);}
 let ppL=null,ppUid='';
-function openPlayerPop(uid){const p=findPlayer(uid);if(!p)return;ppUid=uid;if(!p.self&&!p.look)p.look=botPlayer(p.name).look;const L=p.self?myLook():p.look;ppL=L;
+function openPlayerPop(uid,again){const p=findPlayer(uid);if(!p)return;ppUid=uid;if(!p.self&&!p.look)p.look=botPlayer(p.name).look;const L=p.self?myLook():p.look;ppL=L;
  const bn=p.self?curBan().bn:(BANS.find(b=>b.id===(p.ban||'neon'))||BANS[0]).bn,r=rankOf(p.xp);
  const outfit=['shirt','pants','shoes','hat','chain','mask'].map(k=>get(k,L[k])).filter(it=>!it.id.endsWith('_none')).map(it=>esc(it.n)).join('<br>');
  let btn='';if(!p.self){const st=frState(uid),B={none:['➕ ENVIAR SOLICITUD','send',1],out:['⏳ ENVIADA · CANCELAR','can',0],inc:['✓ ACEPTAR SOLICITUD','acc',1],friend:['🎮 INVITAR A MI SALA','inv',1]}[st];btn=(st==='friend'?'<small style="color:#39ff88;font-weight:800">✓ Son amigos</small>':'')+`<button class="b${B[2]?'':' alt'}" id="ppAct" data-act="${B[1]}" style="min-width:0;width:calc(100% - 24px);min-height:46px;font-size:15px;${B[2]?'background:#39ff88;border-color:#39ff88;color:#04210f':''}">${B[0]}</button>`;}
@@ -4490,7 +4490,9 @@ function openPlayerPop(uid){const p=findPlayer(uid);if(!p)return;ppUid=uid;if(!p
  {const ri2=RANKS.findIndex(x=>x[1]===r.name),bi=p.self?(save.rkBadge===undefined?ri2:save.rkBadge):(p.rkb===null||p.rkb===undefined?ri2:Math.min(p.rkb,ri2)),c2=$('ppRk');if(bi>=0)rankBadge(c2.getContext('2d'),3,3,c2.width-6,c2.height-6,bi);else c2.remove();}
  {const rb=$('ppRep');if(rb)rb.onclick=()=>openReport(uid,p.name);}
  const a=$('ppAct');if(a)a.onclick=()=>{const act=a.dataset.act;if(act==='inv'){$('plPop').classList.add('hidden');ppL=null;}frDo(act,uid);if(act!=='inv')openPlayerPop(uid);};
- $('plPop').classList.remove('hidden');beep(800,0.05,'triangle');}
+ $('plPop').classList.remove('hidden');if(again)return;beep(800,0.05,'triangle');
+ // Se enseña lo que ya se tenía y, si el jugador cambió algo, la ficha se actualiza sola (si sigue abierta)
+ if(SRV&&!p.self&&window.DDProfNew)window.DDProfNew(uid).then(ch=>{if(ch&&ppUid===uid&&ppL&&!$('plPop').classList.contains('hidden'))openPlayerPop(uid,1);}).catch(()=>{});}
 const REP_R=[['nombre','🤬 Nombre ofensivo o inapropiado'],['voz','🎤 Insultos o acoso en el micrófono'],['trampa','🎮 Trampas o puntaje imposible'],['spam','📢 Spam o estafa (pide datos, vende cosas)'],['otro','❓ Otro motivo']];
 function openReport(uid,name){ppL=null;let pick='';
  $('plPopB').innerHTML=`<b style="font-size:18px;color:#ff6b81;margin-top:6px">🚩 REPORTAR</b><small style="color:#c3c7d1;font-weight:700">${esc(name)} · ID ${esc(uid)}</small><p style="margin:2px 0;color:#9aa0ad;font-size:13px;text-align:center">¿Por qué lo reportas? El Equipo Drip Dash lo revisará. Nadie sabrá que fuiste tú.</p><div id="repL" style="width:calc(100% - 24px);display:flex;flex-direction:column;gap:6px">${REP_R.map(([k,t])=>`<button data-k="${k}" class="b alt" style="min-width:0;width:100%;min-height:42px;font-size:14px;text-align:left;justify-content:flex-start;padding:0 12px">${t}</button>`).join('')}</div><textarea id="repN" maxlength="140" rows="2" placeholder="Cuéntanos qué pasó (opcional)" style="width:calc(100% - 24px);box-sizing:border-box;background:#0b0c1e;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px;font:600 14px Barlow,sans-serif;resize:none"></textarea><button class="b" id="repGo" disabled style="min-width:0;width:calc(100% - 24px);min-height:46px;font-size:15px;background:#ff3b5c;border-color:#ff3b5c">ENVIAR REPORTE</button><button class="b alt" id="repNo" style="min-width:0;width:calc(100% - 24px);min-height:40px;font-size:14px">CANCELAR</button><p id="repM" style="margin:0;font-weight:800;font-size:14px;text-align:center"></p>`;
@@ -4768,8 +4770,8 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=205;
+window.DD_VER=206;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
-<script type="module" src="dd-firebase.js?v=205" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=206" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>

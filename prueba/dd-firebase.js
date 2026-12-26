@@ -930,6 +930,15 @@ async function loadProfile(fuid) {
   try { const p = await getDoc(doc(db, "profiles", fuid)); if (!p.exists()) return null;
     const pl = toPlayer(fuid, p.data()); window.DDP[pl.uid] = pl; return pl; } catch (e) { return null; }
 }
+// Al abrir la ficha de alguien se vuelve a pedir su perfil: antes se leía una vez por sesión y se quedaban viejos la ropa, el banner y la vitrina.
+// Máximo una lectura cada 15 s por jugador. Regresa true si algo cambió
+const PROF_AT = {};
+window.DDProfNew = async pid => {
+  pid = String(pid); const old = window.DDP[pid];
+  if (!curUid || !old || !old.fuid || Date.now() - (PROF_AT[pid] || 0) < 15000) return false;
+  PROF_AT[pid] = Date.now(); const was = JSON.stringify(old), n = await loadProfile(old.fuid);
+  return !!n && JSON.stringify(n) !== was;
+};
 window.DDFindPid = async pid => {
   try {
     const r = await getDoc(doc(db, "pids", String(pid)));
