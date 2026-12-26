@@ -637,6 +637,14 @@ def juego():
             g.evaluate("document.querySelector('#pVit [data-v=\"0\"]').click()"); g.click("#vitDel"); time.sleep(.2)
             ok("Vitrina: un espacio se puede dejar vacío", g.evaluate("DDG.save.vit") == ["", "e:e_fuego"], g.evaluate("DDG.save.vit"))
             ok("Vitrina sin errores", not g.errs, g.errs); c.close()
+            # La ficha de un amigo se quedaba con la primera copia y no enseñaba lo que cambió después
+            if "DDProfNew" in (ROOT / "index.html").read_text(encoding="utf-8"):
+                c, g = abrir(partida(), servidor=True)
+                n = g.evaluate("""async()=>{const P=v=>({uid:'222222222',fuid:'x',name:'Amigo',xp:10,region:'México',pic:'llama',ban:'neon',founder:0,verified:false,mod:false,creator:false,look:DDG.save.look,hide:[],rkb:null,vit:v});
+                  window.DDP={'222222222':P(['s:fugir',''])};window.DDProfNew=async u=>{await new Promise(r=>setTimeout(r,300));window.DDP[u]=P(['s:fugir','s:og23']);return true};
+                  openPlayerPop('222222222');const q=()=>document.querySelectorAll('#ppVit canvas').length,a=q();await new Promise(r=>setTimeout(r,900));return[a,q()]}""")
+                ok("Ficha de un amigo: se actualiza sola con lo más nuevo", n == [1, 2], n)
+                ok("Ficha de un amigo sin errores", not g.errs, g.errs); c.close()
 
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
