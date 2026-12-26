@@ -1,6 +1,8 @@
 """Prueba de los anuncios (dd-firebase.js) dentro del juego, con anuncios de mentira: salen al entrar y llevan a su evento.
 Usa el código real, sin tocar Firebase. Lo llama tests/probar.py."""
 
+import os
+
 PRE = """const evEsc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),leftTxt=()=>'1 d',EV_COLORS=['#ff2bd6'];
 window.NUBE=window.NUBE||[];window.FALLA=0;window.DDEV=[{id:'e1',title:'Ruleta',type:'wheel',end:Date.now()+9e6}];window.ABIERTO='';
 const db={},auth={},collection=(d,n)=>n,query=c=>c,where=()=>0,doc=(...a)=>a.slice(1).join('/'),serverTimestamp=()=>0,getDoc=async()=>({exists:()=>false}),deleteDoc=async()=>{};
@@ -66,3 +68,20 @@ def probar_anuncios(abrir, partida, fuente, ok):
     p = g.evaluate("window.PUB")
     ok("Anuncios: el panel publica el enlace y cada cuánto sale", p and p["go"] == "ev:e1" and p["freq"] == "siempre" and p["popup"] is True and "shop:gem" in ops, [p, ops])
     ok("Anuncios: sin errores", not g.errs, g.errs); c.close()
+
+    # --- solicitud de influencer: mínimo de seguidores y gema roja (desde la v208)
+    if "const INFL_MIN" not in fuente: return  # versión anterior a la v208
+    a = fuente.index("async function openInflForm"); form = fuente[a:fuente.index("async function listInflApps", a)]
+    pre = src.replace(",openInflForm=()=>{window.ABIERTO='infl'}", "")
+    c, g = abrir(partida(regOk=1))
+    g.add_script_tag(content=pre + "\nconst setDoc=async(d,o)=>{window.SOL=o};\n" + form + "\nevPop.classList.remove('hide');openInflForm();", type="module")
+    g.wait_for_selector("#ifGo")
+    ok("Influencer: el requisito de 2,000 seguidores se ve", "2,000 seguidores" in g.inner_text("#ifReq"), g.inner_text("#ifReq"))
+    ok("Influencer: la gema del formulario es roja", g.evaluate("(()=>{const c=document.querySelector('#ddEvPop .card'),r=c.querySelector('i.rg');return !!r&&getComputedStyle(r).filter.includes('hue-rotate')&&c.textContent.split('💎').length-1===c.querySelectorAll('i.rg').length})()"))
+    if os.environ.get("DD_FOTO"): g.screenshot(path=os.environ["DD_FOTO"])
+    g.click("#ifP [data-p=tiktok]"); g.fill("#ifU", "@prueba"); g.fill("#ifL", "https://www.tiktok.com/@prueba"); g.fill("#ifE", "a@b.co"); g.check("#ifOk")
+    g.fill("#ifF", "1999"); g.click("#ifGo"); g.wait_for_timeout(300)
+    ok("Influencer: con 1,999 seguidores no se envía", not g.evaluate("!!window.SOL") and "2,000" in g.inner_text("#ifMsg"), g.inner_text("#ifMsg"))
+    g.fill("#ifF", "2000"); g.click("#ifGo"); g.wait_for_timeout(300)
+    ok("Influencer: con 2,000 seguidores sí se envía", g.evaluate("window.SOL&&window.SOL.fol") == 2000)
+    ok("Influencer: sin errores", not g.errs, g.errs); c.close()
