@@ -525,6 +525,12 @@ def juego():
                 const U=model3D(L).userData,[a,b]=U.feet.map(f=>f.getWorldPosition(new THREE.Vector3())),y=U.knees[1].getWorldPosition(new THREE.Vector3()).y;
                 if(!(a.z-b.z>.3&&Math.abs(a.x)<.16&&Math.abs(b.x)<.16&&Math.abs(a.y)<.08&&y>.15&&y<.75))o.push([sx,id,air,sl,l,a.toArray(),b.toArray(),y])}return o}""")
             ok("En la patineta: un pie adelante y otro atrás, los dos sobre la tabla", v == [], v)
+            # --- el faldón de los abrigos no se levanta por atrás (desde la v207)
+            if int((ROOT / "version.txt").read_text()) >= 207:
+                v = g.evaluate("""()=>{const x=document.createElement('canvas').getContext('2d'),o=[];for(const sx of ['m','f'])for(const id of ['s_lobo','s_dragon','s_artico','s_carm'])for(const [air,sl,l] of [[0,0,0],[0,0,1],[0,0,-1],[1,0,0],[0,1,0]]){
+                    const L=Object.assign(DDX.myLook(),{g:sx,shirt:id});drawPerson(x,80,210,100,0,!!air,sl,L,true,0,0,l&&{l,f:l,a:l,h:l});const K=model3D(L).userData.skirt||[];
+                    if(!K.length||K.some(k=>k.f<0&&Math.abs(k.g.rotation.x)>.6))o.push([sx,id,air,sl,l,K.map(k=>k.g.rotation.x)])}return o}""")
+                ok("En la patineta la parte de atrás de los abrigos no se levanta", v == [], v)
             ok("Postura de patinador sin errores", not g.errs, g.errs); c.close()
 
         # --- guardado en la nube: pestañas, dos celulares y cortes de internet (desde la v178)
