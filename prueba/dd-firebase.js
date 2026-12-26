@@ -1997,7 +1997,7 @@ function drawWheel(cv, won, rot, accent) {
     g.save(); g.rotate(i * a); g.textAlign = "center"; g.textBaseline = "middle";
     if (done) { g.translate(0, -R * 0.64); g.rotate(-(i * a + rot)); g.fillStyle = "#39ff88"; g.font = "900 " + (W * 0.09 | 0) + "px Barlow,sans-serif"; g.fillText("✓", 0, 0); }
     else if (WHEEL[i].k === "grand") { g.fillStyle = "#1d1400"; g.font = "900 " + (W * 0.1 | 0) + "px Barlow,sans-serif"; g.fillText("★", 0, -R * 0.7); g.font = "900 " + (W * 0.04 | 0) + "px Barlow,sans-serif"; g.fillText("PREMIO", 0, -R * 0.48); }
-    else { const sl = WHEEL[i]; g.fillStyle = sl.k === "gems" ? "#ff4d6d" : "#ffd54a"; g.font = "900 " + (W * 0.055 | 0) + "px Barlow,sans-serif"; g.fillText(sl.k === "gems" ? "💎" : "🪙", 0, -R * 0.74); g.fillStyle = "#fff"; g.font = "900 " + (W * 0.05 | 0) + "px Barlow,sans-serif"; g.fillText(sl.n, 0, -R * 0.52); }
+    else { const sl = WHEEL[i]; g.fillStyle = sl.k === "gems" ? "#ff4d6d" : "#ffd54a"; g.font = "900 " + (W * 0.055 | 0) + "px Barlow,sans-serif"; if (sl.k === "gems") g.filter = "hue-rotate(150deg) saturate(2.4) brightness(1.05)"; g.fillText(sl.k === "gems" ? "💎" : "🪙", 0, -R * 0.74); g.filter = "none"; g.fillStyle = "#fff"; g.font = "900 " + (W * 0.05 | 0) + "px Barlow,sans-serif"; g.fillText(sl.n, 0, -R * 0.52); }
     g.restore();
   }
   g.restore();
