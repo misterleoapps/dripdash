@@ -652,6 +652,21 @@ def juego():
                 ok("Ficha de un amigo: se actualiza sola con lo más nuevo", n == [1, 2], n)
                 ok("Ficha de un amigo sin errores", not g.errs, g.errs); c.close()
 
+        # --- todas las gemas son rojas (desde la v209)
+        if "dd-g" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(creator=True, influencer=True, gems=5000, mail=[mail("a", "Premio 💎20", [{"t": "gems", "v": 20}])]))
+            azules = """()=>{const L=[],t=document.createTreeWalker(document.body,4);while(t.nextNode()){const n=t.currentNode,p=n.parentElement;
+              if(n.data.includes('💎')&&!['SCRIPT','STYLE','TEXTAREA'].includes(p.tagName)&&!p.closest('.rg'))L.push(p.id+':'+n.data.slice(0,60))}return L}"""
+            for bt in ["bShop", "bRank", "bMail"]:
+                g.evaluate(f"()=>{{DDR.show('menu');document.getElementById('{bt}').click()}}"); time.sleep(.4)
+                if os.environ.get("DD_FOTOS"): g.screenshot(path=f"{os.environ['DD_FOTOS']}{bt}.png")
+                L = g.evaluate(azules); ok(f"No hay gemas azules ({bt})", not L, L)
+            r = g.evaluate("""async()=>{const d=document.createElement('div');d.innerHTML='<p>Hola</p><select><option>🔥</option><option selected>💎</option></select>';document.body.append(d);
+              const p=d.querySelector('p');p.textContent='Te faltan 💎 5 y 💎 6';await 0;await 0;const a=p.textContent,n=p.querySelectorAll('.rg').length;p.firstElementChild.lastChild.data=' 7';
+              p.textContent='Otra 💎';await 0;await 0;return[a,n,p.querySelectorAll('.rg').length,d.querySelector('select').value,d.querySelectorAll('option')[1].textContent]}""")
+            ok("Un aviso nuevo con gemas sale rojo y no cambia el texto", r == ["Te faltan 💎 5 y 💎 6", 2, 1, "💎", "♦️"], r)
+            ok("Gemas rojas sin errores", not g.errs, g.errs); c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
