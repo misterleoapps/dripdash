@@ -1979,7 +1979,7 @@ function celebrate(e, pz) {
   wear.textContent = "PONÉRMELO";
   wear.onclick = () => {
     const sv = X.save;
-    if (e.kind === "suit") { const su = X.SUITS.find(x => x.id === e.ref); if (su) Object.assign(sv.look, X.suitLook(su)); }
+    if (e.kind === "suit") { const su = X.SUITS.find(x => x.id === e.ref); if (su && !(su.fem && sv.look.g !== "f")) Object.assign(sv.look, X.suitLook(su)); }
     else if (e.kind === "item") sv.look[X.catOf(e.ref)] = e.ref;
     X.persist(); X.beep(1300, 0.12, "triangle"); wear.textContent = "✓ PUESTO";
     try { X.avatar(document.getElementById("mAv"), X.myLook()); } catch (err) {}
