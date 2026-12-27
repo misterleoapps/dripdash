@@ -661,7 +661,7 @@ def juego():
         # --- 🏆 Top 100 con VER MÁS (desde la v215)
         if "rkMax" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(), servidor=True)
-            g.evaluate("""()=>{ensureWeek();save.week.best=5;window.DDRANK={w:save.week.id,list:Array.from({length:150},(_,i)=>({n:'J'+(i+1),s:9000-i*10,f:0,reg:i<12?save.region:'X',u:'9'+i}))};window.DDLoadRank=()=>Promise.resolve();ddSinNube();
+            g.evaluate("""()=>{const save=DDG.save;window.DDWeek();save.week.best=5;window.DDRANK={w:save.week.id,list:Array.from({length:150},(_,i)=>({n:'J'+(i+1),s:9000-i*10,f:0,reg:i<12?save.region:'X',u:'9'+i}))};window.DDLoadRank=()=>Promise.resolve();ddSinNube();
               document.getElementById('bRank').click();document.querySelector('#rkTabs [data-r="glo"],#rkTabs button:nth-child(2)').click()}"""); time.sleep(.3)
             q = "(()=>{const r=[...document.querySelectorAll('#rkList .rkr')];return[r.length,r.at(-1).innerText.replace(/\\s+/g,' '),!!document.getElementById('rkMore')]})()"
             v = g.evaluate(q); ok("Ranking: primero salen 20, tu puesto y VER MÁS", v[0] == 21 and "tú" in v[1] and "151" in v[1] and v[2], v)
