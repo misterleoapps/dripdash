@@ -542,6 +542,9 @@ def juego():
             sys.path.insert(0, str(REPO / "tests"))
             from guardado import probar_guardado
             probar_guardado(b, fb, ok)
+            if "profSoon" in fb:
+                from perfil import probar_perfil
+                probar_perfil(b, fb, ok)
             from presencia import probar_presencia
             probar_presencia(b, fb, ok)
             from anuncios import probar_anuncios

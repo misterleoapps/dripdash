@@ -11,7 +11,7 @@ const auth={currentUser:{email:'x',displayName:'x',getIdToken:async()=>'t'}},db=
 const snap=o=>({exists:()=>!!o,data:()=>o}),getDoc=async()=>snap(await nubeLee()),setDoc=async()=>{};window.lento=0;window.sinResp=false;
 const runTransaction=async(d,fn)=>{for(let i=0;i<5;i++){const v=await nubeLee();let w=null;await fn({get:async()=>snap(v),set:(r,o)=>{w=o}});if(window.lento)await new Promise(r=>setTimeout(r,window.lento));if(!w)return;
   if(await nubeEscribe(v?v.rev:0,w)){if(window.sinResp)await new Promise(()=>{});return}}throw{code:'aborted'}};
-let adminReady=Promise.resolve(),lb=null,sentWeek='',sentBest=0,scoreTimer=0;const checkAdmin=async()=>{},pushProfile=()=>{},pushScore=()=>{},qualifyRef=()=>{},loginFlow=()=>{};
+let adminReady=Promise.resolve(),lb=null,sentWeek='',sentBest=0,scoreTimer=0;const checkAdmin=async()=>{},pushProfile=()=>{},profSoon=()=>{},pushScore=()=>{},qualifyRef=()=>{},loginFlow=()=>{};
 __CODIGO__
 await syncOnLogin('u1');window.T={pushNow,get frozen(){return frozen},get synced(){return synced}};window.listo=1;
 </script>"""
