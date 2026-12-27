@@ -410,6 +410,12 @@ async function sinceCheck(uid) {
     const j = await r.json(); if (r.ok && j.since) { SINCE[pid] = j.since; setFlag(k, "1"); }
   } catch (e) {}
 }
+// 🎖️ Medallas de pases: pe = Pases Élite que registró el servidor, pc = los que completó. Las reglas de Firestore no aceptan un pase que no esté en la billetera
+function passMedals(sv) {
+  const ok = a => [...new Set((Array.isArray(a) ? a : []).map(String))].filter(x => /^T\d{1,2}$/.test(x)).slice(0, 40);
+  const pe = ok(window.DD_ADMIN && sv.pass && sv.pass.elite ? [...(sv.psE || []), sv.pass.season] : sv.psE);
+  return { pe, pc: ok(sv.psC).filter(x => pe.includes(x)) };
+}
 async function pushProfile(raw) {
   if (!curUid) return;
   let sv; try { sv = JSON.parse(raw || getFlag(KEY) || "{}"); } catch (e) { return; }
@@ -419,7 +425,8 @@ async function pushProfile(raw) {
     pic: sv.pic || "char", ban: sv.banner || "neon", founder: sv.founder || 0,
     verified: !!sv.influencer, mod: !!sv.mod, cr: !!window.DD_ADMIN, look: sv.look || null,
     hide: (sv.hideTags || []).slice(0, 30).map(String), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null,   // insignias que el jugador eligió ocultar
-    vit: (Array.isArray(sv.vit) ? sv.vit : []).slice(0, 2).map(x => String(x || "").slice(0, 26))   // vitrina: 2 cosas para presumir
+    vit: (Array.isArray(sv.vit) ? sv.vit : []).slice(0, 2).map(x => String(x || "").slice(0, 26)),   // vitrina: 2 cosas para presumir
+    ...passMedals(sv)
   };
   const key = JSON.stringify(prof);
   if (key === lastProfile) return;
@@ -924,7 +931,8 @@ function toPlayer(fuid, x) {
     pic: x.pic || "char", ban: x.ban || "neon", founder: x.founder | 0, verified: !!x.verified, mod: !!x.mod,
     creator: !!x.cr || fuid === CREATOR_UID, look: x.look || null,
     hide: Array.isArray(x.hide) ? x.hide.map(String) : [], rkb: Number.isInteger(x.rkb) ? x.rkb : null,
-    vit: Array.isArray(x.vit) ? x.vit.slice(0, 2).map(String) : [] };
+    vit: Array.isArray(x.vit) ? x.vit.slice(0, 2).map(String) : [],
+    pe: Array.isArray(x.pe) ? x.pe.slice(0, 40).map(String) : [], pc: Array.isArray(x.pc) ? x.pc.slice(0, 40).map(String) : [] };
 }
 async function loadProfile(fuid) {
   try { const p = await getDoc(doc(db, "profiles", fuid)); if (!p.exists()) return null;
@@ -2746,7 +2754,7 @@ async function applyWallet(w) {
   if (w.wheel) sv.wheel = Object.assign({}, w.wheel);
   if (w.nm) { sv.nmFree = Math.max(0, w.nm.f | 0); sv.nmCards = Math.max(0, w.nm.c | 0); }   // 🪪 cambios de nombre gratis y tarjetas
   // 🎟️ Pase Élite: solo vale el que está registrado en el servidor
-  if (Array.isArray(w.elite)) { window.DDEliteSrv = true; if (sv.pass && !window.DD_ADMIN && !sv.creator) sv.pass.elite = w.elite.includes(sv.pass.season || "T1"); }
+  if (Array.isArray(w.elite)) { window.DDEliteSrv = true; sv.psE = w.elite.map(String); if (sv.pass && !window.DD_ADMIN && !sv.creator) sv.pass.elite = w.elite.includes(sv.pass.season || "T1"); }
   X.persist();
   try { X.ecoRefresh(); } catch (e) {}
 }
