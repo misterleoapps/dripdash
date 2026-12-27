@@ -279,7 +279,7 @@ async function pushOnce() {
   lastPushed = data; lastPushAt = Date.now();
   if (dirtySeq === seq) setFlag("dd_dirty", null); else schedulePush();
   if (!toastShown) { toastShown = true; cloudToast("☁️ Guardado en la nube"); }   // solo la primera vez por sesión
-  pushProfile(data);
+  pushProfile();
   pushScore();
   qualifyRef();
 }
@@ -306,7 +306,7 @@ LS.setItem = function (k, v) {
   if (k === KEY) { const now = getFlag(KEY); if (now !== null && now !== myRaw) { tabIsOld(); return; } }
   rawSet(k, v);
   if (k === KEY) myRaw = v;
-  if (k === KEY) { dirtySeq++; setFlag("dd_dirty", "1"); schedulePush(); }
+  if (k === KEY) { dirtySeq++; setFlag("dd_dirty", "1"); schedulePush(); if (synced) profSoon(); }
 };
 const rawRemove = LS.removeItem.bind(LS);
 document.addEventListener("visibilitychange", () => { if (document.hidden && getFlag("dd_dirty")) { clearTimeout(pushTimer); pushNow(); } });
@@ -393,7 +393,18 @@ async function makeBackup(uid) {
 }
 
 // ---------- Perfil público (para encontrar jugadores por su ID de 9 dígitos) ----------
-let lastProfile = "";
+let lastProfile = "", lastFace = "", profBusy = null, profBusyAt = 0, profMore = false, profTimer = 0, profTries = 0, pidOk = "";
+// Lo que los demás VEN de ti. Si cambia, se publica en unos segundos, sin esperar al guardado de cada 30 s
+// (antes, si cambiabas banner y luego foto, la foto tardaba o no llegaba a los demás)
+const faceOf = sv => JSON.stringify([sv.uid, sv.name, sv.region, sv.pic, sv.banner, sv.rkBadge, sv.look, sv.vit, sv.hideTags]);
+function profSoon() { clearTimeout(profTimer); profTimer = setTimeout(profCheck, 2500); }
+function profCheck() {
+  clearTimeout(profTimer);
+  if (!curUid || !synced || frozen || getFlag("dd_uid") !== curUid) return;
+  let sv; try { sv = JSON.parse(getFlag(KEY) || "{}"); } catch (e) { return; }
+  if (sv.uid && faceOf(sv) !== lastFace) return pushProfile();
+}
+document.addEventListener("visibilitychange", () => { profTries = 0; profCheck(); });   // al salir o volver: lo que falte se publica ya
 // 🗓️ Día en que se creó la cuenta: lo pone el servidor en pids/{ID}. Ni el jugador ni su celular lo pueden cambiar
 const SINCE = {};
 window.DDSince = async pid => {
@@ -416,10 +427,23 @@ function passMedals(sv) {
   const pe = ok(window.DD_ADMIN && sv.pass && sv.pass.elite ? [...(sv.psE || []), sv.pass.season] : sv.psE);
   return { pe, pc: ok(sv.psC).filter(x => pe.includes(x)) };
 }
-async function pushProfile(raw) {
-  if (!curUid) return;
-  let sv; try { sv = JSON.parse(raw || getFlag(KEY) || "{}"); } catch (e) { return; }
+// Una publicación a la vez y siempre con lo más nuevo: así una vieja y lenta no pisa a la nueva. Si falla, se reintenta
+function pushProfile() {
+  if (profBusy && Date.now() - profBusyAt < 30000) { profMore = true; return profBusy; }
+  profBusyAt = Date.now();
+  const p = (async () => { do { profMore = false; await pushProfileOnce(); } while (profMore && profBusy === p); })().finally(() => { if (profBusy === p) profBusy = null; });
+  return profBusy = p;
+}
+async function pushProfileOnce() {
+  const uid = curUid; if (!uid) return;
+  await null;                                          // para que pushProfile ya tenga marcado que hay una en camino
+  let sv; try { sv = JSON.parse(getFlag(KEY) || "{}"); } catch (e) { return; }
   if (!sv.uid) return;
+  const face = faceOf(sv);
+  const again = e => {
+    console.warn("[DripDash] perfil:", e.code || e.message || e);
+    if (uid === curUid && profTries++ < 4) { clearTimeout(profTimer); profTimer = setTimeout(pushProfile, 4000 * profTries); }
+  };
   const prof = {
     pid: String(sv.uid), name: sv.name || "Jugador", xp: sv.xp || 0, region: sv.region || "",
     pic: sv.pic || "char", ban: sv.banner || "neon", founder: sv.founder || 0,
@@ -429,15 +453,17 @@ async function pushProfile(raw) {
     ...passMedals(sv)
   };
   const key = JSON.stringify(prof);
-  if (key === lastProfile) return;
+  if (key === lastProfile) { lastFace = face; return; }
   if (!window.DD_ADMIN && BAD_NAME.test(prof.name)) return;
-  try {
+  if (pidOk !== uid + prof.pid) try {
     const pref = doc(db, "pids", prof.pid), ps = await getDoc(pref);
     if (!ps.exists()) await setDoc(pref, { uid: curUid });
     else if (ps.data().uid !== curUid) { console.warn("[DripDash] ese ID ya es de otro jugador"); return; }
-  } catch (e) { console.warn("[DripDash] ID:", e.code || e); return; }
-  try { await setDoc(doc(db, "profiles", curUid), { ...prof, updatedAt: serverTimestamp() }, { merge: true }); lastProfile = key; }
-  catch (e) { console.warn("[DripDash] perfil:", e.code || e); }
+    pidOk = uid + prof.pid;
+  } catch (e) { again(e); return; }
+  if (uid !== curUid) return;                          // cambió la sesión mientras tanto
+  try { await waitMax(setDoc(doc(db, "profiles", uid), { ...prof, updatedAt: serverTimestamp() }, { merge: true }), 12000); lastProfile = key; lastFace = face; profTries = 0; }
+  catch (e) { again(e); }
 }
 
 // ---------- Buzón real (Paso 3) ----------
@@ -939,11 +965,11 @@ async function loadProfile(fuid) {
     const pl = toPlayer(fuid, p.data()); window.DDP[pl.uid] = pl; return pl; } catch (e) { return null; }
 }
 // Al abrir la ficha de alguien se vuelve a pedir su perfil: antes se leía una vez por sesión y se quedaban viejos la ropa, el banner y la vitrina.
-// Máximo una lectura cada 15 s por jugador. Regresa true si algo cambió
+// Máximo una lectura cada 5 s por jugador. Regresa true si algo cambió
 const PROF_AT = {};
 window.DDProfNew = async pid => {
   pid = String(pid); const old = window.DDP[pid];
-  if (!curUid || !old || !old.fuid || Date.now() - (PROF_AT[pid] || 0) < 15000) return false;
+  if (!curUid || !old || !old.fuid || Date.now() - (PROF_AT[pid] || 0) < 5000) return false;
   PROF_AT[pid] = Date.now(); const was = JSON.stringify(old), n = await loadProfile(old.fuid);
   return !!n && JSON.stringify(n) !== was;
 };
