@@ -671,6 +671,11 @@ def juego():
             ok("Medallas sin errores", not g.errs, g.errs); c.close()
             c, g = abrir(partida(psC=["T1"], **{"pass": {"season": "T0", "xp": 0, "elite": False, "cf": [], "ce": [], "cv": 2}}, psE=["T1"])); g.click("#mChip"); time.sleep(.3)
             ok("Medallas: no se pierden al cambiar de temporada", g.evaluate(M) == ["T1*"] and not g.evaluate("DDG.save.pass.elite"), g.evaluate(M)); c.close()
+            c, g = abrir(partida(psE=[f"T{i}" for i in range(1, 16)], psC=["T1", "T4"])); g.click("#mChip"); time.sleep(.3)
+            f = "(id=>{const e=document.getElementById(id);return[e.children.length,new Set([...e.children].map(b=>b.offsetTop)).size,e.scrollWidth<=e.clientWidth]})"
+            ok("Medallas: 15 pases caben en 2 filas del perfil", g.evaluate(f + "('pMeds')") == [15, 2, True], g.evaluate(f + "('pMeds')"))
+            g.evaluate("openPlayerPop(DDG.save.uid)"); time.sleep(.3)
+            ok("Medallas: 15 pases caben en 2 filas de la ficha", g.evaluate(f + "('ppMeds')") == [15, 2, True], g.evaluate(f + "('ppMeds')")); c.close()
             c, g = abrir(partida(), servidor=True)
             n = g.evaluate("""()=>{const P=(u,x)=>Object.assign({uid:u,fuid:'x',name:'Amigo',xp:900,region:'México',pic:'llama',ban:'neon',founder:14,verified:false,mod:false,creator:false,look:DDG.save.look,hide:[],rkb:null,vit:['s:fugir','']},x);
               window.DDP={'1':P('1',{pe:['T1','<b>'],pc:['T1']}),'2':P('2',{pe:['T1'],hide:['pases']}),'3':P('3',{}),'4':P('4',{pc:['T1']})};
