@@ -361,6 +361,18 @@ def juego():
                             for(const p of [{idle:1},{sw:.9},{air:true,fall:.6},{slide:1,sw:0},{board:1,sw:0},{emote:'e_hiphop',t:.3}]){x.clearRect(0,0,160,220);DDX.drawFront(x,80,210,100,L,0,p);const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;o.push(n)}
                             return [!!DDX.init3D(),Math.min(...o),R&&R.r.info.render.triangles,S.items.every(i=>DDX.byId(i)&&DDX.IDESC[i])]}""", [su, sexo])
                         ok(f"Traje {su} ({sexo}) se dibuja quieto, corriendo, saltando, en barrida, patineta y emote", r[0] and r[1] > 1500 and r[2] < 80000 and r[3], r)
+                if "function girlSuit" in (ROOT / "index.html").read_text(encoding="utf-8"):  # --- trajes solo para mujer (desde la v216)
+                    for su in ("fog23", "fbgirl", "fcamo", "fsdrip", "fneon", "fdrag", "fray", "funi"):
+                        r = g.evaluate("""su=>{const S=DDX.SUITS.find(s=>s.id===su),L=Object.assign(DDX.myLook(),DDX.suitLook(S)),c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d'),R=DDX.init3D(),o=[];
+                            for(const p of [{idle:1},{sw:.9},{air:true,fall:.6},{slide:1,sw:0},{board:1,sw:0},{emote:'e_hiphop',t:.3}]){x.clearRect(0,0,160,220);DDX.drawFront(x,80,210,100,L,0,p);const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;o.push(n)}
+                            return [!!DDX.init3D(),Math.min(...o),R&&R.r.info.render.triangles,L.g==='f'&&S.fem===1&&S.items.every(i=>DDX.byId(i)&&DDX.IDESC[i])]}""", su)
+                        ok(f"Traje de mujer {su} se dibuja en todas las poses", r[0] and r[1] > 1300 and r[2] < 80000 and r[3], r)
+                    r = g.evaluate("""()=>{const s=DDG.save,a=JSON.stringify(s.look),S=DDX.SUITS.find(x=>x.id==='fdrag'),o=[],q=x=>document.querySelector(x),b=()=>q('#wBody [data-su="'+DDX.SUITS.indexOf(S)+'"]');s.owned.push(...S.items);
+                        const sexo=x=>{q('#tabs [data-t=body]').click();q('#wBody [data-g='+x+']').click();q('#tabs [data-t=suit]').click();};openWard();sexo('m');o.push(b().disabled&&/SOLO PARA MUJER/.test(b().textContent));
+                        sexo('f');o.push(!b().disabled);b().click();o.push(s.look.shirt==='s_fdrag');
+                        sexo('m');o.push(s.look.g==='m'&&!S.items.some(i=>Object.values(s.look).includes(i))&&S.items.every(i=>s.owned.includes(i)));
+                        s.look=JSON.parse(a);s.owned=s.owned.filter(i=>!S.items.includes(i));return o}""")
+                    ok("Los trajes de mujer solo se los pone el personaje de mujer y nadie los pierde al cambiar", r == [True] * 4, r)
                 ok("El traje del pase entrega sus 4 piezas", g.evaluate("()=>{const a=DDG.save.owned.slice();DDX.rwGive(['s','og23']);const r=['s','p','z','m'].every(k=>DDG.save.owned.includes(k+'_og23'))&&DDG.save.owned.length===a.length+4;DDG.save.owned=a;return r}"))
                 g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
                 ok("La Colección Hip Hop sale como PRÓXIMAMENTE en la tienda", g.evaluate("[...document.querySelectorAll('#shConj>div')].slice(0,3).every(d=>/B-Boy|Camo|Street/.test(d.textContent)&&/PRÓXIMAMENTE/.test(d.textContent)&&!d.querySelector('[data-cb]'))"))
