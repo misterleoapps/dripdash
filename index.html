@@ -4374,14 +4374,17 @@ function renderYear(){const Y=yrNow(),R=window.DDYR&&window.DDYR.y===Y?window.DD
  $('rkList').innerHTML=h;rkTap(arr);}
 function rkTap(arr){for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(!p.u)return;if(findPlayer(p.u)){openPlayerPop(p.u);return;}if(window.DDFindPid)window.DDFindPid(p.u).then(pl=>{if(pl)openPlayerPop(pl.uid);else showBanner('NO SE PUDO ABRIR SU PERFIL');});};}
 function loadYr(){if(!window.DDLoadYear)return;window.DDLoadYear(yrNow()).then(()=>{if(rkTab==='yr'&&!$('rank').classList.contains('hidden'))renderYear();}).catch(()=>{});}
+// Top 100: primero salen 20 y VER MÁS enseña el resto (la lista ya viene completa, no gasta lecturas)
+let rkMax=20;
 function renderRank(){if(rkTab==='yr'){renderYear();return;}$('rkTit').textContent='RANKING SEMANAL';ensureWeek();if(SRV&&window.DDRANK&&window.DDRANK.w!==save.week.id)window.DDRANK=null;const now=realNow(),next=weekStart().getTime()+7*864e5;
  $('rkReset').textContent='Se reinicia el lunes · faltan '+untilTxt(next-now);
  $('rkReg').classList.toggle('hidden',rkTab!=='reg');
  const{arr,meRow,pos}=rkTab==='fri'?rkFri():rkData(rkTab==='reg',rkView||save.region),other=rkTab==='reg'&&!!rkView&&rkView!==save.region;$('rkReg').value=rkView||save.region;
  const pod=(p,i)=>i<3&&p.s>0; // solo entra al podio quien ya corrió esta semana
  const row=(p,i)=>`<div class="rkr g${i+1}${pod(p,i)?' top top'+(i+1):''}${p.me?' me':''}" data-ri="${i}" style="cursor:pointer">${pod(p,i)?podMedal(i+1):`<span class="p">${i+1}</span>`}<span class="n ${(p.me&&save.creator)||p.cr?'gname':''}">${pod(p,i)&&!((p.me&&save.creator)||p.cr)?`<span class="tn">${esc(p.n)}</span>`:esc(p.n)}${vb(p.me?{verified:save.influencer,mod:save.mod}:{verified:p.v,mod:p.md})}${p.f?' ★':''}${p.me?' (tú)':''}</span><span class="s">${p.s} m</span></div>`;
- let h=arr.slice(0,20).map(row).join('');
- if(pos>=20)h+=`<p class="note">…</p>`+row(meRow,pos);
+ let h=arr.slice(0,rkMax).map(row).join('');
+ if(arr.length>rkMax&&rkMax<100)h+=`<button class="b alt" id="rkMore" style="min-width:0;width:100%;min-height:46px;font-size:15px">VER MÁS · TOP ${Math.min(100,arr.length)} ▼</button>`;
+ if(pos>=rkMax)h+=`<p class="note">…</p>`+row(meRow,pos);
  if(other)h=`<p class="sub">👀 Estás mirando ${esc(rkView)}. Tú compites en ${esc(save.region)}.</p>`+(h||'<p class="sub">Todavía no hay corredores de este país esta semana.</p>');
  if(!other&&meRow.s<=0)h+=`<p class="sub">Aún no tienes carreras esta semana. ¡Corre para entrar al ranking!</p>`;
  if(SRV&&rkTab!=='fri'&&!window.DDRANK)h='<p class="sub">⏳ Cargando ranking…</p>'+h;
@@ -4390,12 +4393,13 @@ function renderRank(){if(rkTab==='yr'){renderYear();return;}$('rkTit').textConte
  document.querySelector('#rank .prize').classList.toggle('hidden',rkTab==='fri');
  if(rkTab==='fri'&&!save.fr.list.length)h='<p class="sub">Aún no tienes amigos. Agrégalos en 🤝 Amigos para competir con ellos.</p>';
  $('rkList').innerHTML=h;
+ {const b=$('rkMore');if(b)b.onclick=()=>{rkMax=100;beep(700,0.05,'triangle');renderRank();};}
  for(const el of $('rkList').querySelectorAll('.rkr[data-ri]'))el.onclick=()=>{const p=arr[+el.dataset.ri];if(!p)return;if(p.me){openProf();return;}if(SRV){if(!p.u)return;if(findPlayer(p.u)){openPlayerPop(p.u);return;}if(window.DDFindPid)window.DDFindPid(p.u).then(pl=>{if(pl)openPlayerPop(pl.uid);else showBanner('NO SE PUDO ABRIR SU PERFIL');});return;}const pl=p.u?findPlayer(p.u):genPlayer(p.n,p.s,rkTab==='reg'?(rkView||save.region):REGIONS[Math.floor(seeded('rg'+p.n)()*REGIONS.length)],p.f);if(pl)openFindUid(pl.uid,'rank');};
 }
 $('rkReg').innerHTML=REGIONS.map(x=>`<option${x===save.region?' selected':''}>${esc(x)}</option>`).join('');
-$('rkReg').onchange=e=>{rkView=e.target.value;renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');if(SRV&&$('fdDemo'))$('fdDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
-for(const b of $('rkTabs').querySelectorAll('button'))b.onclick=()=>{rkTab=b.dataset.r;for(const x of $('rkTabs').querySelectorAll('button'))x.classList.toggle('on',x===b);renderRank();if(rkTab==='yr')loadYr();};
-$('bRank').onclick=()=>{rkTry=0;rkView='';renderRank();show('rank');loadRk();if(rkTab==='yr')loadYr();};$('bBackR').onclick=()=>show('menu');
+$('rkReg').onchange=e=>{rkMax=20;rkView=e.target.value;renderRank()};if(SRV&&$('rkDemo'))$('rkDemo').classList.add('hidden');if(SRV&&$('fdDemo'))$('fdDemo').classList.add('hidden');window.DDWeek=()=>{ensureWeek();return{id:save.week.id,best:save.week.best}};
+for(const b of $('rkTabs').querySelectorAll('button'))b.onclick=()=>{rkMax=20;rkTab=b.dataset.r;for(const x of $('rkTabs').querySelectorAll('button'))x.classList.toggle('on',x===b);renderRank();if(rkTab==='yr')loadYr();};
+$('bRank').onclick=()=>{rkMax=20;rkTry=0;rkView='';renderRank();show('rank');loadRk();if(rkTab==='yr')loadYr();};$('bBackR').onclick=()=>show('menu');
 
 function grantR(r){rwGive(r);}
 function syncPass(){ensurePass();for(const l of save.pass.cf)grantR(FREE[l]);for(const l of save.pass.ce)grantR(ELITE[l]);persist();}
@@ -4830,12 +4834,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=213;
+window.DD_VER=215;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=213" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=215" onerror="ddSinNube()"></script>
 </body></html>
