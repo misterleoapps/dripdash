@@ -655,6 +655,30 @@ def juego():
                 ok("Ficha de un amigo: se actualiza sola con lo más nuevo", n == [1, 2], n)
                 ok("Ficha de un amigo sin errores", not g.errs, g.errs); c.close()
 
+        # --- 🎖️ medallas de los pases (desde la v212)
+        if "pMeds" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            M = "[...document.querySelectorAll('#pMeds button')].map(b=>b.dataset.m+(b.classList.contains('done')?'*':''))"
+            c, g = abrir(partida()); g.click("#mChip"); time.sleep(.3)
+            ok("Medallas: sin Pase Élite no sale ninguna", g.evaluate(M) == [] and "Todavía no tienes" in g.inner_text("#pMeds")); c.close()
+            c, g = abrir(partida(**{"pass": {"season": "T1", "xp": 900, "elite": True, "cf": [], "ce": [], "cv": 2}})); g.click("#mChip"); time.sleep(.3)
+            ok("Medallas: con el Pase Élite sale la de la temporada, sin brillo", g.evaluate(M) == ["T1"], g.evaluate(M))
+            g.click("#pMeds button"); ok("Medallas: al tocarla se abre su ficha", g.is_visible("#rPop") and "CIUDAD DE FUEGO" in g.inner_text("#rPopB")); c.close()
+            c, g = abrir(partida(psE=["T1", "x", "T1"], **{"pass": {"season": "T1", "xp": 35400, "elite": True, "cf": [], "ce": [], "cv": 2}})); g.click("#mChip"); time.sleep(.3)
+            ok("Medallas: al completar los 30 niveles brilla", g.evaluate(M) == ["T1*"] and g.evaluate("DDG.save.psC") == ["T1"], g.evaluate(M))
+            if os.environ.get("DD_FOTOS"): g.evaluate("document.getElementById('pMeds').scrollIntoView({block:'center'})"); time.sleep(.5); g.screenshot(path=f"{os.environ['DD_FOTOS']}medallas.png")
+            g.evaluate("DDG.save.hideTags=['pases'];DDG.persist();document.getElementById('prof').scrollTop=0"); g.evaluate("openProf()")
+            ok("Medallas: se pueden ocultar", g.evaluate(M) == [], g.evaluate(M))
+            ok("Medallas sin errores", not g.errs, g.errs); c.close()
+            c, g = abrir(partida(psC=["T1"], **{"pass": {"season": "T0", "xp": 0, "elite": False, "cf": [], "ce": [], "cv": 2}}, psE=["T1"])); g.click("#mChip"); time.sleep(.3)
+            ok("Medallas: no se pierden al cambiar de temporada", g.evaluate(M) == ["T1*"] and not g.evaluate("DDG.save.pass.elite"), g.evaluate(M)); c.close()
+            c, g = abrir(partida(), servidor=True)
+            n = g.evaluate("""()=>{const P=(u,x)=>Object.assign({uid:u,fuid:'x',name:'Amigo',xp:900,region:'México',pic:'llama',ban:'neon',founder:14,verified:false,mod:false,creator:false,look:DDG.save.look,hide:[],rkb:null,vit:['s:fugir','']},x);
+              window.DDP={'1':P('1',{pe:['T1','<b>'],pc:['T1']}),'2':P('2',{pe:['T1'],hide:['pases']}),'3':P('3',{}),'4':P('4',{pc:['T1']})};
+              const R=['2','3','4','1'].map(u=>{openPlayerPop(u);return[...document.querySelectorAll('#ppMeds button')].map(b=>b.dataset.m+b.className)});return JSON.stringify(R)}""")
+            ok("Medallas: los demás las ven en la ficha, sin las ocultas ni las inventadas", n == '[[],[],[],["T1done"]]', n)
+            if os.environ.get("DD_FOTOS"): time.sleep(.8); g.screenshot(path=f"{os.environ['DD_FOTOS']}medallas-ficha.png")
+            ok("Medallas en la ficha sin errores", not g.errs, g.errs); c.close()
+
         # --- todas las gemas son rojas (desde la v209)
         if "dd-g" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida(creator=True, influencer=True, gems=5000, mail=[mail("a", "Premio 💎20", [{"t": "gems", "v": 20}])]))

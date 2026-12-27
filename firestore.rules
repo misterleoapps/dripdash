@@ -14,12 +14,18 @@ service cloud.firestore {
         || get(/databases/$(database)/documents/users/$(uid)).data.setup.founderNo == f;
     }
     // Nadie puede ponerse la corona de Creador, la ✔ de influencer, el mazo de moderador ni un número de Fundador falso
+    // Medallas de pases: solo los Pases Élite que el servidor guardó en su billetera
+    function medalsOk(uid, pe, pc) {
+      return pe is list && pc is list && pc.hasOnly(pe)
+        && (pe.size() == 0 || pe.hasOnly(get(/databases/$(database)/documents/wallets/$(uid)).data.get('elite', [])));
+    }
     function profFieldsOk(uid) {
       let d = request.resource.data;
       return d.get('cr', false) == false
         && (d.get('verified', false) == false || hasGrant(uid, 'influencer'))
         && (d.get('mod', false) == false || hasGrant(uid, 'mod'))
         && founderOk(uid, d.get('founder', 0))
+        && medalsOk(uid, d.get('pe', []), d.get('pc', []))
         && ((d.get('pic', '') != 'ley' && d.get('ban', '') != 'ley') || hasGrant(uid, 'mod'))
         && d.get('pic', '') != 'ml' && d.get('ban', '') != 'ml'
         && ((!(d.get('pic', '') in ['estrella', 'viral']) && !(d.get('ban', '') in ['estrella', 'viral'])) || hasGrant(uid, 'influencer'));
