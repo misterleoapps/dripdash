@@ -2,7 +2,7 @@
    Solo hace una cosa: si el juego no se puede abrir por falta de internet, enseña sin-conexion.html.
    NO guarda el juego ni toca ningún otro archivo, para que las actualizaciones lleguen igual que siempre.
    Al cambiar sin-conexion.html hay que subir el número de CAJA. */
-const CAJA = "dd-sin-conexion-1", LUGAR = CAJA + "|" + self.registration.scope, PAG = "sin-conexion.html";
+const CAJA = "dd-sin-conexion-2", LUGAR = CAJA + "|" + self.registration.scope, PAG = "sin-conexion.html";
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(LUGAR).then(c => c.add(new Request(PAG, { cache: "reload" }))).then(() => self.skipWaiting()));
