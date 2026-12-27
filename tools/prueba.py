@@ -11,7 +11,7 @@ import json, pathlib, re, subprocess, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
 P = R / "prueba"
-FILES = ["index.html", "dd-firebase.js", "version.txt"]
+FILES = ["index.html", "dd-firebase.js", "version.txt", "sw.js", "sin-conexion.html"]
 BIN = ["lib/three.min.js", "icono.png", "icono-prueba.png"]  # se copian tal cual
 INI, FIN = "<!--PRUEBA-INI-->", "<!--PRUEBA-FIN-->"
 CINTA = INI + ("<style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;"

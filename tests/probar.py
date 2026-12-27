@@ -39,6 +39,9 @@ def archivos():
 
     if ROOT != REPO:
         return
+    copia = REPO / "android/app/src/main/assets/sin-conexion.html"
+    if (ROOT / "sin-conexion.html").exists():
+        ok("La app de Android lleva la misma pantalla sin conexión", copia.exists() and copia.read_bytes() == (ROOT / "sin-conexion.html").read_bytes())
     try:
         rules = json.loads((REPO / "database.rules.json").read_text(encoding="utf-8"))["rules"]
         ok("Reglas de Realtime Database completas", {"presence", "rooms", "invites", "squads"} <= set(rules), list(rules))
@@ -666,6 +669,33 @@ def juego():
               p.textContent='Otra 💎';await 0;await 0;return[a,n,p.querySelectorAll('.rg').length,d.querySelector('select').value,d.querySelectorAll('option')[1].textContent]}""")
             ok("Un aviso nuevo con gemas sale rojo y no cambia el texto", r == ["Te faltan 💎 5 y 💎 6", 2, 1, "💎", "♦️"], r)
             ok("Gemas rojas sin errores", not g.errs, g.errs); c.close()
+
+        # --- sin internet: sale nuestra pantalla (no la de error) y el juego vuelve solo
+        if (ROOT / "sw.js").exists():
+            cae = {"si": False}
+
+            class S(H):  # servidor que se puede "caer"
+                def do_GET(self):
+                    if cae["si"]: self.close_connection = True; return  # corta la conexión, como en el celular
+                    super().do_GET()
+            s2 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(S, directory=str(ROOT)))
+            threading.Thread(target=s2.serve_forever, daemon=True).start()
+            c = b.new_context(viewport={"width": 405, "height": 877}, is_mobile=True, has_touch=True)
+            g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e)[:200]))
+            g.goto(f"http://127.0.0.1:{s2.server_port}/", wait_until="load")
+            g.evaluate("navigator.serviceWorker.ready.then(()=>1)")
+            cae["si"] = True; g.reload()
+            ok("Sin internet sale la pantalla de Drip Dash", g.is_visible("#re") and "señal" in g.inner_text("h1"))
+            if os.environ.get("DD_FOTOS"): time.sleep(1); g.screenshot(path=f"{os.environ['DD_FOTOS']}sin-conexion.png")
+            g.click("#re"); g.wait_for_function("document.getElementById('est').textContent.length>20")
+            ok("Reintentar sin señal lo explica y no se queda trabado", g.is_enabled("#re"))
+            cae["si"] = False
+            try: g.wait_for_function("window.DDR&&window.DDG", timeout=20000); v = True
+            except Exception: v = False
+            ok("Al volver el internet el juego se abre solo", v)
+            ok("Pantalla sin conexión sin errores", not errs, errs)
+            ok("Solo se guarda la pantalla sin conexión, no el juego", g.evaluate("(async()=>{let n=[];for(const k of await caches.keys())for(const r of await(await caches.open(k)).keys())n.push(r.url.split('/').pop());return n})()") == ["sin-conexion.html"])
+            c.close(); s2.shutdown()
 
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))

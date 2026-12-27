@@ -13,6 +13,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -56,6 +57,8 @@ class MainActivity : AppCompatActivity() {
         const val GAME_URL = "https://misterleoapps.github.io/dripdash/"
         const val GAME_HOST = "misterleoapps.github.io"
         const val GAME_PATH = "/dripdash"
+        // Copia de sin-conexion.html: sale si no hay internet y el juego nunca se había abierto
+        const val OFFLINE_URL = "file:///android_asset/sin-conexion.html"
     }
 
     private lateinit var web: WebView
@@ -110,6 +113,11 @@ class MainActivity : AppCompatActivity() {
                 // Cualquier otro enlace (TikTok, YouTube, etc.) se abre fuera de la app
                 try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (_: Exception) {}
                 return true
+            }
+
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                // Sin internet: nuestra pantalla en vez de la página de error de Android
+                if (req.isForMainFrame && isGame(req.url)) view.loadUrl(OFFLINE_URL)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
