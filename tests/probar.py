@@ -658,6 +658,20 @@ def juego():
                 ok("Ficha de un amigo: se actualiza sola con lo más nuevo", n == [1, 2], n)
                 ok("Ficha de un amigo sin errores", not g.errs, g.errs); c.close()
 
+        # --- 🏆 Top 100 con VER MÁS (desde la v215)
+        if "rkMax" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(), servidor=True)
+            g.evaluate("""()=>{ensureWeek();save.week.best=5;window.DDRANK={w:save.week.id,list:Array.from({length:150},(_,i)=>({n:'J'+(i+1),s:9000-i*10,f:0,reg:i<12?save.region:'X',u:'9'+i}))};window.DDLoadRank=()=>Promise.resolve();ddSinNube();
+              document.getElementById('bRank').click();document.querySelector('#rkTabs [data-r="glo"],#rkTabs button:nth-child(2)').click()}"""); time.sleep(.3)
+            q = "(()=>{const r=[...document.querySelectorAll('#rkList .rkr')];return[r.length,r.at(-1).innerText.replace(/\\s+/g,' '),!!document.getElementById('rkMore')]})()"
+            v = g.evaluate(q); ok("Ranking: primero salen 20, tu puesto y VER MÁS", v[0] == 21 and "tú" in v[1] and "151" in v[1] and v[2], v)
+            if os.environ.get("DD_FOTOS"): g.evaluate("document.getElementById('rkMore').scrollIntoView({block:'center'})"); time.sleep(.4); g.screenshot(path=f"{os.environ['DD_FOTOS']}top100.png")
+            g.click("#rkMore"); time.sleep(.2); v = g.evaluate(q)
+            ok("Ranking: VER MÁS enseña el Top 100 y tu puesto", v[0] == 101 and "151" in v[1] and not v[2], v)
+            g.evaluate("document.querySelector('#rkTabs button:nth-child(1)').click()"); time.sleep(.2); v = g.evaluate(q)
+            ok("Ranking: con menos de 20 no sale VER MÁS", v[0] == 13 and not v[2], v)
+            ok("Top 100 sin errores", not g.errs, g.errs); c.close()
+
         # --- 🎖️ medallas de los pases (desde la v212)
         if "pMeds" in (ROOT / "index.html").read_text(encoding="utf-8"):
             M = "[...document.querySelectorAll('#pMeds button')].map(b=>b.dataset.m+(b.classList.contains('done')?'*':''))"
