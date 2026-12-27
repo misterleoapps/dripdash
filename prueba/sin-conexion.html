@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Drip Dash · Sin conexión</title>
+<!-- Pantalla que sale cuando no hay internet. Todo va dentro de este archivo (sin letras ni imágenes de afuera) porque se usa SIN conexión.
+     La enseña sw.js. La app de Android lleva una copia en android/app/src/main/assets/ para la primera vez que se abre.
+     Al cambiarla: subir el número de CAJA en sw.js y copiarla también a android/. -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0618;color:#f4f4f2;font-family:Barlow,Roboto,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+svg#esc{position:fixed;inset:0;width:100%;height:100%;overflow:visible}
+main{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:56px 24px calc(30px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(11,6,24,.9) 34%,#0b0618)}
+h1{margin:0;font-size:24px;line-height:1.15;font-weight:900}
+p{text-wrap:balance;margin:0;max-width:320px;font-size:16px;line-height:1.4;color:#d5d0e4}
+button{border:0;border-radius:16px;min-height:54px;width:min(300px,100%);background:#ff7a1a;color:#1a0b05;font:900 18px Barlow,Roboto,system-ui,sans-serif;letter-spacing:.4px;box-shadow:0 0 22px rgba(255,122,26,.45)}
+button:active{transform:scale(.97)}button:disabled{opacity:.7}
+#est{min-height:40px;font-size:14px;color:#b9b2cf}
+.tubo{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.falla{animation:falla 4.2s infinite}
+@keyframes falla{0%,41%,47%,53%,100%{opacity:1}42%,46%,48%,52%{opacity:.12}}
+.roto{animation:roto 3.1s infinite}
+@keyframes roto{0%,8%,14%,60%,66%,100%{opacity:.1}9%,13%,61%,65%{opacity:1}}
+.brazo{transform-origin:226px 476px;animation:brazo 2.6s ease-in-out infinite alternate}
+@keyframes brazo{from{transform:rotate(-9deg)}to{transform:rotate(13deg)}}
+.cab{transform-origin:200px 452px;animation:cab 2.6s ease-in-out infinite alternate}
+@keyframes cab{from{transform:rotate(-3deg)}to{transform:rotate(5deg)}}
+.on{animation:on 1.8s infinite}.o2{animation-delay:.25s}.o3{animation-delay:.5s}
+@keyframes on{0%,100%{opacity:.12}35%{opacity:1}}
+.chis{animation:chis 3.1s infinite}
+@keyframes chis{0%,8%,14%,60%,66%,100%{opacity:0}9%,12%,61%,64%{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.chis{opacity:0}.roto{opacity:.25}}
+@media (max-height:600px){p{font-size:14px}h1{font-size:20px}main{gap:8px;padding-bottom:14px}}
+</style></head><body>
+<svg id="esc" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0618"/><stop offset=".5" stop-color="#2a1240"/><stop offset=".78" stop-color="#6b1f5c"/><stop offset="1" stop-color="#b8405a"/></linearGradient>
+<linearGradient id="calle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2140"/><stop offset="1" stop-color="#0b0618"/></linearGradient>
+<radialGradient id="luz"><stop offset="0" stop-color="#ff2bd6" stop-opacity=".45"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="-1500" y="-900" width="3400" height="901" fill="#0b0618"/>
+<rect x="-1500" width="3400" height="600" fill="url(#cielo)"/>
+<g id="lejos" fill="#24123c"></g>
+<g id="cerca" fill="#150a28"></g>
+<!-- letrero en la azotea -->
+<ellipse cx="200" cy="235" rx="260" ry="190" fill="url(#luz)" class="falla"/>
+<g stroke="#0c0618" stroke-width="7"><path d="M92 316V400M308 316V400M92 392L150 320M308 392L250 320"/></g>
+<rect x="44" y="142" width="312" height="180" rx="14" fill="#120822" stroke="#3a2358" stroke-width="5"/>
+<g id="neon"></g>
+<g class="chis" stroke="#ffe9a8" stroke-width="2.5" stroke-linecap="round"><path d="M326 262l12 8M328 276l14 3M322 288l9 11M314 292l2 13"/></g>
+<!-- acera y calle -->
+<rect x="-1500" y="596" width="3400" height="18" fill="#4a3a66"/><rect x="-1500" y="612" width="3400" height="1200" fill="url(#calle)"/>
+<g fill="#f4d35e" opacity=".55"><path d="M150 640h-14l-34 90h22zM250 640h14l34 90h-22z"/></g>
+<ellipse cx="200" cy="604" rx="62" ry="9" fill="#0b0618" opacity=".55"/>
+<!-- corredor buscando señal -->
+<g stroke="#120822" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<path d="M176 524L170 586H194L201 540L208 586H232L226 524Z" fill="#39415a"/>
+<path d="M172 552h15v14h-16zM230 552h-15v14h16z" fill="#2c334a"/>
+<path d="M170 580h25v12q0 12-10 12h-26q-3-11 11-14zM232 580h-25v12q0 12 10 12h26q3-11-11-14z" fill="#f4f4f2"/>
+<path d="M159 599h36M207 599h36" stroke="#ff7a1a" stroke-width="5"/>
+<path d="M174 474Q152 494 156 528L172 530Q172 508 184 496Z" fill="#e2640c"/><circle cx="164" cy="534" r="8" fill="#c98a5e"/>
+<path d="M172 474Q200 460 228 474L230 530Q200 538 170 530Z" fill="#ff7a1a"/>
+<path d="M182 506h36l4 20h-44z" fill="#e2640c"/><path d="M190 472v18M210 472v18" stroke="#fff" stroke-width="3"/>
+<path d="M186 470Q200 486 214 470" fill="none" stroke="#f0b429" stroke-width="4"/>
+<g class="cab"><path d="M191 452h18v18q-9 7-18 0z" fill="#b87a50"/>
+<path d="M175 424Q175 460 200 462Q225 460 225 424Z" fill="#c98a5e"/>
+<path d="M172 426Q170 392 200 392Q230 392 228 426Q200 416 172 426Z" fill="#7b2ff7"/><path d="M173 424Q152 424 150 434Q162 438 175 433Z" fill="#5d1fc4"/>
+<circle cx="193" cy="433" r="3" fill="#120822" stroke="none"/><circle cx="215" cy="433" r="3" fill="#120822" stroke="none"/>
+<path d="M187 424l10 2M211 425l10-4" fill="none"/><path d="M199 450q6-5 12 0" fill="none"/></g>
+<g class="brazo"><path d="M218 474Q234 470 238 482L262 424L248 418L224 462Z" fill="#ff7a1a"/><circle cx="257" cy="416" r="8" fill="#c98a5e"/>
+<rect x="248" y="376" width="22" height="38" rx="4" fill="#1b1430" stroke="#00f0ff"/><path d="M255 390l8 8M263 390l-8 8" stroke="#ff4d5e"/></g>
+</g>
+<g class="tubo" stroke="#00f0ff" stroke-width="4"><path class="on" d="M283 372q9-9 0-20" /><path class="on o2" d="M294 380q18-18 0-37"/><path class="on o3" d="M305 388q28-26 0-54"/></g>
+</svg>
+<main><h1>Se cayó la señal en la ciudad</h1>
+<p>Revisa tu WiFi o tus datos móviles. En cuanto vuelva el internet, el juego se abre solo.</p>
+<button id="re">REINTENTAR</button><p id="est" role="status"></p></main>
+<script>
+(function(){
+ // letrero: letras de neón dibujadas a mano, sin depender de ninguna fuente
+ var L={S:'M18 5Q16 0 10 0Q1 0 1 8Q1 14 10 15Q19 16 19 22Q19 30 10 30Q3 30 1 25',I:'M10 0V30',N:'M1 30V0L19 30V0',C:'M19 7Q17 0 10 0Q1 0 1 10V20Q1 30 10 30Q17 30 19 23',O:'M10 0Q1 0 1 10V20Q1 30 10 30Q19 30 19 20V10Q19 0 10 0Z',E:'M18 0H1V30H18M1 15H14',X:'M1 0L19 30M19 0L1 30'};
+ L['Ó']=L.O+'M8 -6L13 -11';
+ function pal(t,x,y,k,paso,col,roto){var h='';for(var i=0;i<t.length;i++){var g='<g transform="translate('+(x+i*paso)+' '+y+') scale('+k+')" class="tubo '+(i===roto?'roto':'')+'">';
+  [[col,7,.16],[col,4.4,.4],[col,2.8,1],['#fff',1.1,.95]].forEach(function(s){g+='<path d="'+L[t[i]]+'" stroke="'+s[0]+'" stroke-width="'+s[1]+'" opacity="'+s[2]+'"/>'});h+=g+'</g>'}return h}
+ document.getElementById('neon').innerHTML='<g class="falla">'+pal('SIN',137,166,1.9,44,'#ff2bd6',-1)+'</g>'+pal('CONEXIÓN',64,260,1.35,35,'#00f0ff',7);
+ // edificios: siempre los mismos
+ var r=7;function az(){r=(r*16807)%2147483647;return r/2147483647}
+ function ed(id,min,max,v){var h='',x=-900;while(x<1300){var w=44+az()*46,a=min+az()*(max-min);h+='<rect x="'+x+'" y="'+(600-a)+'" width="'+(w+1)+'" height="'+a+'"/>';
+  for(var yy=612-a;yy<580;yy+=20)for(var xx=x+8;xx<x+w-10;xx+=15)if(az()<v)h+='<rect x="'+xx+'" y="'+yy+'" width="6" height="9" fill="'+(az()<.75?'#ffd98a':'#00f0ff')+'" opacity=".55"/>';x+=w}document.getElementById(id).innerHTML=h}
+ ed('lejos',190,360,.1);ed('cerca',90,215,.2);
+ // acomoda el dibujo para que el corredor siempre quede parado encima del texto, en cualquier celular
+ function forma(){var W=innerWidth,H=innerHeight,s=document.querySelector('main').offsetTop+46,k=Math.min(W/372,s/496);
+  document.getElementById('esc').setAttribute('viewBox',(200-W/k/2)+' '+(618-s/k)+' '+W/k+' '+H/k)}
+ forma();addEventListener('resize',forma);
+
+ // volver al juego
+ var APP=location.protocol==='file:',JUEGO='https://misterleoapps.github.io/dripdash/',est=document.getElementById('est'),re=document.getElementById('re'),ya=false,mira=false;
+ function ir(){if(ya)return;ya=true;est.textContent='¡Volvió la señal! Entrando…';if(APP)location.replace(JUEGO);else location.reload()}
+ function hayRed(ms){return new Promise(function(si){var t=setTimeout(function(){si(false)},ms);
+  fetch((APP?JUEGO:'')+'version.txt?t='+Date.now(),{cache:'no-store',mode:'no-cors'}).then(function(x){clearTimeout(t);si(x.ok||x.type==='opaque')},function(){clearTimeout(t);si(false)})})}
+ function probar(toque){if(ya||mira)return;mira=true;if(toque){re.disabled=true;re.textContent='BUSCANDO SEÑAL…';est.textContent=''}
+  hayRed(8000).then(function(h){mira=false;re.disabled=false;re.textContent='REINTENTAR';if(h)return ir();
+   if(toque)est.textContent=navigator.onLine?'Tu celular está conectado, pero no le llega internet. Prueba con otra red WiFi o con tus datos.':'Todavía no hay señal. Revisa que no esté activado el modo avión.'})}
+ re.onclick=function(){probar(true)};
+ addEventListener('online',function(){probar()});
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)probar()});
+ setInterval(function(){if(!document.hidden)probar()},5000);
+})();
+</script>
+</body></html>
