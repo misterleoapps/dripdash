@@ -1579,7 +1579,7 @@ const SQMAX = 3;
 // Solo se escribe cuando cambia, y solo se escucha a los amigos mientras se ve la lista.
 window.DDPR = {};
 // Cada conexión nueva (gen) vuelve a pedir el borrado automático: sin eso el jugador podía quedar "En línea" para siempre.
-const PRS = { key: "s" + Math.random().toString(36).slice(2, 12), last: "", busy: false, retry: 0, armed: false, gen: 0, uid: null, unsub: null, out: false };
+const PRS = { key: "s" + Math.random().toString(36).slice(2, 12), last: "", busy: false, retry: 0, armed: false, gen: 0, uid: null, unsub: null, out: false, fails: 0, logged: false };
 function prWant() {
   const st = window.DDR ? window.DDR.state : "", sv = window.DDG ? window.DDG.save : {};
   return document.hidden || sv.hideOn ? "" : ["play", "count", "intro"].includes(st) ? "race" : "on";
@@ -1599,7 +1599,11 @@ async function prTick() {
     if (want && !PRS.armed) { await onDisconnect(ref).remove(); if (!ok()) return; PRS.armed = true; }
     if (want) await dset(ref, want); else await dremove(ref);
     if (ok()) PRS.last = want;
-  } catch (e) { PRS.retry = Date.now() + 300000; console.warn("[DripDash] estado en línea:", e.code || e); }   // p. ej. faltan las reglas: no molesta al jugador
+    PRS.fails = 0;
+  } catch (e) {                                        // vuelve a intentar pronto (3, 6, 12… hasta 60 s): antes un solo fallo te dejaba 5 minutos "Desconectado"
+    PRS.retry = Date.now() + Math.min(60000, 3000 * 2 ** PRS.fails++);
+    prErr("no se pudo avisar que estás en línea", e);
+  }
   finally { PRS.busy = false; if (prWant() !== PRS.last) setTimeout(prTick, 0); }   // cambió mientras se guardaba
 }
 // Al cerrar sesión: borra todas las sesiones de la cuenta y corta la conexión
@@ -1614,24 +1618,33 @@ function prLost() {
   PRS.uid = null; PRS.last = ""; PRS.armed = false; PRS.gen++;
   if (!PRS.out) { try { goOffline(rtdb); goOnline(rtdb); } catch (e) {} }
 }
+// Queda anotado una sola vez en los errores del juego; no molesta al jugador
+function prErr(t, e) {
+  console.warn("[DripDash] " + t + ":", e && e.code || e);
+  if (!PRS.logged && PRS.fails !== 1 && window.DDLogErr) { PRS.logged = true; window.DDLogErr("En línea: " + t + " (" + (e && (e.code || e.message) || "error") + ")"); }
+}
 window.DDPrTick = prTick;
 setInterval(prTick, 2000);
 document.addEventListener("visibilitychange", prTick);
-onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.gen++; PRS.last = ""; PRS.armed = false; prTick(); } });
-const PRW = { subs: {}, sorted: false, t: 0 };
+onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.gen++; PRS.last = ""; PRS.armed = false; PRS.retry = 0; prTick(); } });
+const PRW = { subs: {}, sorted: false, t: 0, bad: {}, syncs: 0, syncAt: 0 };
 function prWatch() {
   const vis = id => { const el = document.getElementById(id); return !!el && !el.classList.contains("hidden") && el.style.display !== "none"; };
   const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop"));
   const want = new Set(open && sv && sv.fr ? sv.fr.list.map(String) : []);
   for (const pid of Object.keys(PRW.subs)) if (!want.has(pid)) { try { PRW.subs[pid](); } catch (e) {} delete PRW.subs[pid]; delete window.DDPR[pid]; }   // no enseñar un estado viejo al volver a abrir
   if (!open) { PRW.sorted = false; return; }
+  // Si faltó cargar a algún amigo (internet débil al entrar), se vuelve a pedir la lista; máximo 3 veces por sesión
+  if (window.DDFrSync && PRW.syncs < 3 && Date.now() - PRW.syncAt > 10000 && [...want].some(p => !window.DDP[p] || !window.DDP[p].fuid)) {
+    PRW.syncs++; PRW.syncAt = Date.now(); PRW.sorted = false; Promise.resolve(window.DDFrSync()).then(() => { if (window.DDPrRender) window.DDPrRender(); }).catch(() => {});
+  }
   for (const pid of want) {
-    const p = window.DDP[pid]; if (PRW.subs[pid] || !p || !p.fuid) continue;
+    const p = window.DDP[pid]; if (PRW.subs[pid] || !p || !p.fuid || Date.now() < (PRW.bad[pid] || 0)) continue;
     PRW.subs[pid] = onValue(dref(rtdb, "presence/" + p.fuid), s => {
       const v = Object.values(s.val() || {}); window.DDPR[pid] = v.includes("race") ? "race" : v.length ? "on" : "off";
       clearTimeout(PRW.t);
       PRW.t = setTimeout(() => { if (!PRW.sorted) { PRW.sorted = true; if (window.DDPrRender) window.DDPrRender(); } if (window.DDPrPaint) window.DDPrPaint(); }, 250);
-    }, () => { delete window.DDPR[pid]; });
+    }, e => { delete PRW.subs[pid]; delete window.DDPR[pid]; PRW.bad[pid] = Date.now() + 5000; prErr("no se pudo ver el estado de un amigo", e); });   // Firebase ya cerró esa escucha: se abre otra en 5 s
   }
 }
 setInterval(prWatch, 1000);
