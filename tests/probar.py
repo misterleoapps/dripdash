@@ -797,6 +797,27 @@ def juego():
             ok("Solo se guarda la pantalla sin conexión, no el juego", g.evaluate("(async()=>{let n=[];for(const k of await caches.keys())for(const r of await(await caches.open(k)).keys())n.push(r.url.split('/').pop());return n})()") == ["sin-conexion.html"])
             c.close(); s2.shutdown()
 
+        # --- música: pista preparada que no depende de lo ocupado que esté el juego, y Tienda ligera (v230)
+        if "function muMake" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(music=True), gfx="high")
+            g.mouse.click(200, 5)
+            try: g.wait_for_function("DDX.MU.src&&DDX.MU.src.s.loop", timeout=30000); v = True
+            except Exception: v = False
+            ok("La música del menú suena como pista en bucle", v and not g.evaluate("DDX.MU.live"))
+            r = g.evaluate("""async()=>{const r={};for(const[k,bpm,n]of[['lofi',88,4],['trap',140,8],['regga',95,4],['phonk',130,4],['house',124,4]]){const b=await DDX.muMake(k),d=b.getChannelData(0),q=Math.floor(d.length/16);let min=9,pk=0;for(let i=0;i<16;i++){let e=0;for(let j=i*q;j<(i+1)*q;j++){e+=d[j]*d[j];pk=Math.max(pk,Math.abs(d[j]))}min=Math.min(min,Math.sqrt(e/q))}r[k]=[Math.abs(b.duration-n*240/bpm)<.001,min>.005,pk<4]}return r}""")
+            ok("Los 5 estilos duran lo exacto y no tienen huecos", all(all(x) for x in r.values()), r)
+            g.evaluate("()=>{document.getElementById('bShop').click();document.querySelector('#shNav [data-sc=traje]').click()}")
+            s0 = g.evaluate("(window._s=DDX.MU.src,1)"); g.wait_for_function("document.querySelector('#shConj canvas')._ok", timeout=15000)
+            ok("La Tienda usa el lienzo 3D pequeño y dibuja los trajes", g.evaluate("DDX.init3D().W") == 320)
+            g.evaluate("()=>{const t=performance.now();while(performance.now()-t<900);}"); time.sleep(.3)
+            ok("La música sigue igual aunque el juego se ocupe", g.evaluate("DDX.MU.src===window._s"))
+            g.evaluate("DDR.show('menu')"); time.sleep(.6)
+            ok("Al salir de la Tienda el personaje vuelve a su calidad", g.evaluate("DDX.init3D().W") == 1024, g.evaluate("DDX.init3D().W"))
+            g.evaluate("document.getElementById('muOnOff').click()"); time.sleep(.3)
+            ok("Apagar la música la detiene", g.evaluate("!DDX.MU.src"))
+            ok("Música y Tienda sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- buzón, compras, ropa y guardado
         c, g = abrir(partida(mail=[mail("a", "Reclamado", PREMIO, claimed=True), mail("b", "Pendiente", PREMIO), mail("d", "Aviso", []), mail("e", "Expirado", PREMIO, exp=1000)]))
         g.click("#bMail2"); time.sleep(.2); g.click("#bMailClean"); g.click("#shPopOk"); time.sleep(.2)
