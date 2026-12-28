@@ -510,7 +510,7 @@ def juego():
             c.close()
 
             if "id:'sombra'" in (ROOT / "index.html").read_text(encoding="utf-8"):  # evento Shadow Wrap: solo cuentan las carreras con amigos (desde la v224)
-                c, g = abrir(partida()); g.evaluate("window.D0=Date"); g.evaluate(FECHA % "2027,0,4,12"); g.evaluate(corre, 2)
+                c, g = abrir(partida()); g.evaluate("window.D0=Date"); g.evaluate(FECHA % "2027,0,3,12"); g.evaluate(corre, 2)
                 solo = g.evaluate("[DDG.save.mev.sombra.runs,DDG.save.mev.sombra.arun,DDG.save.mev.sombra.adist]")
                 g.evaluate("""()=>{for(let i=0;i<5;i++){const lk=DDX.myLook();DDR.room={online:true,seed:'abc:'+i,host:'x',myUid:'y',players:['Yo','Ana'].map((n,j)=>Object.assign({name:n,xp:0,fuid:'f'+j,pid:'',look:Object.assign({},lk),dist:0},j?{}:{me:true}))};DDR.countdown();DDR.run.dist=2100;DDR.run.coins=70;bank();DDR.toMenu()}DDR.show('menu')}"""); time.sleep(.3)
                 con = g.evaluate("[DDG.save.mev.sombra.arun,DDG.save.mev.sombra.adist,DDG.save.mev.sombra.acoin,DDG.save.mev.sombra.abest]")
