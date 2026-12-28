@@ -228,7 +228,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <button class="mus" id="bFind" aria-label="Amigos" style="left:12px;right:auto">🤝<i class="dot hidden" id="dFind"></i></button>
   <div class="modal hidden" id="muPop"><div class="ipc" style="padding:16px 12px;gap:10px"><h2 style="margin:0">⚙️ AJUSTES</h2><b>🎮 Gráficos</b><div style="display:flex;gap:6px;width:100%" id="gfxB"><button class="b alt" data-g="auto" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Automático</button><button class="b alt" data-g="low" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Bajo</button><button class="b alt" data-g="high" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Alto</button></div><p class="note" id="gfxN" style="margin:0"></p><b>🛹 Patineta</b><div style="display:flex;gap:6px;width:100%" id="abB"><button class="b alt" data-s="l" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">⬅️ Izquierda</button><button class="b alt" data-s="r" style="min-width:0;flex:1;padding:8px 4px;font-size:14px">Derecha ➡️</button></div><button class="b alt" id="abT" style="min-width:0;width:100%;font-size:14px"></button><b>🟢 Estado</b><button class="b alt" id="prHide" style="min-width:0;width:100%;font-size:14px"></button><b>🎵 Música</b><p class="note" style="margin:0">Toca ▶ Probar para escuchar cada estilo y elige cuál suena en el menú y cuál en la carrera.</p><button class="b" id="muOnOff" style="min-width:0;width:100%"></button><div class="list" id="muList"></div><button class="b alt" id="muClose" style="min-width:0;width:100%">CERRAR</button></div></div>
   <button class="season evbtn" id="mEvent"><span>🎄 EVENTO DE NAVIDAD</span><small id="mEventG">🎁 0</small></button>
-  <button class="season mevbtn hidden" id="mMEV"><span id="mMEVn"></span><small id="mMEVt"></small></button>
+  <div class="mevrow hidden" id="mevRow"><button class="season mevbtn hidden" id="mMEV"><span id="mMEVn"></span><small id="mMEVt"></small></button><button class="season mevbtn hidden" id="mMEV2"><span id="mMEV2n"></span><small id="mMEV2t"></small></button></div>
   <button class="season nybtn hidden" id="mNY"><span>🕛 EVENTO MEDIANOCHE 2027</span><small id="mNYT"></small></button>
   <div class="stage">
     <div class="side">
@@ -630,7 +630,7 @@ select.reg{font:800 16px Barlow,sans-serif;padding:10px;border-radius:10px;backg
   <button class="b" id="evLB"></button>
   <button class="b alt" id="bBackEv">VOLVER</button>
 </div>
-<style>.mevbtn{background:linear-gradient(90deg,#1c4f9c,#4fc3f7)!important;color:#fff!important}.mevbtn.sombra{background:linear-gradient(90deg,#0d0f1a,#1b6f86)!important;border:1px solid #35d9f5!important}.mevbtn.carm{background:linear-gradient(90deg,#6d0a12,#e8372c)!important}
+<style>.mevrow{display:flex;gap:8px;width:100%}.mevrow .season{flex:1;min-width:0}.mevrow.two .season{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;line-height:1.15}.mevrow.two .season span{white-space:nowrap;font-size:13px}.mevbtn{background:linear-gradient(90deg,#1c4f9c,#4fc3f7)!important;color:#fff!important}.mevbtn.sombra{background:linear-gradient(90deg,#0d0f1a,#1b6f86)!important;border:1px solid #35d9f5!important}.mevbtn.carm{background:linear-gradient(90deg,#6d0a12,#e8372c)!important}
 #mevTabs button.on{color:#111}.frag{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:420px}.frag span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;border:1px dashed rgba(255,255,255,.3);font:800 12px Barlow,sans-serif;color:#9aa0ad}.frag span i{font-style:normal;font-size:22px;filter:grayscale(1);opacity:.5}.frag span.on{border:1px solid #39ff88;color:#fff;background:rgba(57,255,136,.12)}.frag span.on i{filter:none;opacity:1}</style>
 <div class="screen top hidden" id="mev">
   <h2 id="mevH"></h2>
@@ -5137,7 +5137,7 @@ const MEV=[
  {id:'carm',su:'carm',e:'🐲',n:'DRAGÓN CARMESÍ',c:'#ff6a55',s:[2026,11,28],f:[2027,0,3],t:'28 dic – 2 ene',p:'Solo los más constantes despiertan al dragón. Completa las 4 misiones, junta los fragmentos y llévate el traje completo sin gastar gemas.',
   m:[{k:'runs',x:10,n:'Juega 10 carreras'},{k:'dist',x:20000,n:'Corre 20,000 m en total'},{k:'rooms',x:5,n:'Juega 5 carreras en sala con amigos'},{k:'days',x:4,n:'Corre en 4 días distintos'}]},
  // Shadow Wrap: todo es con amigos (sala o escuadra con 2 jugadores reales o más) y se puede acabar en un solo día
- {id:'sombra',su:'mwrap',e:'🌑',n:'SHADOW WRAP',c:'#7df4ff',s:[2027,0,3],f:[2027,0,10],t:'3 – 9 ene',am:1,p:'Las sombras corren en equipo. Juega con tus amigos en sala o en escuadra, completa las 4 misiones (puedes hacerlas el mismo día) y llévate el traje completo sin gastar gemas. Incluye la versión de hombre y la de mujer.',
+ {id:'sombra',su:'mwrap',e:'🌑',n:'SHADOW WRAP',c:'#7df4ff',s:[2026,11,27],f:[2027,0,4],t:'27 dic – 3 ene',am:1,p:'Las sombras corren en equipo. Juega con tus amigos en sala o en escuadra, completa las 4 misiones (puedes hacerlas el mismo día) y llévate el traje completo sin gastar gemas. Incluye la versión de hombre y la de mujer.',
   fr:[['😷','Máscara'],['🩹','Vendas'],['👖','Pantalón'],['🥾','Botas']],
   m:[{k:'arun',x:5,n:'Juega 5 carreras con amigos'},{k:'adist',x:10000,n:'Corre 10,000 m en total con amigos'},{k:'acoin',x:300,n:'Recoge 300 monedas corriendo con amigos'},{k:'abest',x:1500,n:'Llega a 1,500 m en una sola carrera con amigos'}]}];
 const FRAG=[['🪖','Casco'],['🧥','Armadura'],['👖','Pantalón'],['👟','Tenis']];
@@ -5151,8 +5151,10 @@ const mevReady=E=>!MV(E).ok&&(MV(E).cl.length===4||E.m.some((m,i)=>!MV(E).cl.inc
 function mevRun(d){for(const E of MEV){if(!mevOn(E))continue;const V=MV(E);V.runs++;V.dist+=d;V.coins+=run.coins||0;if(mode==='room')V.rooms++;if(run.ami||withFr()){V.arun++;V.adist+=d;V.acoin+=run.coins||0;V.abest=Math.max(V.abest,d);}const t=today();if(!V.days.includes(t))V.days.push(t);}}
 let mevSel=null;
 const mevCur=()=>MEV.find(mevOn)||(save.creator?MEV.find(E=>new Date()<mevE(E))||MEV[0]:null);
-function mevMenu(){const b=$('mMEV'),E=mevCur();b.classList.toggle('hidden',!E);if(!E)return;b.classList.toggle('carm',E.id==='carm');b.classList.toggle('sombra',E.id==='sombra');$('mMEVn').textContent=E.e+' EVENTO '+E.n;const V=MV(E);
- $('mMEVt').textContent=V.ok?'✓ ¡Traje conseguido!':mevReady(E)?'🎁 ¡Premio listo!':mevOn(E)?V.cl.length+'/4 fragmentos':'Empieza en '+untilTxt(mevS(E)-new Date());}
+// Puede haber dos eventos de misiones al mismo tiempo: salen lado a lado en el mismo renglón
+const mevNow=()=>{const L=MEV.filter(mevOn);return L.length?L.slice(0,2):[mevCur()].filter(Boolean)};
+function mevMenu(){const L=mevNow();$('mevRow').classList.toggle('hidden',!L.length);$('mevRow').classList.toggle('two',L.length>1);['mMEV','mMEV2'].forEach((id,k)=>{const b=$(id),E=L[k];b.classList.toggle('hidden',!E);if(!E)return;const V=MV(E);b.classList.toggle('carm',E.id==='carm');b.classList.toggle('sombra',E.id==='sombra');
+ $(id+'n').textContent=E.e+(L.length>1?' ':' EVENTO ')+E.n;$(id+'t').textContent=V.ok?'✓ ¡Traje conseguido!':mevReady(E)?'🎁 ¡Premio listo!':mevOn(E)?V.cl.length+'/4 fragmentos':'Empieza en '+untilTxt(mevS(E)-new Date());b.onclick=()=>openMev(E.su);});}
 function renderMev(){const E=mevSel||(mevSel=mevCur()||MEV[0]),V=MV(E),n=new Date(),on=mevOn(E),pv=!!save.creator,su=mevSu(E),FR=E.fr||FRAG;
  $('mevH').textContent=E.e+' EVENTO '+E.n;$('mevH').style.color=E.c;$('mevP').textContent=E.p;
  $('mevT').textContent=E.t+' · '+(n<mevS(E)?'Empieza en '+untilTxt(mevS(E)-n):on?'Termina en '+untilTxt(mevE(E)-n):'Evento terminado');
@@ -5168,7 +5170,7 @@ function renderMev(){const E=mevSel||(mevSel=mevCur()||MEV[0]),V=MV(E),n=new Dat
  $('mevTest').onclick=()=>{if(!save.creator)return;const re=V.runs>=99;save.mev[E.id]=re?{}:{runs:99,dist:99999,coins:9999,rooms:99,arun:99,adist:99999,acoin:9999,abest:9999,days:['a','b','c','d'],cl:V.cl};if(re){save.owned=save.owned.filter(i=>!mevAll(E).includes(i));if(mevAll(E).includes(save.look.shirt))Object.assign(save.look,{shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',mask:'m_none'});}persist();renderMev();};
 }
 function openMev(id){mevSel=id?mevOf(id):null;renderMev();show('mev');$('mev').scrollTop=0;}
-$('mMEV').onclick=()=>openMev();$('mevAmi').onclick=()=>{openFind('mev');};$('bBackMev').onclick=()=>show('menu');
+$('mevAmi').onclick=()=>{openFind('mev');};$('bBackMev').onclick=()=>show('menu');
 
 /* ---------- tienda ---------- */
 const rarOf=p=>p<=150?'Común':p<=400?'Especial':'Épica';
@@ -5318,12 +5320,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=224;
+window.DD_VER=225;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=224" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=225" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
