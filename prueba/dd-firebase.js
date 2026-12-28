@@ -396,7 +396,7 @@ async function makeBackup(uid) {
 let lastProfile = "", lastFace = "", profBusy = null, profBusyAt = 0, profMore = false, profTimer = 0, profTries = 0, pidOk = "";
 // Lo que los demás VEN de ti. Si cambia, se publica en unos segundos, sin esperar al guardado de cada 30 s
 // (antes, si cambiabas banner y luego foto, la foto tardaba o no llegaba a los demás)
-const faceOf = sv => JSON.stringify([sv.uid, sv.name, sv.region, sv.pic, sv.banner, sv.rkBadge, sv.look, sv.vit, sv.hideTags]);
+const faceOf = sv => JSON.stringify([sv.uid, sv.name, sv.region, sv.pic, sv.banner, sv.rkBadge, sv.look, sv.vit, sv.hideTags, !!sv.hideOn]);
 function profSoon() { clearTimeout(profTimer); profTimer = setTimeout(profCheck, 2500); }
 function profCheck() {
   clearTimeout(profTimer);
@@ -450,6 +450,7 @@ async function pushProfileOnce() {
     verified: !!sv.influencer, mod: !!sv.mod, cr: !!window.DD_ADMIN, look: sv.look || null,
     hide: (sv.hideTags || []).slice(0, 30).map(String), rkb: Number.isInteger(sv.rkBadge) ? sv.rkBadge : null,   // insignias que el jugador eligió ocultar
     vit: (Array.isArray(sv.vit) ? sv.vit : []).slice(0, 2).map(x => String(x || "").slice(0, 26)),   // vitrina: 2 cosas para presumir
+    hs: !!sv.hideOn,                                   // eligió aparecer desconectado: tampoco se enseña su última vez
     ...passMedals(sv)
   };
   const key = JSON.stringify(prof);
@@ -963,8 +964,11 @@ function toPlayer(fuid, x) {
 }
 async function loadProfile(fuid) {
   try { const p = await getDoc(doc(db, "profiles", fuid)); if (!p.exists()) return null;
-    const pl = toPlayer(fuid, p.data()); window.DDP[pl.uid] = pl; return pl; } catch (e) { return null; }
+    const pl = toPlayer(fuid, p.data()); window.DDP[pl.uid] = pl; seenOf(pl.uid, p.data()); return pl; } catch (e) { return null; }
 }
+// 🕒 Última vez en el juego: la hora del servidor en que se tocó su perfil. t = 0: no se sabe o la oculta
+window.DDSeen = {};
+function seenOf(pid, x) { window.DDSeen[pid] = { t: !x.hs && x.updatedAt && x.updatedAt.toMillis ? x.updatedAt.toMillis() : 0, at: Date.now() }; }
 // Al abrir la ficha de alguien se vuelve a pedir su perfil: antes se leía una vez por sesión y se quedaban viejos la ropa, el banner y la vitrina.
 // Máximo una lectura cada 5 s por jugador. Regresa true si algo cambió
 const PROF_AT = {};
@@ -1577,9 +1581,9 @@ const SQMAX = 3;
 // ---------- 🟢 Amigos en línea ----------
 // Realtime Database presence/{uid}/{sesión} = "on" | "race". Se borra solo al cerrar el juego, perder la conexión o pasar a otra app.
 // Solo se escribe cuando cambia, y solo se escucha a los amigos mientras se ve la lista.
-window.DDPR = {};
+window.DDPR = {}; window.DDNow = () => srvNow();
 // Cada conexión nueva (gen) vuelve a pedir el borrado automático: sin eso el jugador podía quedar "En línea" para siempre.
-const PRS = { key: "s" + Math.random().toString(36).slice(2, 12), last: "", busy: false, retry: 0, armed: false, gen: 0, uid: null, unsub: null, out: false, fails: 0, logged: false };
+const PRS = { key: "s" + Math.random().toString(36).slice(2, 12), last: "", busy: false, retry: 0, armed: false, gen: 0, uid: null, unsub: null, out: false, fails: 0, logged: false, seen: 0, seenUid: null, gone: false };
 function prWant() {
   const st = window.DDR ? window.DDR.state : "", sv = window.DDG ? window.DDG.save : {};
   return document.hidden || sv.hideOn ? "" : ["play", "count", "intro"].includes(st) ? "race" : "on";
@@ -1623,11 +1627,23 @@ function prErr(t, e) {
   console.warn("[DripDash] " + t + ":", e && e.code || e);
   if (!PRS.logged && PRS.fails !== 1 && window.DDLogErr) { PRS.logged = true; window.DDLogErr("En línea: " + t + " (" + (e && (e.code || e.message) || "error") + ")"); }
 }
+// 🕒 "Activo hace…": mientras juegas, tu hora se renueva cada 5 min, y también al salir. Si apareces desconectado, no
+function seenTick() {
+  const sv = window.DDG ? window.DDG.save : {};
+  if (!curUid || !synced || !lastProfile || PRS.out || sv.hideOn) return;
+  if (PRS.seenUid !== curUid) { PRS.seenUid = curUid; PRS.seen = Date.now(); return; }   // el perfil se acaba de subir con la hora
+  if (Date.now() - PRS.seen < (document.hidden ? 60000 : 300000)) return;
+  if (document.hidden && PRS.gone) return;             // ya se anotó la salida
+  PRS.gone = document.hidden; PRS.seen = Date.now();
+  setDoc(doc(db, "profiles", curUid), { updatedAt: serverTimestamp() }, { merge: true }).catch(e => console.warn("[DripDash] última vez:", e.code || e));
+}
+setInterval(() => { if (!document.hidden) { PRS.gone = false; seenTick(); } }, 15000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) seenTick(); });
 window.DDPrTick = prTick;
 setInterval(prTick, 2000);
 document.addEventListener("visibilitychange", prTick);
 onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.gen++; PRS.last = ""; PRS.armed = false; PRS.retry = 0; prTick(); } });
-const PRW = { subs: {}, sorted: false, t: 0, bad: {}, syncs: 0, syncAt: 0 };
+const PRW = { subs: {}, sorted: false, t: 0, bad: {}, syncs: 0, syncAt: 0, prof: {}, n: 0 };
 function prWatch() {
   const vis = id => { const el = document.getElementById(id); return !!el && !el.classList.contains("hidden") && el.style.display !== "none"; };
   const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop"));
@@ -1638,10 +1654,18 @@ function prWatch() {
   if (window.DDFrSync && PRW.syncs < 3 && Date.now() - PRW.syncAt > 10000 && [...want].some(p => !window.DDP[p] || !window.DDP[p].fuid)) {
     PRW.syncs++; PRW.syncAt = Date.now(); PRW.sorted = false; Promise.resolve(window.DDFrSync()).then(() => { if (window.DDPrRender) window.DDPrRender(); }).catch(() => {});
   }
+  if (++PRW.n % 30 === 0 && window.DDPrPaint) window.DDPrPaint();   // que avancen los minutos de "Activo hace…"
+  for (const pid of want) {                            // desconectado: se pide su última vez si la que tenemos ya es vieja (máximo cada 5 min)
+    const p = window.DDP[pid], S = window.DDSeen[pid], now = Date.now();
+    if (window.DDPR[pid] !== "off" || !p || !p.fuid || (S && now - S.at < 300000) || now - (PRW.prof[pid] || 0) < 300000) continue;
+    PRW.prof[pid] = now; loadProfile(p.fuid).then(() => { if (window.DDPrPaint) window.DDPrPaint(); });
+  }
   for (const pid of want) {
     const p = window.DDP[pid]; if (PRW.subs[pid] || !p || !p.fuid || Date.now() < (PRW.bad[pid] || 0)) continue;
     PRW.subs[pid] = onValue(dref(rtdb, "presence/" + p.fuid), s => {
-      const v = Object.values(s.val() || {}); window.DDPR[pid] = v.includes("race") ? "race" : v.length ? "on" : "off";
+      const v = Object.values(s.val() || {}), was = window.DDPR[pid], S = window.DDSeen[pid];
+      if (was && was !== "off" && !v.length) window.DDSeen[pid] = { t: S && !S.t ? 0 : srvNow(), at: Date.now() };   // se acaba de ir
+      window.DDPR[pid] = v.includes("race") ? "race" : v.length ? "on" : "off";
       clearTimeout(PRW.t);
       PRW.t = setTimeout(() => { if (!PRW.sorted) { PRW.sorted = true; if (window.DDPrRender) window.DDPrRender(); } if (window.DDPrPaint) window.DDPrPaint(); }, 250);
     }, e => { delete PRW.subs[pid]; delete window.DDPR[pid]; PRW.bad[pid] = Date.now() + 5000; prErr("no se pudo ver el estado de un amigo", e); });   // Firebase ya cerró esa escucha: se abre otra en 5 s
