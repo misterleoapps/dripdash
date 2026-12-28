@@ -509,6 +509,19 @@ def juego():
             ok("Evento de misiones sin errores", not g.errs, g.errs)
             c.close()
 
+            if "id:'sombra'" in (ROOT / "index.html").read_text(encoding="utf-8"):  # evento Shadow Wrap: solo cuentan las carreras con amigos (desde la v224)
+                c, g = abrir(partida()); g.evaluate("window.D0=Date"); g.evaluate(FECHA % "2027,0,4,12"); g.evaluate(corre, 2)
+                solo = g.evaluate("[DDG.save.mev.sombra.runs,DDG.save.mev.sombra.arun,DDG.save.mev.sombra.adist]")
+                g.evaluate("""()=>{for(let i=0;i<5;i++){const lk=DDX.myLook();DDR.room={online:true,seed:'abc:'+i,host:'x',myUid:'y',players:['Yo','Ana'].map((n,j)=>Object.assign({name:n,xp:0,fuid:'f'+j,pid:'',look:Object.assign({},lk),dist:0},j?{}:{me:true}))};DDR.countdown();DDR.run.dist=2100;DDR.run.coins=70;bank();DDR.toMenu()}DDR.show('menu')}"""); time.sleep(.3)
+                con = g.evaluate("[DDG.save.mev.sombra.arun,DDG.save.mev.sombra.adist,DDG.save.mev.sombra.acoin,DDG.save.mev.sombra.abest]")
+                ok("Evento Shadow Wrap: correr solo no cuenta y con amigos sí", solo == [2, 0, 0] and con == [5, 10500, 350, 2100], [solo, con])
+                g.evaluate("()=>{for(const m of document.querySelectorAll('.modal'))m.classList.add('hidden');document.getElementById('mMEV').click();for(let i=0;i<4;i++)document.querySelector('#mevMis button[data-mv]:not([disabled])').click();document.getElementById('mevGo').click()}")
+                r = g.evaluate("[['mwrap','fwrap'].every(k=>['s','p','z','m'].every(a=>DDG.save.owned.includes(a+'_'+k))),(document.getElementById('mevGo').click(),DDG.save.look.shirt),DDG.save.look.g]")
+                ok("Evento Shadow Wrap: en un solo día se gana la versión de hombre y la de mujer", r[0] and r[1] == {"m": "s_mwrap", "f": "s_fwrap"}[r[2]], r)
+                g.evaluate("document.getElementById('bShop').click()"); time.sleep(.4)
+                ok("Shadow Wrap no se vende en la tienda", "Shadow Wrap" not in g.evaluate("document.getElementById('shConj').textContent") and not g.errs, g.errs)
+                c.close()
+
         # --- pantalla de carga: el menú no se ve antes de saber si hay sesión (desde la v173)
         if "function ddSinNube" in (ROOT / "index.html").read_text(encoding="utf-8"):
             real = re.search(r'const css = document\.createElement\("style"\);.*?document\.body\.appendChild\(box\);', (ROOT / "dd-firebase.js").read_text(encoding="utf-8"), re.S)[0]
