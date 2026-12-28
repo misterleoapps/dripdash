@@ -373,7 +373,7 @@ def juego():
                         sexo('m');o.push(s.look.g==='m'&&!S.items.some(i=>Object.values(s.look).includes(i))&&S.items.every(i=>s.owned.includes(i)));
                         s.look=JSON.parse(a);s.owned=s.owned.filter(i=>!S.items.includes(i));return o}""")
                     ok("Los trajes de mujer solo se los pone el personaje de mujer y nadie los pierde al cambiar", r == [True] * 4, r)
-                ok("El traje del pase entrega sus 4 piezas", g.evaluate("()=>{const a=DDG.save.owned.slice();DDX.rwGive(['s','og23']);const r=['s','p','z','m'].every(k=>DDG.save.owned.includes(k+'_og23'))&&DDG.save.owned.length===a.length+4;DDG.save.owned=a;return r}"))
+                ok("El traje del pase entrega todas sus piezas (hombre y mujer)", g.evaluate("()=>{const a=DDG.save.owned.slice();DDX.rwGive(['s','og23']);const r=['s','p','z','m'].every(k=>DDG.save.owned.includes(k+'_og23'))&&DDG.save.owned.length===a.length+(DDX.SUITS.find(s=>s.id==='og23').par?8:4)&&(!DDX.SUITS.find(s=>s.id==='og23').par||DDG.save.owned.includes('s_fog23'));DDG.save.owned=a;return r}"))
                 g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
                 ok("La Colección Hip Hop sale como PRÓXIMAMENTE en la tienda", g.evaluate("[...document.querySelectorAll('#shConj>div')].slice(0,3).every(d=>/B-Boy|Camo|Street/.test(d.textContent)&&/PRÓXIMAMENTE/.test(d.textContent)&&!d.querySelector('[data-cb]'))"))
             g.evaluate("()=>{openWard();document.getElementById('bLab').click();document.querySelector('#labTabs [data-t=suit]').click();document.querySelector('#labItems [data-u=\"1\"]').click()}")
