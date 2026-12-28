@@ -600,7 +600,15 @@ def juego():
         c, g = abrir(partida())
         v = g.evaluate("""()=>{const l=document.getElementById('frLists'),F=e=>{window.DDPR={'111222333':e};DDPrPaint();const b=l.querySelector('button');return b.classList.contains('alt')+l.querySelector('small').textContent+!!b.style.background};
             l.innerHTML='<small data-pr="111222333"></small><button class="b" data-a="inv" data-u="111222333"></button>';return [F('on'),F('off'),F('race')]}""")
-        ok("El botón INVITAR se apaga al desconectarse y se enciende al volver", v == ["false🟢 En líneatrue", "true⚫ Desconectadofalse", "false🟡 En carreratrue"], v); c.close()
+        ok("El botón INVITAR se apaga al desconectarse y se enciende al volver", v == ["false🟢 En líneatrue", "true⚫ Desconectadofalse", "false🟡 En carreratrue"], v)
+        if "seenTx" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            v = g.evaluate("""()=>{const l=document.getElementById('frLists'),n=Date.now();window.DDNow=()=>Date.now();
+                const F=m=>{l.innerHTML='<small data-pr="1"></small>';window.DDSeen={'1':{t:m===null?0:n-m*6e4,at:0}};window.DDPR={'1':'off'};DDPrPaint();return l.textContent};
+                const r=[2,10,125,1500,4400,90000,null].map(F),A=['482915307','731004558','219874430'];DDG.save.fr={list:A,inc:[],out:[]};
+                window.DDSeen={[A[0]]:{t:n-9e6},[A[1]]:{t:n-6e5},[A[2]]:{t:0}};window.DDPR={[A[0]]:'off',[A[1]]:'off',[A[2]]:'on'};document.getElementById('find').classList.remove('hidden');DDPrRender();
+                r.push([...l.querySelectorAll('[data-pr]')].map(e=>A.indexOf(e.dataset.pr)).join(''));return r}""")
+            ok("Amigos: el desconectado dice hace cuánto estuvo, y van primero los más recientes", v == ["⚫ Activo hace poco", "⚫ Activo hace 10 min", "⚫ Activo hace 2 h", "⚫ Activo hace 1 día", "⚫ Activo hace 3 días", "⚫ Activo hace +1 mes", "⚫ Desconectado", "210"], v)
+        c.close()
 
         # --- números cortos en el menú (desde la v177)
         if "function kNum" in (ROOT / "index.html").read_text(encoding="utf-8"):
