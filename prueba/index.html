@@ -2166,12 +2166,12 @@ function girlSuit(K0){
   for(const[x0,x1,y1,w]of[[-0.1,-0.15,0.01,0.028],[-0.075,-0.11,0.028,0.027],[-0.045,-0.075,0.022,0.028],[-0.02,-0.035,0.012,0.028],[0.01,0.005,0.03,0.026],[0.035,0.045,0.016,0.028],[0.06,0.085,0.03,0.027],[0.095,0.125,0.02,0.028],[0.11,0.155,0.005,0.026]])B.lk([HX(x0*0.6,gorra?0.1:0.15,1.05),HX((x0+x1)/2,gorra?0.065:0.105,1.13),HX(x1,y1,1.11)],w,0.012);
   const r=seeded('picos'),N=gorra?0:46;for(let i=0;i<N;i++){const h=1-(i+0.5)/N*1.28,a=i*2.39996,e=Math.asin(Math.max(-0.5,h)),fr=cos(a)*cos(e);if(fr>0.55&&h<0.72||fr>0.12&&h<0.42)continue;const n=V(sin(a)*cos(e),sin(e),cos(a)*cos(e)),p=V(n.x*HR*1.02,0.006+n.y*HR*1.1,n.z*HR*1.02),tw=V(cos(a),0,-sin(a)).multiplyScalar((r()-0.5)*0.045),l=0.085+0.03*r();B.lk([p,p.clone().addScaledVector(n,l*0.55).add(V(0,0.016,0)).add(tw),p.clone().addScaledVector(n,l*0.95).add(V(n.x*0.012,h>0.4?0.022:-0.002,n.z*0.012)).addScaledVector(tw,1.6)],0.05,0.026,{nv:7,pr:v=>v<0.15?1:Math.pow(1-(v-0.15)/0.85,0.75)});}
   // lados y nuca
-  for(const s of[-1,1])for(const[an,y0,l,o]of[[1.02,0.04,0.1,0.012],[1.25,0.045,0.115,0.03],[1.95,0.03,0.12,0.05],[2.25,0.01,0.13,0.05],[2.6,0.0,0.13,0.045],[2.95,-0.01,0.13,0.04]]){const q=(k,y)=>V(s*(HR*1.04+k)*sin(an),y,(HR*1.04+k)*cos(an));B.lk([q(0,y0+0.03),q(o*0.7,y0-l*0.4),q(o*(gorra?1.3:1),y0-l)],0.032,0.015,{nv:8});if(gorra)B.lk([q(0,y0+0.02),q(o*0.9,y0-l*0.2),q(o*1.7,y0-l*0.55)],0.028,0.014,{nv:8});}
+  for(const s of[-1,1])for(const[an,y0,l,o]of[[1.08,0.045,0.06,0.02],[1.3,0.045,0.07,0.035],[1.95,0.03,0.09,0.04],[2.25,0.01,0.09,0.04],[2.6,0.0,0.09,0.035],[2.95,-0.01,0.09,0.03]]){const q=(k,y)=>V(s*(HR*1.04+k)*sin(an),y,(HR*1.04+k)*cos(an));B.lk([q(0,y0+0.03),q(o*0.7,y0-l*0.4),q(o*(gorra?1.3:1),y0-l)],0.032,0.015,{nv:8});if(gorra)B.lk([q(0,y0+0.02),q(o*0.9,y0-l*0.2),q(o*1.7,y0-l*0.55)],0.028,0.014,{nv:8});}
   B.fin();for(const s of[-1,1])rayo([HX(s*0.112,0.036,1.1),HX(s*0.14,0.028,1.2),HX(s*0.15,0.05,1.22),HX(s*0.185,0.046,1.3)],0.0032,Hd);};
  // Pelo corto y despeinado de hombre: capas pegadas a la cabeza que caen desde la coronilla
- const corto=m=>{const B=pelo(m,Hd),r=seeded('corto'),S2=(a,e,k)=>V(HR*k*sin(a)*cos(e),0.006+HR*1.09*k*sin(e),HR*k*cos(a)*cos(e));
+ const corto=(m,v)=>{const pv=v?0.03:0,up=0;const B=pelo(m,Hd),r=seeded('corto'),S2=(a,e,k)=>V(HR*k*sin(a)*cos(e),0.006+HR*1.09*k*sin(e),HR*k*cos(a)*cos(e));
   casco(m,1.06,a=>cos(a)>0?0.045+0.045*Math.pow(cos(a),0.8):0.045-0.125*Math.pow(-cos(a),0.6));
-  const lk=(a,e0,e1,k1,w,tw)=>{const d=e0-e1;B.lk([S2(a,e0,1.03),S2(a+tw*0.4,e0-d*0.35,1.03+(k1-1.03)*0.75),S2(a+tw*0.8,e0-d*0.72,k1),S2(a+tw,e1+0.05,k1+0.1)],w,0.019,{nv:9,pr:v=>v<0.45?0.75+0.25*v/0.45:Math.pow(1-(v-0.45)/0.55,0.7)});};
+  const lk=(a,e0,e1,k1,w,tw)=>{const d=e0-e1;B.lk([S2(a,e0,1.03),S2(a+tw*0.4,e0-d*0.35,1.03+(k1-1.03)*0.75),S2(a+tw*0.8,e0-d*0.72+up*0.45,k1+pv*0.5),S2(a+tw,e1+0.05+up,k1+0.1+pv)],w,0.019,{nv:9,pr:v=>v<0.45?0.75+0.25*v/0.45:Math.pow(1-(v-0.45)/0.55,0.7)});};
   // atrás y lados, de abajo hacia arriba
   for(let i=0;i<13;i++){const a=PI+(i/12-0.5)*3.5;lk(a,0.25,-0.5+0.42*Math.pow(abs(i/12-0.5)*2,2)-r()*0.1,1.1,0.036,(r()-0.5)*0.2);}
   for(let i=0;i<15;i++){const a=PI+(i/14-0.5)*4.1;lk(a,0.65,-0.05-r()*0.15,1.2+r()*0.05,0.042,0.12+(r()-0.5)*0.35);}
@@ -2179,10 +2179,12 @@ function girlSuit(K0){
   for(let i=0;i<9;i++){const a=i/9*2*PI+0.2;if(cos(a)<0.55)lk(a,1.4,0.72-r()*0.12,1.25+r()*0.05,0.046,0.3+(r()-0.5)*0.4);}
   // fleco desordenado que llega a los ojos
   for(const[a0,a1,y1,w]of[[-0.75,-0.98,0.03,0.032],[-0.5,-0.72,0.055,0.034],[-0.3,-0.46,0.036,0.034],[-0.12,-0.2,0.058,0.032],[0.02,0.03,0.004,0.031],[0.2,0.24,0.055,0.034],[0.4,0.48,0.034,0.034],[0.6,0.72,0.056,0.034],[0.8,1.0,0.03,0.032]]){const e1=Math.asin(y1/(HR*1.09));B.lk([S2(a0*0.55,1.25,1.05),S2(a0*0.9,0.82,1.2),S2((a0+a1)/2,0.5,1.2),S2(a1,e1,1.12)],w,0.015,{nv:10,pr:v=>v<0.5?0.8+0.2*v/0.5:Math.pow(1-(v-0.5)/0.5,0.75)});}
+  // versión en picos: mechones gruesos que salen hacia afuera y un poco hacia abajo por toda la cabeza
+  if(v)for(let i=0;i<34;i++){const h=1-(i+0.4)/34*0.98,a=i*2.39996+0.5,e=Math.asin(h);if(cos(a)*cos(e)>0.5||cos(a)>0.45&&e<0.75)continue;const n=S2(a,e,1).sub(V(0,0.006,0)).normalize(),dn=V(-sin(a)*sin(e),cos(e),-cos(a)*sin(e)).multiplyScalar(-1),q=0.95-0.55*h,l=0.075+0.03*r(),p=S2(a,e+0.12,1.08),tw=V(cos(a),0,-sin(a)).multiplyScalar(0.018+(r()-0.5)*0.03);B.lk([p,p.clone().addScaledVector(n,l*0.42).addScaledVector(dn,l*q*0.35).add(tw),p.clone().addScaledVector(n,l*0.86).addScaledVector(dn,l*q).addScaledVector(tw,1.8)],0.046,0.024,{nv:8,pr:v=>v<0.2?1:Math.pow(1-(v-0.2)/0.8,0.8)});}
   // patillas cortas y dos mechones parados en la coronilla
   for(const s of[-1,1])B.lk([S2(s*1.12,0.35,1.04),S2(s*1.16,0.05,1.09),S2(s*1.13,-0.3,1.06)],0.022,0.01,{nv:7});
   for(const[x,y,z,w]of[[-0.075,0.075,-0.03,0.024],[0.035,0.085,-0.02,0.026],[0.09,0.05,-0.05,0.024]])B.lk([V(0.01,0.165,-0.02),V(0.01+x*0.35,0.165+y*0.75,-0.02+z*0.4),V(0.01+x,0.165+y,-0.02+z)],w,0.013,{nv:8});
-  B.fin();};
+  B.fin();if(v)for(const s of[-1,1])rayo([HX(s*0.13,0.03,1.12),HX(s*0.158,0.022,1.3),HX(s*0.168,0.046,1.34),HX(s*0.2,0.04,1.46)],0.0034,Hd);};
  // Cabeza más chica y con mandíbula marcada
  const mandibula=()=>{for(const c of Hd.children){if(!c.isMesh)continue;const p=c.geometry.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)*c.scale.y+c.position.y,t=Math.min(1,Math.max(0,-y/0.166)),k=1-0.27*Math.pow(t,1.5);p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*(1-0.14*Math.pow(t,1.5)));}p.needsUpdate=true;}Hd.scale.set(0.875,0.98,0.9);Hd.position.y=1.69;};
  const dd=(p,w,h,x,y,z)=>{const t=tex3(256,128,(g,a,b)=>{g.font='92px Bungee,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f2f4f8';g.fillText('DD',a/2,b/2+6);});add(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,transparent:true,roughness:0.5}),x,y,z,p);};
@@ -2299,7 +2301,7 @@ function girlSuit(K0){
   const uni=S!=='fray',wt=M('#e9e7f0',{roughness:0.8,side:DS}),wt2=M('#d3d0de',{roughness:0.85,side:DS}),az=M('#22375f',{roughness:0.85,side:DS});
   if(H)arm(sk,sk);else if(uni){leg(nav,nav);arm(nav,nav,0.043);}else{leg(sk,sk);arm(sk,sk,0.043);}
   cloth([[1.6,0.056],[1.56,0.055],[1.51,0.07]],blk,G,{zs:0.95,n:24,m:4});
-  A.forEach((a,i)=>{venda(i,az);mano(E[i],i?1:-1,'',nav,sk,H?0.86:0.8);});rayos();if(H){picos(PLATA());orejas(sk);}else lila();
+  A.forEach((a,i)=>{venda(i,az);mano(E[i],i?1:-1,'',nav,sk,H?0.86:0.8);});rayos();if(H){corto(PLATA(),1);orejas(sk);mandibula();}else lila();
   if(!uni){
    /* sudadera corta blanca */
    const P=[[1.5,0.112],[1.478,0.142],[1.44,0.171],[1.38,0.188],[1.28,0.193],[1.2,0.192],[1.155,0.186],[1.13,0.168]];
@@ -2346,7 +2348,7 @@ function girlSuit(K0){
  if(S==='mray'){
   const wt=M('#e9e7f0',{roughness:0.8,side:DS}),wt2=M('#cfccda',{roughness:0.85,side:DS}),az=M('#1f3f86',{roughness:0.85,side:DS});
   arm(sk,sk);cloth([[1.6,0.06],[1.56,0.06],[1.5,0.085]],blk,G,{zs:0.95,n:24,m:4});
-  A.forEach((a,i)=>{venda(i,az);mano(E[i],i?1:-1,'',nav,sk,0.86);});rayos();picos(PLATA());orejas(sk);
+  A.forEach((a,i)=>{venda(i,az);mano(E[i],i?1:-1,'',nav,sk,0.86);});rayos();corto(PLATA(),1);orejas(sk);mandibula();
   /* suéter largo y holgado con capucha */
   const P=[[1.505,0.12],[1.482,0.16],[1.44,0.198],[1.38,0.214],[1.28,0.217],[1.15,0.214],[1.02,0.214],[0.95,0.214],[0.925,0.2]];
   cloth(P,cmap(1536,1024,(g,w,h)=>{const f=XY(P,w,h);g.fillStyle='#ebe9f2';g.fillRect(0,0,w,h);grain(g,w,h,6000,0.025,'sud');shades(g,w,h,0.12);const c=f(0,1.035);letras(g,c[0],c[1],1.25);for(const x of[0,w]){g.font='900 62px Bungee,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#17181c';g.fillText('DRIP DASH',x,f(0,1.06)[1]);}},{roughness:0.85}),G,{zs:0.78,fold:wr(0.0032),n:56,m:36});
@@ -2369,7 +2371,7 @@ function girlSuit(K0){
   const wt=M('#ecebf0',{roughness:0.78,side:DS}),wt2=M('#d5d3dc',{roughness:0.85,side:DS}),bk=M('#1f2026',{roughness:0.45});
   cloth([[1.6,0.06],[1.56,0.06],[1.5,0.085]],bk,G,{zs:0.95,n:24,m:4});arm(bk,bk);A.forEach((a,i)=>mano(E[i],i?1:-1,'',nav,sk,0.86));
   {const e=E[0];for(let i=0;i<16;i++){const a=i/16*2*PI;add(new T.SphereGeometry(0.0115,10,8),M('#3a3c46',{roughness:0.25}),0.046*sin(a),-0.193,0.046*cos(a),e);}const c=new T.Group();c.position.set(-0.014,-0.232,0.066);c.scale.setScalar(1.5);e.add(c);rbox(0.0075,0.042,0.005,silv,0,0,0,c,0.0015);rbox(0.026,0.0075,0.005,silv,0,0.008,0,c,0.0015);}
-  rayos();picos(PLATA(),true);orejas(sk);capHat(0.12,false,{c:'#ecebf0',s:'rgba(120,118,140,.5)',p:'rgba(150,148,168,.5)',o:'#a9a7b8',u:'#c9c7d2'});
+  rayos();picos(PLATA(),true);orejas(sk);capHat(0.12,false,{c:'#ecebf0',s:'rgba(120,118,140,.5)',p:'rgba(150,148,168,.5)',o:'#a9a7b8',u:'#c9c7d2'});mandibula();
   /* playera ajustada con espada alada */
   const P=[[1.532,0.078],[1.514,0.098],[1.485,0.162],[1.445,0.203],[1.38,0.219],[1.3,0.215],[1.2,0.19],[1.1,0.171],[1.02,0.169],[0.955,0.175]];
   cloth(P,cmap(1536,1024,(g,w,h)=>{const f=XY(P,w,h);g.fillStyle='#ecebf0';g.fillRect(0,0,w,h);grain(g,w,h,6000,0.02,'pl');shades(g,w,h,0.1);
@@ -5300,12 +5302,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=221;
+window.DD_VER=222;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=221" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=222" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
