@@ -564,12 +564,13 @@ window.DDSend = async ({ to, pid, from, title, body, rewards, maxJoin, until }) 
     if (target.id === curUid) checkMail();
     return { name: target.data().name || "jugador" };
   }
-  if (to === "infl") {
-    const q = await getDocs(query(collection(db, "grants"), where("influencer", "==", true), limit(500)));
-    if (q.empty) throw new Error("Todavía no hay influencers aprobados.");
+  if (to === "infl" || to === "mod") {   // 🎬 influencers o 🔨 moderadores: a cada uno le llega a su buzón
+    const mod = to === "mod";
+    const q = await getDocs(query(collection(db, "grants"), where(mod ? "mod" : "influencer", "==", true), limit(500)));
+    if (q.empty) throw new Error(mod ? "Todavía no hay moderadores. Agrégalos primero en tu Panel." : "Todavía no hay influencers aprobados.");
     await Promise.all(q.docs.map(d => addDoc(collection(db, "mail", d.id, "items"), msg)));
     if (q.docs.some(d => d.id === curUid)) checkMail();
-    return { name: q.size + (q.size === 1 ? " influencer" : " influencers") };
+    return { name: q.size + (mod ? (q.size === 1 ? " moderador" : " moderadores") : q.size === 1 ? " influencer" : " influencers") };
   }
   await addDoc(collection(db, "broadcast"), msg);
   checkMail();
