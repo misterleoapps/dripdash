@@ -525,6 +525,18 @@ def juego():
                 ok("Shadow Wrap no se vende en la tienda", "Shadow Wrap" not in g.evaluate("document.getElementById('shConj').textContent") and not g.errs, g.errs)
                 c.close()
 
+        # --- regalos del Creador a los moderadores (desde la v227)
+        if 'value="mod">' in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida(creator=True))
+            r = g.evaluate("""async()=>{const q=x=>document.querySelector(x);let S=null;window.DD_ADMIN=true;window.DDSend=async o=>{S=o;return{name:'1 moderador'}};q('#bMail').click();
+                q('#maTo').value='mod';q('#maTo').onchange();const b=q('#maSend').textContent;q('#maI').value='allsuit:1';q('#maI').dispatchEvent(new Event('change'));q('#maSend').click();await new Promise(r=>setTimeout(r,200));
+                const ids=S.rewards.map(x=>x.id),su=DDX.SUITS.filter(s=>s.items.every(i=>ids.includes(i))).map(s=>s.id);
+                DDG.save.mail.unshift({id:'x',from:'a',title:'t',body:'b',rewards:S.rewards,date:''});DDG.renderMail();const card=q('#mailList .mailc'),ch=card.querySelectorAll('.rwc').length;card.querySelector('button[data-i]').click();await new Promise(r=>setTimeout(r,200));
+                return [S.to,b,su.length,su.includes('mwrap')&&su.includes('fneon'),su.includes('og23')||su.includes('fog23'),ch,ids.every(i=>DDG.save.owned.includes(i)),q('#maMsg').textContent]}""")
+            ok("El Creador manda todos los trajes a los moderadores y se reclaman", r[0] == "mod" and "MODERADORES" in r[1] and r[2] > 20 and r[3] and not r[4] and r[5] == r[2] and r[6] and "1 moderador" in r[7], r)
+            ok("Regalos a moderadores sin errores", not g.errs, g.errs)
+            c.close()
+
         # --- pantalla de carga: el menú no se ve antes de saber si hay sesión (desde la v173)
         if "function ddSinNube" in (ROOT / "index.html").read_text(encoding="utf-8"):
             real = re.search(r'const css = document\.createElement\("style"\);.*?document\.body\.appendChild\(box\);', (ROOT / "dd-firebase.js").read_text(encoding="utf-8"), re.S)[0]
