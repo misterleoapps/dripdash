@@ -538,9 +538,9 @@ def juego():
             if "k:'dia'" in (ROOT / "index.html").read_text(encoding="utf-8"):  # evento Beta Tester: 8,000 m al día por 5 días (desde la v233)
                 c, g = abrir(partida()); g.evaluate("window.D0=Date"); est = []
                 V = "[1,2,3,4,5].map((n,i)=>{const b=document.querySelectorAll('#mevMis .mis')[i];return b.querySelector('small').textContent.split('/')[0].replace(/\\D/g,'')|0})"
-                for dia, n in (("2026,11,29,12", 4), ("2026,11,30,12", 3), ("2026,11,31,12", 4), ("2027,0,1,12", 4), ("2027,0,2,12", 5), ("2027,0,3,12", 4)):
+                for dia, n in (("2026,11,28,12", 4), ("2026,11,30,12", 3), ("2026,11,31,12", 4), ("2027,0,1,12", 4), ("2027,0,2,12", 5), ("2027,0,3,12", 4)):
                     g.evaluate("window.Date=D0"); g.evaluate(FECHA % dia); g.evaluate(corre, n)
-                    if dia > "2026,11,29,12":
+                    if dia > "2026,11,28,12":
                         g.evaluate("()=>{DDR.show('menu');[...document.querySelectorAll('#mevRow button')].find(b=>/BETA TESTER/.test(b.textContent)).click()}"); est.append(g.evaluate(V))
                     if dia == "2026,11,31,12":
                         vis3 = g.evaluate("()=>{DDR.show('menu');return [...document.querySelectorAll('#mevRow button:not(.hidden)')].length}")
