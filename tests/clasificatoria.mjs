@@ -2,7 +2,8 @@
 // Usa el código real de dd-firebase.js (o prueba/dd-firebase.js). Lo llama tests/probar.py
 import fs from "node:fs";
 const f = fs.readFileSync(process.argv[2] || new URL("../dd-firebase.js", import.meta.url), "utf8");
-const src = f.slice(f.indexOf('const R = { code: null'), f.indexOf("// ---------- Chat de voz en la sala"));
+let src = f.slice(f.indexOf('const R = { code: null'), f.indexOf("// ---------- Chat de voz en la sala"));
+src = src.replace(/QLIM = \{[^}]*\}/, "QLIM = { con: 500, op: 500 }").replace("QLIM.op + 4000", "QLIM.op + 300");   // esperas cortas para probar
 const zz = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0; const ok = (n, c, d) => { console.log((c ? "✅ " : "❌ ") + n + (c ? "" : "  → " + JSON.stringify(d))); if (!c) bad++; };
 
@@ -25,9 +26,10 @@ function base() {
 function jugador(B, uid) {
   const out = [], win = { DDP: {}, DD_VER: 999, DDG: { save: { uid, name: uid }, showBanner: t => { win.aviso = t; }, beep() {} } }, dc = [];
   const D = win.DDR = { room: null, state: "menu", run: {}, me: () => ({ look: {} }), show: x => { D.pant = x; }, renderSlots() {}, live(p, l) { if (l.dead) { p.dead = true; p.fin = l.f; p.dist = l.d; } }, startIntro() { D.intro = (D.intro || 0) + 1; }, countdown() {}, roverList() {}, toMenu() { D.room = null; D.pant = "menu"; } };
-  const env = { window: win, document: win.doc = { hidden: false, getElementById: () => ({ textContent: "" }) }, curUid: uid, rtdb: 0, dref: (_, p) => p, dget: async p => { await zz(2 + Math.random() * 25); const v = B.cl(B.get(B.T(), p)); return { val: () => v, exists: () => v != null }; },
-    dset: (p, v) => B.sube(uid, [[p, v]]), dremove: p => B.sube(uid, [[p, null]]), dupdate: (p, o) => B.sube(uid, Object.entries(o).map(([k, v]) => [p + "/" + k, v])),
-    onValue: (p, f) => { const w = { p, f }; B.W.push(w); setTimeout(() => { w.j = JSON.stringify(B.get(B.T(), p)); f({ val: () => B.cl(B.get(B.T(), p)) }); }, 1); return () => { const i = B.W.indexOf(w); if (i >= 0) B.W.splice(i, 1); }; },
+  const red = async () => { while (win.sinRed || win.muda) await zz(5); };   // sinRed: desconectado · muda: conectado pero no contesta
+  const env = { window: win, document: win.doc = { hidden: false, getElementById: () => ({ textContent: "" }) }, curUid: uid, rtdb: 0, dref: (_, p) => p, goOffline() { win.reconecta = (win.reconecta || 0) + 1; }, goOnline() {}, dget: async p => { await red(); await zz(2 + Math.random() * 25); const v = B.cl(B.get(B.T(), p)); return { val: () => v, exists: () => v != null }; },
+    dset: (p, v) => red().then(() => B.sube(uid, [[p, v]])), dremove: p => red().then(() => B.sube(uid, [[p, null]])), dupdate: (p, o) => red().then(() => B.sube(uid, Object.entries(o).map(([k, v]) => [p + "/" + k, v]))),
+    onValue: (p, f) => { if (p === ".info/connected") { win.con = v => f({ val: () => v }); setTimeout(() => f({ val: () => !win.sinRed }), 0); return () => {}; } const w = { p, f }; B.W.push(w); setTimeout(() => { w.j = JSON.stringify(B.get(B.T(), p)); f({ val: () => B.cl(B.get(B.T(), p)) }); }, 1); return () => { const i = B.W.indexOf(w); if (i >= 0) B.W.splice(i, 1); }; },
     onDisconnect: p => ({ remove() { dc.push(p); } }), srvNow: () => Date.now() + win.salto, CREATOR_UID: "x", loadProfile: async () => null, voiceLeave() {}, voiceJoin(c) { win.voz = c; }, renderVoice() {}, micSet() {}, V: {}, SQ: {}, sqVoiceSync() {}, setInterval: (f, t) => { const i = setInterval(f, t); out.push(i); return i; } };
   win.salto = 0;
   const X = new Function(...Object.keys(env), src + "\nreturn {R,qStartAt,qTick};")(...Object.values(env));
@@ -49,6 +51,7 @@ const cuenta = L => L.reduce((o, j) => (o[j.sala] = (o[j.sala] || 0) + 1, o), {}
   c.win.salto = 60000; await c.busca(); await zz(50); ok("Clasificatoria: el que llega tarde abre otra", c.sala === "RK002", c.sala);
   await a.win.DDRoom.myDeath(2000, 90000); await zz(60); await a.win.DDRoom.leave(true); await zz(80);
   ok("Clasificatoria: si el ganador se sale, su lugar no se pierde", b.D.room.players.length === 2 && b.D.room.players.find(p => p.fuid === "a")?.fin === 90000 && b.D.room.host === "b", b.D.room.players.map(p => [p.fuid, p.fin]));
+  await b.win.DDRoom.leave(true); await zz(60); ok("Clasificatoria: al salir el último, la sala queda libre", !B.ver().rooms.RK001, B.ver().rooms.RK001);
   await a.busca(); await zz(60); ok("Clasificatoria: buscar otra te lleva con el que espera", a.sala === "RK002", a.sala);
   [a, b, c].forEach(j => j.fin()); }
 { const B = base(), a = jugador(B, "a"); B.pon({ rooms: { RK001: { host: "z", state: "race", round: 4, seed: "m2-x:4", startAt: 5 } } }); await a.busca(); await zz(60); const r = B.ver().rooms.RK001;
@@ -59,4 +62,14 @@ const cuenta = L => L.reduce((o, j) => (o[j.sala] = (o[j.sala] || 0) + 1, o), {}
   ok("Clasificatoria: si se desconecta el primero, el otro toma su lugar", B.ver().rooms.RK001.host === "b" && b.sala === "RK001", B.ver()); b.fin(); }
 { const B = base(), a = jugador(B, "a"), b = jugador(B, "b"); await a.busca(); await b.busca(); await zz(50); a.fin(); b.win.salto = 45000; await zz(1500);
   ok("Clasificatoria: si el que da la salida no responde, buscas otra", b.sala === "RK002", b.sala); b.fin(); }
+{ const B = base(), a = jugador(B, "a"), b = jugador(B, "b"); await zz(5); b.win.muda = true; b.busca();
+  ok("Clasificatoria: al tocar el botón la pantalla sale de inmediato", b.D.pant === "lobby" && b.D.room.find === "busca", b.D.room);
+  await zz(2400); ok("Clasificatoria: sin respuesta avisa y deja reintentar, no se queda muda", b.D.room.find === "lento" && b.win.reconecta >= 1 && !b.X.R.finding, [b.D.room.find, b.X.R.finding]);
+  b.win.muda = false; await zz(120); ok("Clasificatoria: la búsqueda fallida no deja fantasmas", !(B.ver().rooms || {}).RK001?.players?.b, B.ver());
+  await a.busca(); await b.busca(); await zz(60); ok("Clasificatoria: al volver la señal, reintentar sí entra", a.sala && a.sala === b.sala, [a.sala, b.sala]); [a, b].forEach(j => j.fin()); }
+{ const B = base(), b = jugador(B, "b"); b.win.sinRed = true; await zz(5); b.busca(); await zz(100); const c = b.D.room.find;
+  b.win.sinRed = false; b.win.con(true); await zz(500); ok("Clasificatoria: si la señal vuelve pronto, entra solo", c === "conecta" && b.sala === "RK001", [c, b.sala]);
+  b.win.muda = true; b.win.DDRoom.leave(); ok("Clasificatoria: SALIR responde aunque no haya internet", b.D.pant === "menu" && !b.sala, b.D.pant); b.fin(); }
+{ const B = base(), b = jugador(B, "b"); await zz(5); b.win.muda = true; b.busca(); await zz(50); b.win.DDRoom.leave(); b.win.muda = false; await zz(300);
+  ok("Clasificatoria: si cancelas mientras busca, no entras después", !b.sala && b.D.pant === "menu" && !(B.ver().rooms || {}).RK001?.players, B.ver()); b.fin(); }
 process.exit(bad ? 1 : 0);

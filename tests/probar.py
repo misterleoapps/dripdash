@@ -454,7 +454,9 @@ def juego():
             if "function qPaint" in (ROOT / "index.html").read_text(encoding="utf-8"):
                 g.evaluate("()=>{const r=DDR.room;r.q=true;r.left=23;DDR.show('lobby');DDR.renderSlots()}")
                 ok("Clasificatoria: la sala de espera no pide código y muestra la cuenta", "23 s" in g.inner_text("#lQT") and not any(g.is_visible(x) for x in ("#lCode", "#lMode", "#lJoin", "#bStartRoom")), g.inner_text("#lQT"))
-                g.evaluate("()=>{DDR.room.q=false;DDR.renderSlots()}")
+                g.evaluate("()=>{DDR.room.find='lento';DDR.renderSlots()}")
+                ok("Clasificatoria: con internet malo lo dice y sale REINTENTAR", "SIN RESPUESTA" in g.inner_text("#lQT") and "REINTENTAR" in g.inner_text("#bStartRoom") and g.is_visible("#bLeave"))
+                g.evaluate("()=>{DDR.room.find='';DDR.room.q=false;DDR.renderSlots()}")
                 ok("La sala con amigos conserva su código", g.is_visible("#lCode") and g.is_visible("#bStartRoom") and not g.is_visible("#lQ"))
             ok("Meta sin errores", not g.errs, g.errs)
             g.evaluate("()=>{DDR.room.meta=false;DDR.room.seed='x:3';DDR.countdown()}"); g.wait_for_function("DDR.state==='play'")
