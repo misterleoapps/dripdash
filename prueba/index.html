@@ -866,7 +866,7 @@ ITEMS.shirt.push({id:'s_ny27',n:'Puffer Medianoche 2027',p:-7,ev:'EVENTO AÑO NU
 for(const[k,v]of Object.entries({shirt:[{id:'s_artico',n:'Abrigo Guardia Ártico',c:'#bcc2cf',st:'artico'},{id:'s_carm',n:'Armadura Dragón Carmesí',c:'#9c0e17',st:'carmesi'}],pants:[{id:'p_artico',n:'Pantalón Guardia Ártico',c:'#1c1e24',slim:1},{id:'p_carm',n:'Pantalón Dragón Carmesí',c:'#1e2130',slim:1}],shoes:[{id:'z_artico',n:'Tenis Guardia Ártico',c:'#c6ccd8',sole:'#1b1d23'},{id:'z_carm',n:'Tenis Garra Carmesí',c:'#a5121b',sole:'#d3c39c'}],mask:[{id:'m_artico',n:'Casco Guardia Ártico',c:'#b9c0ce'},{id:'m_carm',n:'Casco Dragón Carmesí',c:'#980d16'}]}))for(const x of v)ITEMS[k].push(Object.assign({p:-7,ev:x.id.endsWith('artico')?'EVENTO GUARDIA ÁRTICO':'EVENTO DRAGÓN CARMESÍ'},x));
 /* ---------- Árbol Festivo: regalo de recuerdo de la Navidad 2026 (solo llega por el buzón) ---------- */
 for(const[k,x]of[['shirt',{id:'s_festivo',n:'Suéter Árbol Festivo',c:'#1f8f3e',st:'festivo'}],['pants',{id:'p_festivo',n:'Pantalón Árbol Festivo',c:'#1c1d21',slim:1}],['shoes',{id:'z_festivo',n:'Tenis Árbol Festivo',c:'#cf1f27'}],['mask',{id:'m_festivo',n:'Gorro Árbol Festivo',c:'#1f8f3e'}]])ITEMS[k].push(Object.assign({p:-7,ev:'REGALO NAVIDAD 2026'},x));
-/* ---------- Beta Tester: premio del evento Beta Tester (30 dic – 3 ene) ---------- */
+/* ---------- Beta Tester: premio del evento Beta Tester (29 dic – 3 ene) ---------- */
 for(const[k,x]of[['shirt',{id:'s_tester',n:'Saco Beta Tester',c:'#1d1e22',st:'tester'}],['pants',{id:'p_tester',n:'Pantalón Beta Tester',c:'#1b1c20'}],['shoes',{id:'z_tester',n:'Botas Beta Tester',c:'#17181c'}],['mask',{id:'m_tester',n:'Capucha Beta Tester',c:'#1d1e22'}]])ITEMS[k].push(Object.assign({p:-7,ev:'EVENTO BETA TESTER',leg:1},x));
 /* ---------- Colección Hip Hop: 4 trajes completos (hipSuit los dibuja) ---------- */
 for(const[k,x]of[['shirt',{id:'s_og23',n:'Jersey OG 23',p:-5,leg:1,c:'#1b1c20',st:'og23'}],['pants',{id:'p_og23',n:'Cargo Negro OG 23',p:-5,leg:1,c:'#222327'}],['shoes',{id:'z_og23',n:'Tenis Blanco y Negro OG 23',p:-5,leg:1,c:'#f3f3f5'}],['mask',{id:'m_og23',n:'Gorra Roja OG 23',p:-5,leg:1,c:'#d3151f'}],['shirt',{id:'s_bboy',n:'Chamarra B-Boy Rojo',g:240,c:'#c9131e',st:'bboy'}],['pants',{id:'p_bboy',n:'Pants B-Boy Rojo',g:160,c:'#c9131e'}],['shoes',{id:'z_bboy',n:'Tenis Blancos B-Boy',g:170,c:'#f4f4f6'}],['mask',{id:'m_bboy',n:'Gorra B-Boy Rojo',g:130,c:'#d3151f'}],['shirt',{id:'s_camo',n:'Playera Camo Beats',g:240,c:'#ededf0',st:'camo'}],['pants',{id:'p_camo',n:'Cargo Camuflaje',g:160,c:'#6d6b45'}],['shoes',{id:'z_camo',n:'Tenis Blancos Camo',g:170,c:'#f4f4f6'}],['mask',{id:'m_camo',n:'Sombrero Camo Beats',g:130,c:'#ececef'}],['shirt',{id:'s_sdrip',n:'Abrigo de Peluche Street Drip',g:240,c:'#d9bd97',st:'sdrip'}],['pants',{id:'p_sdrip',n:'Jeans Rotos Street Drip',g:160,c:'#4f739e'}],['shoes',{id:'z_sdrip',n:'Botas Street Drip',g:170,c:'#c9852f'}],['mask',{id:'m_sdrip',n:'Durag Street Drip',g:130,c:'#1c1d22'}]])ITEMS[k].push(Object.assign({p:-8},x));
@@ -5293,8 +5293,8 @@ const MEV=[
  {id:'sombra',su:'mwrap',e:'🌑',n:'SHADOW WRAP',c:'#7df4ff',s:[2026,11,27],f:[2027,0,4],t:'27 dic – 3 ene',am:1,p:'Las sombras corren en equipo. Juega con tus amigos en sala o en escuadra, completa las 4 misiones (puedes hacerlas el mismo día) y llévate el traje completo sin gastar gemas. Incluye la versión de hombre y la de mujer.',
   fr:[['😷','Máscara'],['🩹','Vendas'],['👖','Pantalón'],['🥾','Botas']],
   m:[{k:'arun',x:5,n:'Juega 5 carreras con amigos'},{k:'adist',x:10000,n:'Corre 10,000 m en total con amigos'},{k:'acoin',x:300,n:'Recoge 300 monedas corriendo con amigos'},{k:'abest',x:1500,n:'Llega a 1,500 m en una sola carrera con amigos'}]},
- // Beta Tester: cada día que se corren 8,000 m (sumando carreras) completa una misión; hacen falta 5 días
- {id:'tester',su:'tester',e:'🎮',n:'BETA TESTER',c:'#5fe6f5',s:[2026,11,30],f:[2027,0,4],t:'30 dic – 3 ene',p:'Gracias por probar Drip Dash antes que nadie. Corre 8,000 m cada día durante los 5 días del evento y llévate el traje Beta Tester sin gastar gemas. Los metros de todas tus carreras del día se suman y empiezan de cero a medianoche.',
+ // Beta Tester: cada día que se corren 8,000 m (sumando carreras) completa una misión; hacen falta 5 de los 6 días
+ {id:'tester',su:'tester',e:'🎮',n:'BETA TESTER',c:'#5fe6f5',s:[2026,11,29],f:[2027,0,4],t:'29 dic – 3 ene',p:'Gracias por probar Drip Dash antes que nadie. Corre 8,000 m en un día, 5 días distintos, y llévate el traje Beta Tester sin gastar gemas. El evento dura 6 días: tienes uno de margen. Los metros de todas tus carreras del día se suman y empiezan de cero a medianoche.',
   fr:[['🧥','Capucha'],['🤵','Saco'],['🎖️','Gafete'],['👖','Pantalón'],['🥾','Botas']],
   m:[1,2,3,4,5].map(n=>({k:'dia',i:n-1,x:8000,n:'Día '+n+': corre 8,000 m'}))}];
 const FRAG=[['🪖','Casco'],['🧥','Armadura'],['👖','Pantalón'],['👟','Tenis']];
@@ -5490,12 +5490,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=233;
+window.DD_VER=234;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=233" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=234" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
