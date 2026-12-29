@@ -353,6 +353,21 @@ def juego():
                     r = g.evaluate("""([su,sx])=>{const L=Object.assign(DDX.myLook(),DDX.suitLook(DDX.SUITS.find(s=>s.id===su)),{g:sx});const c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d');
                         const R=DDX.init3D();DDX.drawFront(x,80,210,100,L,0,{idle:1});const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;return [!!DDX.init3D(),n,R&&R.r.info.render.triangles]}""", [su, sexo])
                     ok(f"Traje {su} ({sexo}) se dibuja en 3D", r[0] and r[1] > 2500 and r[2] < 80000, r)
+            # --- Beta Tester 09, pantalones lunares y sin nieve en la carrera (desde la v231)
+            if "function lunaKit" in (ROOT / "index.html").read_text(encoding="utf-8"):
+                POSES = "[{idle:1},{sw:.9},{air:true,fall:.6},{slide:1,sw:0},{board:1,sw:0},{emote:'e_hiphop',t:.3}]"
+                DIB = "const c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d'),R=DDX.init3D(),o=[];for(const p of " + POSES + "){x.clearRect(0,0,160,220);DDX.drawFront(x,80,210,100,L,0,p);const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;o.push(n)}return [!!R,Math.min(...o),R&&R.r.info.render.triangles]"
+                for sexo in ("m", "f"):
+                    r = g.evaluate("sx=>{const S=DDX.SUITS.find(s=>s.id==='tester'),L=Object.assign(DDX.myLook(),DDX.suitLook(S),{g:sx});" + DIB + "}", sexo)
+                    ok(f"Traje Beta Tester 09 ({sexo}) se dibuja en todas las poses", r[0] and r[1] > 1300 and r[2] < 80000, r)
+                    for col in "nrby":
+                        r = g.evaluate("([sx,p])=>{const L=Object.assign(DDX.myLook(),{shirt:'s_blanca',shoes:'z_blancos',hat:'h_none',mask:'m_none',g:sx,pants:p});" + DIB + "}", [sexo, "p_luna" + col])
+                        ok(f"Pantalón lunar {col} ({sexo}) se dibuja en todas las poses", r[0] and r[1] > 1000 and r[2] < 80000, r)
+                g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
+                r = g.evaluate("()=>[...document.querySelectorAll('#shPrem .sitem')].slice(0,4).map(d=>[d.querySelector('canvas').dataset.th,d.querySelector('button').textContent.trim()])")
+                ok("Los 4 pantalones lunares salen primero en la tienda a 600 gemas", [x[0] for x in r] == ["p_lunan", "p_lunar", "p_lunab", "p_lunay"] and all("600" in x[1] or "TIENES" in x[1] for x in r), r)
+                ok("El traje Beta Tester es regalo: no se vende en la tienda", "Beta Tester 09" not in g.evaluate("document.getElementById('shConj').textContent"))
+                ok("Ya no cae nieve en la carrera", "drawSnow" not in (ROOT / "index.html").read_text(encoding="utf-8"))
             # --- Colección Hip Hop (desde la v182)
             if "function hipSuit" in (ROOT / "index.html").read_text(encoding="utf-8"):
                 for su in ("og23", "bboy", "camo", "sdrip"):
