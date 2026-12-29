@@ -1439,7 +1439,7 @@ window.DDRoom = {
     const D = window.DDR, room = D.room, G = window.DDG;
     if (!R.code || room.host !== curUid) return;
     const old = room.meta && !room.q && room.players.find(p => !p.me && p.ver < 235);
-    if (old) { G.showBanner("⚠️ " + old.name + " NECESITA LA VERSIÓN DE PRUEBA"); return; }
+    if (old) { G.showBanner("⚠️ " + old.name + " TIENE QUE ACTUALIZAR EL JUEGO"); return; }
     if (room.players.length < 2 && !room.meta) { G.showBanner("NECESITAS AL MENOS 2 JUGADORES"); return; }
     const round = (R.round | 0) + 1;
     try {
