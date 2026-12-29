@@ -416,6 +416,34 @@ def juego():
             ok("Trajes de placas sin errores", not g.errs, g.errs)
             c.close()
 
+        # --- carrera con meta de 2,000 m en sala (desde la v235)
+        if "function metaStep" in (ROOT / "index.html").read_text(encoding="utf-8"):
+            c, g = abrir(partida())
+            META = """sd=>{window.env=[];window.DDRoom={myDeath:(d,f)=>env.push([d,f])};const lk=DDX.myLook();DDR.room={online:true,meta:true,seed:sd,host:'x',myUid:'y',players:['Yo','Ana','Beto'].map((n,i)=>Object.assign({name:n,xp:0,fuid:'f'+i,pid:'',look:Object.assign({},lk),dist:0},i?{}:{me:true}))};DDR.countdown()}"""
+            g.evaluate(META, "m2-a:1"); g.wait_for_function("DDR.state==='play'")
+            ok("Meta: sale el puesto y la barra de avance", g.is_visible("#mBox") and g.evaluate("DDR.run.meta") == 2000)
+            g.evaluate("()=>{DDR.run.safe=0;DDR.run.y=0;DDR.run.objs.push({type:'car',lane:DDR.run.lane,z:.3,col:'#f00'})}"); time.sleep(.4)
+            v = g.evaluate("[DDR.state,DDR.run.stun>0,DDR.run.mul]")
+            ok("Meta: chocar frena pero no saca de la carrera", v[0] == "play" and v[1] and v[2] < .8, v)
+            pad = "t=>{const r=DDR.run;r.objs=[];r.stun=0;r.safe=0;r.y=0;r.board=0;r.objs.push({type:t,lane:r.lane,z:.3})}"
+            g.evaluate(pad, "boost"); time.sleep(.8); v = g.evaluate("[DDR.run.mul,DDR.run.boost]")
+            ok("Meta: las flechas aceleran", v[0] > 1.05 and v[1] > 0, v)
+            g.evaluate(pad, "slow"); time.sleep(.8); v = g.evaluate("[DDR.run.mul,DDR.run.slow]")
+            ok("Meta: los charcos frenan", v[0] < .9 and v[1] > 0, v)
+            n = g.evaluate("[DDG.save.best,DDG.save.week&&DDG.save.week.best,DDG.save.xp,DDG.save.wins]")
+            g.evaluate("()=>{const p=DDR.room.players;DDR.live(p[1],{d:2000,dead:true,f:1000});DDR.live(p[2],{d:900,l:.5,y:0});DDR.run.dist=1999.5;DDR.run.stun=0}")
+            g.wait_for_function("DDR.state==='rover'")
+            v = g.evaluate("[document.getElementById('rTitle').textContent,env,[...document.querySelectorAll('#rList .n')].map(e=>e.textContent.trim())]")
+            ok("Meta: el orden es por llegada", "2.º" in v[0] and v[2][:3] == ["Ana", "Yo", "Beto"] and v[1][0][0] == 2000 and v[1][0][1] > 1000, v)
+            ok("Meta: no cambia récord, ranking ni nivel", g.evaluate("[DDG.save.best,DDG.save.week&&DDG.save.week.best,DDG.save.xp,DDG.save.wins]") == n)
+            g.evaluate(META, "m2-b:2"); g.wait_for_function("DDR.state==='play'")
+            g.evaluate("()=>{DDR.live(DDR.room.players[1],{d:2000,dead:true,f:1});DDR.run.t0-=61000}"); g.wait_for_function("DDR.state==='rover'")
+            ok("Meta: a los 60 s del primero termina la carrera", g.evaluate("env[0][1]") == 0)
+            ok("Meta sin errores", not g.errs, g.errs)
+            g.evaluate("()=>{DDR.room.meta=false;DDR.room.seed='x:3';DDR.countdown()}"); g.wait_for_function("DDR.state==='play'")
+            ok("La sala normal sigue sin meta", not g.is_visible("#mBox") and g.evaluate("DDR.run.meta") == 0)
+            c.close()
+
         # --- ver a los demás después de perder (desde la v154)
         if "function specUpd" in (ROOT / "index.html").read_text(encoding="utf-8"):
             c, g = abrir(partida())
