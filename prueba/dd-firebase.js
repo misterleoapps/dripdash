@@ -1154,7 +1154,7 @@ const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.ra
 function myCard() {
   const G = window.DDG, D = window.DDR, sv = G.save, m = D.me();
   return { pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20), look: m.look || sv.look || null,
-    founder: sv.founder || 0, tester: !!sv.tester, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow(), ver: window.DD_VER | 0, tg: sv.roomTag || null };
+    founder: sv.founder || 0, tester: !!sv.tester, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow(), ver: window.DD_VER | 0, tg: sv.roomTag || null, bn: String(sv.banner || "neon").slice(0, 24) };
 }
 function introMs(players) {
   let t = 0;
@@ -1188,15 +1188,20 @@ function attach(code) {
   R.liveT = setInterval(sendLive, 200);
   if (isQ(code)) { V.err = ""; V.want = false; } else voiceJoin(code);   // en Clasificatoria la voz la decide qVoz
 }
-const VPROF = {};
-function verProf(fuid) {
-  if (fuid in VPROF) return VPROF[fuid];
-  VPROF[fuid] = null;
+const VPROF = {}, VPRO = {};
+// bn = banner que dice su tarjeta. El que se enseña sale siempre del perfil (ahí las reglas cuidan los exclusivos);
+// si no coinciden es que lo acaba de cambiar: se vuelve a pedir el perfil, máximo 4 veces y cada 15 s
+function verProf(fuid, bn) {
+  const T = VPRO[fuid] = VPRO[fuid] || { n: 0, at: 0 }, v = VPROF[fuid];
+  if (fuid in VPROF && !(v && bn && v.ban !== bn && T.n < 4 && Date.now() - T.at > 15000)) return v;
+  T.n++; T.at = Date.now();
+  if (!v) VPROF[fuid] = null;
   loadProfile(fuid).then(p => {
-    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, mod: !!p.mod, cr: !!p.creator } : { founder: 0, verified: false, mod: false, cr: false };
+    if (!p && v) return;
+    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, mod: !!p.mod, cr: !!p.creator, ban: p.ban || "neon" } : { ban: "", founder: 0, verified: false, mod: false, cr: false };
     if (SQ.data && SQ.data.members && SQ.data.members[fuid]) { try { onSquad(SQ.data); } catch (e) {} }
     const D = window.DDR, rp = D && D.room && D.room.players && D.room.players.find(q => q.fuid === fuid);
-    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; rp.mod = VPROF[fuid].mod; try { D.renderSlots(); } catch (e) {} }
+    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; rp.mod = VPROF[fuid].mod; rp.ban = VPROF[fuid].ban; try { D.renderSlots(); } catch (e) {} }
   });
   return null;
 }
@@ -1214,12 +1219,12 @@ function onRoom(data) {
   room.players = list.slice(0, 10).map(([fuid, x]) => {
     const o = old[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
     // Corona, ✔ y Fundador NO se creen de la tarjeta de la sala: se toman del perfil verificado por el servidor
-    const vp = fuid === curUid ? null : verProf(fuid);
+    const vp = fuid === curUid ? null : verProf(fuid, String(x.bn || ""));
     const lk = JSON.stringify(x.look || {});             // misma ropa → mismo objeto: así no se vuelve a dibujar en 3D con cada dato en vivo
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
       tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
-      tg: String(x.tg || "").slice(0, 24), left: false, at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
+      ban: vp ? vp.ban : "", tg: String(x.tg || "").slice(0, 24), left: false, at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
@@ -1613,8 +1618,7 @@ vbox.querySelector("#ddVList").onclick = () => { vbox.querySelector("#ddVPanel")
 vbox.querySelector("#ddVAuto").onclick = () => { for (const u of Object.values(V.users)) u.dd = undefined; vApply(); vbox.querySelector("#ddVAuto").classList.add("hide"); };
 let lastSpk = "";
 function placeVoice() {
-  // En la carrera: abajo a la izquierda (libre). En la sala y resultados: arriba a la derecha,
-  // para no tapar los botones "Iniciar carrera", "Salir" y "Revancha".
+  // Siempre abajo a la izquierda. En la sala y resultados van en columna, para caber junto a "Iniciar carrera", "Salir" y "Revancha".
   const st = window.DDR ? window.DDR.state : "";
   const inMenu = !R.code && !!SQ.id;
   vbox.classList.toggle("menu", inMenu);
@@ -1622,8 +1626,7 @@ function placeVoice() {
     const shop = document.getElementById("bShop"), rc = shop && shop.getBoundingClientRect();
     if (rc && rc.height) { vbox.style.top = Math.max(8, rc.top - 42) + "px"; vbox.style.right = Math.max(4, innerWidth - rc.right) + "px"; }
   } else { vbox.style.top = ""; vbox.style.right = ""; }
-  vbox.classList.toggle("q", isQ(R.code) && !inMenu && !(st === "play" || st === "count" || st === "spec"));
-  vbox.classList.toggle("top", !isQ(R.code) && !inMenu && !(st === "play" || st === "count" || st === "spec"));
+  vbox.classList.toggle("q", !inMenu && !(st === "play" || st === "count" || st === "spec"));
 }
 setInterval(placeVoice, 400);
 function renderVoice(onlySpk) {

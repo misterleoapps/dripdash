@@ -3969,7 +3969,7 @@ function renderSlots(){
  qPaint();
  let h='';for(let i=0;i<10;i++){const p=room.players[i];
   h+=p?`<div class="slot${p.me?' me':''}"><canvas width="80" height="104" data-i="${i}"></canvas><div><b class="${p.creator?'gname':''}">${p.creator?'':''}${esc(p.name)}${vb(p)}${p.me?' (tú)':''}${p.friend?' 🤝':''}</b>${slotTag(p)}</div></div>`:'<div class="slot empty">Libre</div>';}
- $('slots').innerHTML=h;const ms=$('slots').querySelector('.slot.me');if(ms)ms.style.background=banBg(0.5);
+ $('slots').innerHTML=h;$('slots').querySelectorAll('.slot').forEach((el,i)=>{const p=room.players[i],b=p&&pBan(p,0.5);if(b)el.style.background=b;});
  for(const c of $('slots').querySelectorAll('canvas'))avatar(c,room.players[+c.dataset.i].look);slotAgain();
  $('slots').querySelectorAll('.slot').forEach((el,i)=>{const p=room.players[i];if(!p)return;el.style.cursor='pointer';if(p.me){el.onclick=openRoomTag;return;}el.onclick=()=>room.online?openPlayerPop(p.pid):openFindUid(fromBot(p).uid,'lobby');});
 }
@@ -3996,7 +3996,7 @@ function showIntroCard(){
  const p=room.players[introI],card=$('iCard');
  $('iNum').textContent=`CORREDOR ${introI+1} DE ${room.players.length}`;
  card.classList.toggle('gold',!!p.founder&&!(p.me&&hid('founder')));card.style.animation='none';void card.offsetWidth;card.style.animation='';
- card.style.background=p.me?banBg(0.3):'';card.style.borderRadius='18px';card.style.padding=p.me?'10px 18px':'';
+ {const b=pBan(p,0.3);card.style.background=b;card.style.borderRadius='18px';card.style.padding=b?'10px 18px':'';}
  const hasE=(p.look.emote&&p.look.emote!=='e_none')||(p.look.trail&&p.look.trail!=='t_none');if(hasE)animAvatar($('iCv'),p.look,{emote:p.look.emote,trail:p.look.trail},1.6);else avatar($('iCv'),p.look);$('iName').innerHTML=(p.creator?'':'')+esc(p.name)+(vb(p))+(p.me?' (tú)':'');
  const cr=!!p.creator;$('intro').classList.toggle('creator',cr);$('iCreator').classList.toggle('hidden',!cr);if(cr){const ic=$('iCreator');ic.style.animation='none';void ic.offsetWidth;ic.style.animation='';[523,659,784,1046,1318].forEach((fq,k)=>setTimeout(()=>beep(fq,0.2,'triangle',0.07),k*130));}$('iTags').innerHTML=tags(p);
  beep(p.founder?880:520,0.12,'triangle');
@@ -4646,6 +4646,8 @@ function grafBan(){try{const W=480,H=220,c=document.createElement('canvas');c.wi
 {const lb=lavaBan();if(lb)BANS.find(b=>b.id==='llamas').bn=lb;const gb=grafBan();if(gb)BANS.find(b=>b.id==='grafiti').bn=gb;try{document.fonts&&document.fonts.ready.then(()=>{const g2=grafBan();if(g2)BANS.find(b=>b.id==='grafiti').bn=g2;})}catch(e){}}
 try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{const m2=mlBan();if(m2)BANS.find(b=>b.id==='ml').bn=m2;try{if(!$('menu').classList.contains('hidden'))show('menu')}catch(e){}})}catch(e){}
 function curBan(){let b=BANS.find(x=>x.id===save.banner);if(!b||!banOk(b))b=BANS[0];return b}
+// Banner de cualquier jugador de la sala (el de los demás llega de su perfil)
+function pBan(p,a){if(p.me)return banBg(a);const b=p.ban&&BANS.find(x=>x.id===p.ban);return b&&(b.chip||b.bn)?`linear-gradient(rgba(10,12,30,${a}),rgba(10,12,30,${a})),${b.chip||b.bn}`:'';}
 function banBg(a){return`linear-gradient(rgba(10,12,30,${a}),rgba(10,12,30,${a})),${curBan().chip||curBan().bn}`}
 function bD(id){const d=BDESC[id],l=banLeft(id);return d&&l?[d[0],d[1]+' Te quedan '+l.slice(2)+'.']:d}function banGone(id){const ex=save.banExp&&save.banExp[id];return !!ex&&Date.now()>ex}function banLeft(id){const ex=save.banExp&&save.banExp[id];if(!ex||Date.now()>ex)return '';const d=Math.ceil((ex-Date.now())/864e5);return '⏳ '+d+(d===1?' día':' días')}function cleanBans(){if(!save.banExp)return;let ch=false;for(const id of Object.keys(save.banExp))if(banGone(id)){delete save.banExp[id];save.ownedBans=(save.ownedBans||[]).filter(x=>x!==id);if(save.banner===id)save.banner='neon';ch=true}if(ch)persist()}
 function banOk(b){return b.id==='custom'||!b.req||(b.req==='creator'&&!!save.creator)||(b.req==='infl'&&!!save.influencer)||(b.req==='mod'&&!!save.mod)||(b.req==='own'&&(save.ownedBans||[]).includes(b.id)&&!banGone(b.id))||(b.req==='elite'&&save.pass.elite)||(b.req==='pio'&&save.pioMonths>=1&&save.pioMonths<=6)||(b.req==='founder'&&!!save.founder)||(b.req==='tester'&&!!save.tester)}
@@ -5594,12 +5596,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=239;
+window.DD_VER=240;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=239" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=240" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
