@@ -1154,7 +1154,7 @@ const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.ra
 function myCard() {
   const G = window.DDG, D = window.DDR, sv = G.save, m = D.me();
   return { pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20), look: m.look || sv.look || null,
-    founder: sv.founder || 0, tester: !!sv.tester, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow() };
+    founder: sv.founder || 0, tester: !!sv.tester, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow(), ver: window.DD_VER | 0 };
 }
 function introMs(players) {
   let t = 0;
@@ -1216,11 +1216,13 @@ function onRoom(data) {
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
       tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
-      xp: x.xp | 0, me: fuid === curUid });
+      ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
   room.host = data.host;
+  // La carrera con meta se marca al inicio de la semilla de la pista: así no hacen falta reglas nuevas
+  room.meta = String(data.seed || "").startsWith("m2-");
   room.muted = data.muted || {};
   if (room.muted[curUid] && V.mic) { micSet(false); window.DDG.showBanner("🔇 EL ANFITRIÓN TE SILENCIÓ"); }
   renderVoice();
@@ -1239,7 +1241,7 @@ function onRoom(data) {
   if (data.state === "race" && round > R.round && data.startAt) {
     R.round = round; R.phase = "race";
     room.seed = String(data.seed || "") + ":" + round; room.round = round;
-    for (const p of room.players) { p.dist = 0; p.dead = false; p.td = null; p.buf = []; }
+    for (const p of room.players) { p.dist = 0; p.dead = false; p.fin = 0; p.td = null; p.buf = []; }
     D.startIntro();
     const wait = data.startAt - srvNow() - 2400;
     setTimeout(() => { if (D.room && D.room.online && R.round === round) D.countdown(); }, Math.max(0, wait));
@@ -1256,6 +1258,7 @@ function sendLive() {
   const D = window.DDR, room = D.room;
   if (!room || !room.online || !R.code || D.state !== "play") return;
   const r = D.run, v = { d: Math.round(r.dist * 10) / 10, l: r.lane, y: Math.round(r.y * 10) / 10, s: r.slide > 0 && r.y === 0 ? 1 : 0, b: r.board > 0 ? 1 : 0, dead: false, r: R.round };
+  if (r.meta) v.m = Math.round(r.mul * 10) / 10;
   const k = JSON.stringify(v); if (k === lastLive) return; lastLive = k;
   dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), v).catch(() => {});
 }
@@ -1307,13 +1310,20 @@ window.DDRoom = {
     if (!silent) D.toMenu();
     setTimeout(sqVoiceSync, 900);
   },
+  async setMeta(on) {
+    const room = window.DDR.room;
+    if (!R.code || !room || room.host !== curUid || R.phase === "race") return;
+    try { await dset(dref(rtdb, "rooms/" + R.code + "/seed"), on ? "m2-" : ""); } catch (e) { window.DDG.showBanner("⚠️ NO SE PUDO CAMBIAR"); }
+  },
   async start() {
     const D = window.DDR, room = D.room, G = window.DDG;
     if (!R.code || room.host !== curUid) return;
-    if (room.players.length < 2) { G.showBanner("NECESITAS AL MENOS 2 JUGADORES"); return; }
+    const old = room.meta && room.players.find(p => !p.me && p.ver < 235);
+    if (old) { G.showBanner("⚠️ " + old.name + " NECESITA LA VERSIÓN DE PRUEBA"); return; }
+    if (room.players.length < 2 && !room.meta) { G.showBanner("NECESITAS AL MENOS 2 JUGADORES"); return; }
     const round = (R.round | 0) + 1;
     try {
-      await dupdate(dref(rtdb, "rooms/" + R.code), { state: "race", round, seed: Math.random().toString(36).slice(2, 10), startAt: srvNow() + introMs(room.players) + 3200, live: null });
+      await dupdate(dref(rtdb, "rooms/" + R.code), { state: "race", round, seed: (room.meta ? "m2-" : "") + Math.random().toString(36).slice(2, 10), startAt: srvNow() + introMs(room.players) + 3200, live: null });
     } catch (e) { console.warn("[DripDash] iniciar:", e.code || e); G.showBanner("⚠️ NO SE PUDO INICIAR"); }
   },
   async rematch() {
@@ -1322,10 +1332,10 @@ window.DDRoom = {
     if (room.players.some(p => !p.dead)) { G.showBanner("ESPERA A QUE TERMINEN TODOS"); return; }
     try { await dupdate(dref(rtdb, "rooms/" + R.code), { state: "lobby", live: null }); } catch (e) {}
   },
-  myDeath(dist) {
+  myDeath(dist, fin) {
     if (!R.code) return;
     lastLive = "";
-    dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), { d: Math.round(dist * 10) / 10, l: 0, y: 0, dead: true, r: R.round }).catch(() => {});
+    dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), { d: Math.round(dist * 10) / 10, l: 0, y: 0, dead: true, r: R.round, f: fin || 0 }).catch(() => {});
   },
   async invite(pid) {
     const G = window.DDG;
