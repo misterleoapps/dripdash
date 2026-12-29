@@ -304,7 +304,7 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
   <p class="sub" id="lCount">Esperando jugadores… 1/10</p>
   <div id="lMode" class="hidden"><button data-m="0">♾️ SUPERVIVENCIA<small>Gana el que aguante más</small></button><button data-m="1">🏁 CARRERA 2,000 m<small>Gana el que llegue primero</small></button></div>
   <div id="lFr" class="hidden"><b id="lFrT">🟢 AMIGOS ACTIVOS</b><div id="lFrL"></div></div>
-  <p class="note" style="margin:0">👆 Toca a un corredor para ver su perfil y agregarlo</p>
+  <p class="note" style="margin:0">👆 Toca tu tarjeta para elegir tu insignia, o la de otro para ver su perfil</p>
   <div class="slots" id="slots"></div>
   <div id="lJoin" class="hidden" style="display:flex;gap:8px;width:100%;max-width:420px"><input id="lJoinIn" maxlength="5" placeholder="Código de otra sala" autocapitalize="characters" style="flex:1;font:700 16px Barlow,sans-serif;padding:10px;border-radius:12px;border:2px solid rgba(255,255,255,.2);background:#171a22;color:#fff;text-transform:uppercase"><button class="b" id="lJoinGo" style="min-width:0;width:auto;min-height:44px;padding:8px 14px;font-size:14px">UNIRSE</button></div>
   <p class="note" id="lDemo">Demo: los demás corredores son simulados para que veas cómo funciona. En la versión real entrarían personas reales con su cuenta de Google.</p>
@@ -342,6 +342,8 @@ input.name{font:800 18px Barlow,sans-serif;padding:10px 12px;border-radius:10px;
 .res .me{outline:2px solid var(--acc)}
 .res .g1 .p{color:#ffd54a}.res .g2 .p{color:#d7dde6}.res .g3 .p{color:#e0915a}
 </style>
+<div class="modal hidden" id="rtPop" onclick="if(event.target===this)this.classList.add('hidden')"><div class="ipc" style="padding:16px 14px;gap:10px;max-width:360px"><h2 style="margin:0">TU INSIGNIA</h2><p class="note" style="margin:0">Elige cuál se ve en tu tarjeta de la sala.</p><div id="rtL"></div><button class="b alt" onclick="document.getElementById('rtPop').classList.add('hidden')">CERRAR</button></div></div>
+<style>#rtL{display:flex;flex-direction:column;gap:8px;width:100%;max-height:50vh;overflow:auto}#rtL button{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:8px 14px;border-radius:14px;border:2px solid rgba(255,255,255,.2);background:#171a22;color:#fff;font:800 16px Barlow,sans-serif}#rtL b{color:#39ff88}#rtL button.on{border-color:#39ff88;background:#12301f}</style>
 <div class="screen top hidden" id="rover">
   <h2 id="rTitle">RESULTADOS</h2>
   <p class="sub" id="rSub"></p>
@@ -3953,16 +3955,23 @@ function openLobby(fr){if(SRV&&window.DDRoom){window.DDRoom.create();return;}fr=
  const names=BOTN.slice().sort(()=>Math.random()-.5).filter(n=>n!=='Luna_Star'&&!(fr&&n===fr.name));if(!(fr&&fr.name==='Luna_Star'))names.push('Luna_Star');clearInterval(joinIv);
  joinIv=setInterval(()=>{if(room.players.length>=10){clearInterval(joinIv);return}room.players.push(botPlayer(names.pop()));beep(660,0.05,'triangle');renderSlots();},650);
 }
+// Insignia de la tarjeta en la sala: la que eligió el jugador (solo entre las que de verdad tiene) o la automática
+function slotTag(p){const k=p.me?save.roomTag:p.tg;if(k)try{const f=tagList(p.me?me():p).find(x=>x[0]===k);if(f)return f[1];}catch(e){}
+ return (p.verified&&!p.creator?'<span class="tag infl">🎬 INFLUENCER</span>':'')+(p.creator&&!(p.me&&hid('creator'))?'<span class="tag creator">CREADOR</span>':p.founder&&!(p.me&&hid('founder'))?'<span class="tag gold">FUNDADOR</span>':`<span class="tag rk">${rankOf(p.xp).name}</span>`);}
+function openRoomTag(){const L=tagList(me()),c=L.some(x=>x[0]===save.roomTag)?save.roomTag:'';$('rtL').innerHTML=L.concat([['','<span class="tag">AUTOMÁTICA</span>']]).map(([k,h])=>`<button data-k="${esc(k)}" class="${k===c?'on':''}">${h}${k===c?'<b>✓</b>':''}</button>`).join('');$('rtPop').classList.remove('hidden');
+ for(const b of $('rtL').children)b.onclick=()=>{save.roomTag=b.dataset.k;persist();if(window.DDRoom&&window.DDRoom.setTag)window.DDRoom.setTag(save.roomTag);$('rtPop').classList.add('hidden');beep(700,0.05,'triangle');renderSlots();};}
+// En algunos celulares el primer dibujo del personaje sale vacío: se vuelve a dibujar un momento después
+let slT=[];function slotAgain(){slT.forEach(clearTimeout);slT=[200,1200].map(t=>setTimeout(()=>{if(!room||$('lobby').classList.contains('hidden'))return;for(const c of $('slots').querySelectorAll('canvas')){const p=room.players[+c.dataset.i];if(p&&p.look)avatar(c,p.look);}},t));}
 function renderSlots(){
  const n=room.players.length;$('lCount').textContent=(n>=10?'Sala llena ':'Esperando jugadores… ')+n+'/10';
  $('bStartRoom').disabled=n<2;if(room.online){const host=room.host===room.myUid;const mt=!!room.meta;$('bStartRoom').disabled=!host||(n<2&&!mt);$('bStartRoom').textContent=host?(n<2?(mt?'ENTRENAR SOLO':'ESPERANDO JUGADORES…'):'INICIAR CARRERA'):'ESPERANDO AL ANFITRIÓN';$('lJoin').classList.toggle('hidden',n>1);$('lJoin').style.display=n>1?'none':'flex';$('lDemo').classList.add('hidden');$('bStartRoom').classList.remove('hidden');}
  renderLFr();$('lMode').classList.toggle('hidden',!room.online);for(const b of $('lMode').children){b.classList.toggle('on',(b.dataset.m==='1')===!!room.meta);b.disabled=room.host!==room.myUid;}
  qPaint();
  let h='';for(let i=0;i<10;i++){const p=room.players[i];
-  h+=p?`<div class="slot${p.me?' me':''}"><canvas width="80" height="104" data-i="${i}"></canvas><div><b class="${p.creator?'gname':''}">${p.creator?'':''}${esc(p.name)}${vb(p)}${p.me?' (tú)':''}${p.friend?' 🤝':''}</b>${p.verified&&!p.creator?'<span class="tag infl">🎬 INFLUENCER</span>':''}${p.creator&&!(p.me&&hid('creator'))?'<span class="tag creator">CREADOR</span>':p.founder&&!(p.me&&hid('founder'))?'<span class="tag gold">FUNDADOR</span>':`<span class="tag rk">${rankOf(p.xp).name}</span>`}</div></div>`:'<div class="slot empty">Libre</div>';}
+  h+=p?`<div class="slot${p.me?' me':''}"><canvas width="80" height="104" data-i="${i}"></canvas><div><b class="${p.creator?'gname':''}">${p.creator?'':''}${esc(p.name)}${vb(p)}${p.me?' (tú)':''}${p.friend?' 🤝':''}</b>${slotTag(p)}</div></div>`:'<div class="slot empty">Libre</div>';}
  $('slots').innerHTML=h;const ms=$('slots').querySelector('.slot.me');if(ms)ms.style.background=banBg(0.5);
- for(const c of $('slots').querySelectorAll('canvas'))avatar(c,room.players[+c.dataset.i].look);
- $('slots').querySelectorAll('.slot').forEach((el,i)=>{const p=room.players[i];if(!p||p.me)return;el.style.cursor='pointer';el.onclick=()=>room.online?openPlayerPop(p.pid):openFindUid(fromBot(p).uid,'lobby');});
+ for(const c of $('slots').querySelectorAll('canvas'))avatar(c,room.players[+c.dataset.i].look);slotAgain();
+ $('slots').querySelectorAll('.slot').forEach((el,i)=>{const p=room.players[i];if(!p)return;el.style.cursor='pointer';if(p.me){el.onclick=openRoomTag;return;}el.onclick=()=>room.online?openPlayerPop(p.pid):openFindUid(fromBot(p).uid,'lobby');});
 }
 for(const b of $('lMode').children)b.onclick=()=>window.DDRoom&&window.DDRoom.setMeta(b.dataset.m==='1');
 $('bRoom').onclick=()=>{if(SRV&&window.DDRoom&&window.DDRoom.find)window.DDRoom.find();else openLobby();};
@@ -5585,12 +5594,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=238;
+window.DD_VER=239;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=238" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=239" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
