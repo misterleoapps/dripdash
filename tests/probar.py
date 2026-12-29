@@ -454,6 +454,11 @@ def juego():
             if "function qPaint" in (ROOT / "index.html").read_text(encoding="utf-8"):
                 g.evaluate("()=>{const r=DDR.room;r.q=true;r.left=23;DDR.show('lobby');DDR.renderSlots()}")
                 ok("Clasificatoria: la sala de espera no pide código y muestra la cuenta", "23 s" in g.inner_text("#lQT") and not any(g.is_visible(x) for x in ("#lCode", "#lMode", "#lJoin", "#bStartRoom")), g.inner_text("#lQT"))
+                g.evaluate("()=>{window.tg=[];DDRoom.setTag=k=>tg.push(k);DDG.save.founder=9;DDG.save.tester=true;DDR.renderSlots()}")
+                a = g.inner_text("#slots .slot.me"); g.click("#slots .slot.me"); g.click("#rtL button[data-k=tester]"); time.sleep(.2)
+                ok("Sala: cada quien elige su insignia (Tester Beta)", "TESTER" not in a and "TESTER BETA" in g.inner_text("#slots .slot.me") and g.evaluate("tg") == ["tester"] and g.evaluate("DDG.save.roomTag") == "tester", [a, g.inner_text("#slots .slot.me")])
+                g.evaluate("()=>{const p=DDR.room.players.find(p=>!p.me);p.tester=false;p.founder=0;p.tg='tester';DDR.renderSlots()}")
+                ok("Sala: nadie muestra una insignia que no tiene", "TESTER" not in g.inner_text("#slots .slot:not(.me):not(.empty)"))
                 g.evaluate("()=>{DDR.room.find='lento';DDR.renderSlots()}")
                 ok("Clasificatoria: con internet malo lo dice y sale REINTENTAR", "SIN RESPUESTA" in g.inner_text("#lQT") and "REINTENTAR" in g.inner_text("#bStartRoom") and g.is_visible("#bLeave"))
                 g.evaluate("()=>{DDR.room.find='';DDR.room.q=false;DDR.renderSlots()}")
