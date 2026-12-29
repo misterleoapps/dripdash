@@ -37,6 +37,12 @@ def archivos():
         r = subprocess.run(["node", "--check", "--input-type=module"], input=f.read_text(encoding="utf-8"), text=True, capture_output=True)
         ok(f"{f.name} no tiene errores de escritura", r.returncode == 0, r.stderr[-300:])
 
+    if "async function qEnter" in (ROOT / "dd-firebase.js").read_text(encoding="utf-8"):  # buscar carrera (desde la v237)
+        q = subprocess.run(["node", "tests/clasificatoria.mjs", str(ROOT / "dd-firebase.js")], cwd=REPO, text=True, capture_output=True)
+        for l in q.stdout.splitlines():
+            if l[:1] in "✅❌": ok(l[2:], l[0] == "✅")
+        ok("Clasificatoria: las pruebas terminaron", q.returncode == 0, q.stderr[-300:])
+
     if ROOT != REPO:
         return
     copia = REPO / "android/app/src/main/assets/sin-conexion.html"
@@ -445,6 +451,11 @@ def juego():
                 ok("Sala: salen solo los amigos activos que no están dentro", v == [["Lia", False], ["Max", True]], v)
                 g.click("#lFrL button:not([disabled])"); time.sleep(.3)
                 ok("Sala: se invita al amigo sin salir", g.evaluate("inv") == ["1"] and "ENVIADA" in g.inner_text("#lFrL"), g.inner_text("#lFrL"))
+            if "function qPaint" in (ROOT / "index.html").read_text(encoding="utf-8"):
+                g.evaluate("()=>{const r=DDR.room;r.q=true;r.left=23;DDR.show('lobby');DDR.renderSlots()}")
+                ok("Clasificatoria: la sala de espera no pide código y muestra la cuenta", "23 s" in g.inner_text("#lQT") and not any(g.is_visible(x) for x in ("#lCode", "#lMode", "#lJoin", "#bStartRoom")), g.inner_text("#lQT"))
+                g.evaluate("()=>{DDR.room.q=false;DDR.renderSlots()}")
+                ok("La sala con amigos conserva su código", g.is_visible("#lCode") and g.is_visible("#bStartRoom") and not g.is_visible("#lQ"))
             ok("Meta sin errores", not g.errs, g.errs)
             g.evaluate("()=>{DDR.room.meta=false;DDR.room.seed='x:3';DDR.countdown()}"); g.wait_for_function("DDR.state==='play'")
             ok("La sala normal sigue sin meta", not g.is_visible("#mBox") and g.evaluate("DDR.run.meta") == 0)
