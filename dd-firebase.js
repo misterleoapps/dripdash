@@ -1147,14 +1147,14 @@ function escH(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<
 let srvOffset = 0;
 onValue(dref(rtdb, ".info/serverTimeOffset"), s => { srvOffset = s.val() || 0; setFlag("dd_off", Math.abs(srvOffset) < 5000 ? null : String(Math.round(srvOffset))); });
 const srvNow = () => Date.now() + srvOffset;
-const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {} };
+const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {}, fk: 0, finding: false };
 const CODE_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join("");
 
 function myCard() {
   const G = window.DDG, D = window.DDR, sv = G.save, m = D.me();
   return { pid: String(sv.uid || ""), name: String(sv.name || "Jugador").slice(0, 20), look: m.look || sv.look || null,
-    founder: sv.founder || 0, tester: !!sv.tester, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow() };
+    founder: sv.founder || 0, tester: !!sv.tester, verified: !!sv.influencer, xp: sv.xp || 0, at: srvNow(), ver: window.DD_VER | 0, tg: sv.roomTag || null, bn: String(sv.banner || "neon").slice(0, 24) };
 }
 function introMs(players) {
   let t = 0;
@@ -1177,25 +1177,31 @@ function detach() {
   R.code = null; R.phase = null; R.round = 0; R.last = "";
 }
 function attach(code) {
+  R.fk++; R.finding = false;                            // entrar a una sala cancela cualquier búsqueda
   detach();
   R.code = code;
   const D = window.DDR;
-  D.room = { online: true, code, host: null, myUid: curUid, seed: "", players: [] };
+  D.room = { online: true, code, host: null, myUid: curUid, seed: "", players: [], q: isQ(code), meta: isQ(code), left: -1 };
   document.getElementById("lCode").textContent = code;
   D.show("lobby"); D.renderSlots();
   R.unsub = onValue(dref(rtdb, "rooms/" + code), snap => onRoom(snap.val()));
   R.liveT = setInterval(sendLive, 200);
-  voiceJoin(code);
+  if (isQ(code)) { V.err = ""; V.want = false; } else voiceJoin(code);   // en Clasificatoria la voz la decide qVoz
 }
-const VPROF = {};
-function verProf(fuid) {
-  if (fuid in VPROF) return VPROF[fuid];
-  VPROF[fuid] = null;
+const VPROF = {}, VPRO = {};
+// bn = banner que dice su tarjeta. El que se enseña sale siempre del perfil (ahí las reglas cuidan los exclusivos);
+// si no coinciden es que lo acaba de cambiar: se vuelve a pedir el perfil, máximo 4 veces y cada 15 s
+function verProf(fuid, bn) {
+  const T = VPRO[fuid] = VPRO[fuid] || { n: 0, at: 0 }, v = VPROF[fuid];
+  if (fuid in VPROF && !(v && bn && v.ban !== bn && T.n < 4 && Date.now() - T.at > 15000)) return v;
+  T.n++; T.at = Date.now();
+  if (!v) VPROF[fuid] = null;
   loadProfile(fuid).then(p => {
-    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, mod: !!p.mod, cr: !!p.creator } : { founder: 0, verified: false, mod: false, cr: false };
+    if (!p && v) return;
+    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, mod: !!p.mod, cr: !!p.creator, ban: p.ban || "neon" } : { ban: "", founder: 0, verified: false, mod: false, cr: false };
     if (SQ.data && SQ.data.members && SQ.data.members[fuid]) { try { onSquad(SQ.data); } catch (e) {} }
     const D = window.DDR, rp = D && D.room && D.room.players && D.room.players.find(q => q.fuid === fuid);
-    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; rp.mod = VPROF[fuid].mod; try { D.renderSlots(); } catch (e) {} }
+    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; rp.mod = VPROF[fuid].mod; rp.ban = VPROF[fuid].ban; try { D.renderSlots(); } catch (e) {} }
   });
   return null;
 }
@@ -1208,19 +1214,25 @@ function onRoom(data) {
   // jugadores (en orden de llegada), conservando su estado de carrera
   const old = {}; for (const p of room.players) old[p.fuid] = p;
   const list = Object.entries(data.players).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  // Si dos entran en el mismo instante puede haber 11: el último busca otra carrera
+  if (room.q && data.state === "lobby" && list.findIndex(e => e[0] === curUid) >= 10) { window.DDRoom.find(R.code); return; }
   room.players = list.slice(0, 10).map(([fuid, x]) => {
     const o = old[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
     // Corona, ✔ y Fundador NO se creen de la tarjeta de la sala: se toman del perfil verificado por el servidor
-    const vp = fuid === curUid ? null : verProf(fuid);
+    const vp = fuid === curUid ? null : verProf(fuid, String(x.bn || ""));
     const lk = JSON.stringify(x.look || {});             // misma ropa → mismo objeto: así no se vuelve a dibujar en 3D con cada dato en vivo
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
       tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
-      xp: x.xp | 0, me: fuid === curUid });
+      ban: vp ? vp.ban : "", tg: String(x.tg || "").slice(0, 24), left: false, at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
+  // En la carrera con meta, el que ya terminó y se sale conserva su lugar en los resultados
+  if (R.phase === "race" && (room.q || room.meta)) for (const f in old) if (!data.players[f] && old[f].dead && !old[f].me) { old[f].left = true; room.players.push(old[f]); }
   room.host = data.host;
+  // La carrera con meta se marca al inicio de la semilla de la pista: así no hacen falta reglas nuevas
+  room.meta = !!room.q || String(data.seed || "").startsWith("m2-");
   room.muted = data.muted || {};
   if (room.muted[curUid] && V.mic) { micSet(false); window.DDG.showBanner("🔇 EL ANFITRIÓN TE SILENCIÓ"); }
   renderVoice();
@@ -1239,7 +1251,7 @@ function onRoom(data) {
   if (data.state === "race" && round > R.round && data.startAt) {
     R.round = round; R.phase = "race";
     room.seed = String(data.seed || "") + ":" + round; room.round = round;
-    for (const p of room.players) { p.dist = 0; p.dead = false; p.td = null; p.buf = []; }
+    for (const p of room.players) { p.dist = 0; p.dead = false; p.fin = 0; p.td = null; p.buf = []; }
     D.startIntro();
     const wait = data.startAt - srvNow() - 2400;
     setTimeout(() => { if (D.room && D.room.online && R.round === round) D.countdown(); }, Math.max(0, wait));
@@ -1256,9 +1268,79 @@ function sendLive() {
   const D = window.DDR, room = D.room;
   if (!room || !room.online || !R.code || D.state !== "play") return;
   const r = D.run, v = { d: Math.round(r.dist * 10) / 10, l: r.lane, y: Math.round(r.y * 10) / 10, s: r.slide > 0 && r.y === 0 ? 1 : 0, b: r.board > 0 ? 1 : 0, dead: false, r: R.round };
+  if (r.meta) v.m = Math.round(r.mul * 10) / 10;
   const k = JSON.stringify(v); if (k === lastLive) return; lastLive = k;
   dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), v).catch(() => {});
 }
+// ---------- 🏆 Clasificatoria: salas públicas con códigos fijos ----------
+// Son rooms/RK001 a RK030, así cualquiera las encuentra sin reglas nuevas. Los códigos de amigos nunca llevan 0, no se cruzan.
+// Mínimo 2 para correr mientras hay pocos jugadores: subir QMIN cuando crezca.
+const QN = 30, QMIN = 2, QWAIT = 30000, QLAST = 8000, QSKIP = {};
+const qCode = i => "RK" + String(i).padStart(3, "0"), isQ = c => /^RK0\d\d$/.test(String(c));
+// Hora de salida: 30 s desde que hay rival (8 s de margen para el último que entró) o 3 s si se llena. Todos calculan la misma
+function qStartAt(ps) {
+  if (ps.length < QMIN) return 0;
+  const a = ps.map(p => Math.min(p.at || 0, srvNow())).sort((x, y) => x - y), last = a[a.length - 1];
+  return ps.length >= 10 ? last + 3000 : Math.max(a[QMIN - 1] + QWAIT, last + QLAST);
+}
+// d = sala con gente esperando · viejo = quedó una sala vacía de alguien que se desconectó · si no, se crea
+async function qEnter(code, d, viejo) {
+  const me = curUid, base = "rooms/" + code;
+  if (!d && !viejo) {
+    try {
+      await dset(dref(rtdb, base), { host: me, state: "lobby", round: 0, seed: "m2-", created: srvNow(), players: { [me]: myCard() } });
+      onDisconnect(dref(rtdb, base + "/players/" + me)).remove(); onDisconnect(dref(rtdb, base + "/live/" + me)).remove();
+      return true;
+    } catch (e) {}                                     // otro la abrió en ese instante: se entra con él
+  }
+  const read = async () => (await dget(dref(rtdb, base))).val() || {};
+  try {
+    await joinRef(code);
+    let x = await read();
+    if (viejo) {
+      let mine = x.host === me;
+      if (!mine) { try { await dset(dref(rtdb, base + "/host"), me); mine = true; } catch (e) {} }
+      if (mine) await dupdate(dref(rtdb, base), { state: "lobby", seed: "m2-", live: null }); else await new Promise(r => setTimeout(r, 600));
+      x = await read();
+    }
+    const ps = Object.entries(x.players || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)), i = ps.findIndex(e => e[0] === me);
+    if (x.host && i >= 0 && i < 10 && (x.state === "lobby" || (x.startAt || 0) - srvNow() > 3500)) return true;
+  } catch (e) { console.warn("[DripDash] entrar a " + code + ":", e.code || e); }
+  try { await dremove(dref(rtdb, base + "/players/" + me)); } catch (e) {}
+  return false;
+}
+// Con internet malo Firebase espera sin fin y sin avisar: aquí todo tiene un límite
+const QLIM = { con: 6000, op: 8000 }, CX = { on: false };
+onValue(dref(rtdb, ".info/connected"), s => { CX.on = s.val() === true; });
+const lim = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("sin respuesta")), ms); })]).finally(() => clearTimeout(t)); };
+async function conectado(live) {
+  for (const t = Date.now(); !CX.on; await new Promise(z => setTimeout(z, 100))) { if (!live()) return; if (Date.now() - t > QLIM.con) throw new Error("sin conexión"); }
+}
+// 🎤 Voz en la Clasificatoria: hay desconocidos (y niños), así que solo oyes a tus amigos y a quien tú elijas.
+// Se conecta solo si hay un amigo en la carrera o si tocas el micrófono: así no se gastan minutos de voz de más
+const amigo = p => { const f = window.DDG && window.DDG.save.fr; return !!(f && f.list || []).map(String).includes(String(p.pid || "-")); };
+const oye = p => !!p && !V.mutedLocal.has(String(p.au)) && (!isQ(R.code) || amigo(p) || V.heard.has(p.fuid));
+async function qVoz() {
+  const room = window.DDR && window.DDR.room;
+  if (!room || !R.code || !isQ(R.code) || V.joining || V.err || V.chan === R.code) return;
+  if (V.want || room.players.some(p => !p.me && !p.left && amigo(p))) await voiceJoin(R.code);
+}
+setInterval(qVoz, 1500);
+let qHid = 0;
+function qTick() {
+  const D = window.DDR, room = D && D.room;
+  if (!room || !room.q || !R.code || R.phase !== "lobby" || R.finding) { qHid = 0; return; }
+  // si te sales de la app mientras esperas, dejas tu lugar para no frenar a los demás
+  if (!document.hidden) qHid = 0; else if (!qHid) qHid = Date.now();
+  else if (Date.now() - qHid > 20000) { qHid = 0; window.DDRoom.leave(); window.DDG.showBanner("👋 SALISTE DE LA ESPERA"); return; }
+  const at = qStartAt(room.players), late = srvNow() - at;
+  room.left = at ? Math.max(0, Math.ceil(-late / 1000)) : -1;
+  if (D.qPaint) D.qPaint();
+  if (!at || late < 0) return;
+  if (room.host === curUid) { if (!R.qs) { R.qs = true; window.DDRoom.start().finally(() => setTimeout(() => { R.qs = false; }, 3000)); } }
+  else if (late > 9000) window.DDRoom.find(R.code);     // el que debía dar la salida no responde: se busca otra
+}
+setInterval(qTick, 500);
 window.DDRoom = {
   async create() {
     const G = window.DDG; if (!curUid) return;
@@ -1292,9 +1374,11 @@ window.DDRoom = {
   },
   async leave(silent) {
     const D = window.DDR, code = R.code, room = D.room;
+    R.fk++; R.finding = false; detach();                // primero la pantalla: con internet malo SALIR también debe responder
+    if (!silent) D.toMenu();
     if (code) {
       try {
-        const others = (room && room.players || []).filter(p => !p.me);
+        const others = (room && room.players || []).filter(p => !p.me && !p.left);
         if (!others.length && room.host === curUid) await dremove(dref(rtdb, "rooms/" + code));
         else {
           if (room.host === curUid) await dset(dref(rtdb, "rooms/" + code + "/host"), others[0].fuid);
@@ -1303,17 +1387,63 @@ window.DDRoom = {
         }
       } catch (e) {}
     }
-    detach();
-    if (!silent) D.toMenu();
     setTimeout(sqVoiceSync, 900);
+  },
+  // 🏆 Clasificatoria: entra a la carrera que esté esperando jugadores o abre una nueva.
+  // La pantalla sale de inmediato; ningún paso espera para siempre y se puede salir o reintentar con internet malo
+  async find(skip) {
+    const G = window.DDG, D = window.DDR;
+    if (!curUid) { G.showBanner("⚠️ INICIA SESIÓN PRIMERO"); return; }
+    if (R.finding) { D.show("lobby"); D.renderSlots(); return; }
+    if (skip) QSKIP[skip] = Date.now() + 60000;
+    const out = R.code ? this.leave(true) : null, tk = ++R.fk, live = () => R.fk === tk; R.finding = true;
+    const room = D.room = { online: true, code: "", host: null, myUid: curUid, seed: "", players: [Object.assign(D.me(), { fuid: curUid, me: true })], q: true, meta: true, left: -1, find: "busca" };
+    const say = t => { if (live() && D.room === room) { room.find = t; if (D.qPaint) D.qPaint(); } };
+    D.show("lobby"); D.renderSlots();
+    try {
+      if (out) await lim(out, QLIM.op).catch(() => {});
+      for (let v = 0, malo = 0; v < 4 && live(); v++) {
+        try {
+          if (!CX.on) { say("conecta"); await conectado(live); }
+          if (!live()) return; say("busca");
+          for (let i = 1; i <= QN; i += 6) {
+            const cs = []; for (let k = i; k < i + 6 && k <= QN; k++) { const c = qCode(k); if (!(QSKIP[c] > Date.now())) cs.push(c); }
+            const L = (await lim(Promise.all(cs.map(async c => [c, (await dget(dref(rtdb, "rooms/" + c))).val()])), QLIM.op)).map(([c, d]) => [c, d, d && d.players ? Object.keys(d.players).length : 0]);
+            const wait = L.filter(([, d, n]) => n > 0 && n < 10 && d.state === "lobby").sort((a, b) => b[2] - a[2]), free = L.filter(x => !x[2]);
+            for (const [c, d, n] of wait.concat(free)) {
+              if (!live()) return;
+              const e = qEnter(c, n ? d : null, !!d && !n), saca = () => e.then(ok => { if (ok && R.code !== c) return dremove(dref(rtdb, "rooms/" + c + "/players/" + curUid)); }).catch(() => {});
+              let ok; try { ok = await lim(e, QLIM.op + 4000); } catch (x) { saca(); throw x; }   // si la entrada llega tarde, no se queda un fantasma en la sala
+              if (!live()) { saca(); return; }
+              if (ok) { R.finding = false; attach(c); G.beep(988, 0.1, "triangle"); return; }
+            }
+          }
+        } catch (e) {
+          if (!live()) return; malo++;
+          console.warn("[DripDash] clasificatoria:", e.code || e.message || e);
+          if (malo >= 2) { if (window.DDLogErr) window.DDLogErr("Clasificatoria: " + (e.code || e.message || "error")); say(/^sin/.test(e.message || "") ? "lento" : "error"); return; }
+          say("conecta"); try { goOffline(rtdb); goOnline(rtdb); } catch (x) {} await new Promise(z => setTimeout(z, 300));
+        }
+      }
+      say("lleno");
+    } finally { if (live()) R.finding = false; }
+  },
+  // La insignia que elegiste para tu tarjeta de la sala
+  setTag(k) { if (R.code && curUid) dupdate(dref(rtdb, "rooms/" + R.code + "/players/" + curUid), { tg: k || null }).catch(() => {}); },
+  async setMeta(on) {
+    const room = window.DDR.room;
+    if (!R.code || !room || room.host !== curUid || R.phase === "race") return;
+    try { await dset(dref(rtdb, "rooms/" + R.code + "/seed"), on ? "m2-" : ""); } catch (e) { window.DDG.showBanner("⚠️ NO SE PUDO CAMBIAR"); }
   },
   async start() {
     const D = window.DDR, room = D.room, G = window.DDG;
     if (!R.code || room.host !== curUid) return;
-    if (room.players.length < 2) { G.showBanner("NECESITAS AL MENOS 2 JUGADORES"); return; }
+    const old = room.meta && !room.q && room.players.find(p => !p.me && p.ver < 235);
+    if (old) { G.showBanner("⚠️ " + old.name + " TIENE QUE ACTUALIZAR EL JUEGO"); return; }
+    if (room.players.length < 2 && !room.meta) { G.showBanner("NECESITAS AL MENOS 2 JUGADORES"); return; }
     const round = (R.round | 0) + 1;
     try {
-      await dupdate(dref(rtdb, "rooms/" + R.code), { state: "race", round, seed: Math.random().toString(36).slice(2, 10), startAt: srvNow() + introMs(room.players) + 3200, live: null });
+      await dupdate(dref(rtdb, "rooms/" + R.code), { state: "race", round, seed: (room.meta ? "m2-" : "") + Math.random().toString(36).slice(2, 10), startAt: srvNow() + introMs(room.players) + 3200, live: null });
     } catch (e) { console.warn("[DripDash] iniciar:", e.code || e); G.showBanner("⚠️ NO SE PUDO INICIAR"); }
   },
   async rematch() {
@@ -1322,21 +1452,21 @@ window.DDRoom = {
     if (room.players.some(p => !p.dead)) { G.showBanner("ESPERA A QUE TERMINEN TODOS"); return; }
     try { await dupdate(dref(rtdb, "rooms/" + R.code), { state: "lobby", live: null }); } catch (e) {}
   },
-  myDeath(dist) {
+  myDeath(dist, fin) {
     if (!R.code) return;
     lastLive = "";
-    dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), { d: Math.round(dist * 10) / 10, l: 0, y: 0, dead: true, r: R.round }).catch(() => {});
+    dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), { d: Math.round(dist * 10) / 10, l: 0, y: 0, dead: true, r: R.round, f: fin || 0 }).catch(() => {});
   },
   async invite(pid) {
     const G = window.DDG;
     const t = window.DDP[pid] || await window.DDFindPid(pid);
-    if (!t) { G.showBanner("❌ NO SE ENCONTRÓ"); return; }
+    if (!t) { G.showBanner("❌ NO SE ENCONTRÓ"); return false; }
     if (!R.code) await this.create();
-    if (!R.code) return;
+    if (!R.code) return false;
     try {
       await dset(dref(rtdb, "invites/" + t.fuid + "/" + curUid), { code: R.code, name: String(G.save.name || "Jugador"), at: srvNow() });
       G.showBanner("📨 INVITASTE A " + String(t.name).toUpperCase());
-    } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); }
+    } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); return false; }
   }
 };
 // ---------- Chat de voz en la sala (Agora) ----------
@@ -1351,7 +1481,7 @@ async function agoraToken(code) {
   return r.json();
 }
 const AGORA_SDK = "https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.10/AgoraRTC_N-production.js";
-const V = { client: null, mic: null, chan: null, au: null, joining: false, mutedLocal: new Set(), speaking: new Set(), users: {}, sdk: null, err: "" };
+const V = { client: null, mic: null, chan: null, au: null, joining: false, mutedLocal: new Set(), heard: new Set(), want: false, speaking: new Set(), users: {}, sdk: null, err: "" };
 function loadAgora() {
   if (window.AgoraRTC) return Promise.resolve(window.AgoraRTC);
   if (V.sdk) return V.sdk;
@@ -1370,7 +1500,7 @@ function vPlayers() {
   return [];
 }
 function playerByAu(au) { return vPlayers().find(p => String(p.au) === String(au)) || null; }
-function hostMuted(fuid) { const r = window.DDR.room; return !!(r && r.muted && r.muted[fuid]); }
+function hostMuted(fuid) { const r = window.DDR.room; return !!(r && !r.q && r.muted && r.muted[fuid]); }
 async function voiceJoin(code) {
   if (V.joining || V.chan === code) return;
   V.joining = true;
@@ -1384,7 +1514,7 @@ async function voiceJoin(code) {
       if (type !== "audio") return;
       try { await c.subscribe(user, "audio"); } catch (e) { return; }
       V.users[user.uid] = user;
-      if (!V.mutedLocal.has(String(user.uid))) user.audioTrack && user.audioTrack.play();
+      vApply();
       renderVoice();
     });
     c.on("user-unpublished", user => { delete V.users[user.uid]; V.speaking.delete(String(user.uid)); renderVoice(); });
@@ -1399,6 +1529,7 @@ async function voiceJoin(code) {
     c.on("token-privilege-will-expire", async () => { try { const n = await agoraToken(code); await c.renewToken(n.token); } catch (e) {} });
     const au = await c.join(tk.appId, "dd_" + code, tk.token, null);
     V.au = au; V.chan = code;
+    if (R.code !== code && SQ.id !== code) { V.joining = false; await voiceLeave(); return; }   // se salió mientras conectaba
     if (R.code === code) dset(dref(rtdb, "rooms/" + code + "/players/" + curUid + "/au"), String(au)).catch(() => {});
     if (SQ.id === code) dset(dref(rtdb, "squads/" + code + "/members/" + curUid + "/au"), String(au)).catch(() => {});
   } catch (e) {
@@ -1434,12 +1565,19 @@ async function voiceLeave() {
   V.client = null; V.chan = null; V.au = null; V.users = {}; V.speaking = new Set();
   renderVoice();
 }
+// Pone a sonar solo a quien se debe oír
+function vApply() {
+  for (const u of Object.values(V.users)) {
+    const on = isQ(R.code) ? oye(playerByAu(u.uid)) : !V.mutedLocal.has(String(u.uid));
+    if (u.audioTrack && u.dd !== on) { u.dd = on; if (on) u.audioTrack.play(); else u.audioTrack.stop(); }
+  }
+}
 function muteLocal(fuid) {
-  const p = vPlayers().find(x => x.fuid === fuid); if (!p || !p.au) return;
-  const k = String(p.au), u = V.users[k];
-  if (V.mutedLocal.has(k)) { V.mutedLocal.delete(k); if (u && u.audioTrack) u.audioTrack.play(); }
-  else { V.mutedLocal.add(k); if (u && u.audioTrack) u.audioTrack.stop(); }
-  renderVoice();
+  const q = isQ(R.code), p = vPlayers().find(x => x.fuid === fuid); if (!p || (!p.au && !q)) return;
+  const k = String(p.au);
+  if (oye(p)) { if (p.au) V.mutedLocal.add(k); V.heard.delete(fuid); }
+  else { V.mutedLocal.delete(k); if (q) { V.heard.add(fuid); V.want = true; qVoz(); } }
+  vApply(); renderVoice();
 }
 function muteForAll(fuid) {
   const r = window.DDR.room; if (!R.code || !r || r.host !== curUid) return;
@@ -1468,20 +1606,19 @@ vcss.textContent = `
 #ddVoice.menu .vb{width:34px;height:34px;font-size:15px;line-height:34px}
 #ddVoice.menu #ddVMic.off::after{left:7px;right:7px}
 #ddVoice.top{top:calc(104px + env(safe-area-inset-top));bottom:auto;left:auto;right:8px;align-items:flex-end;flex-direction:column-reverse}
-#ddVoice.top #ddVRow{flex-direction:column;gap:8px}`;
+#ddVoice.top #ddVRow,#ddVoice.q #ddVRow{flex-direction:column;gap:8px}`;
 document.head.appendChild(vcss);
 const vbox = document.createElement("div");
 vbox.id = "ddVoice"; vbox.className = "hide";
 vbox.innerHTML = `<div id="ddVPanel" class="hide"></div><div id="ddVSpk" class="hide"></div>
   <div id="ddVRow"><button id="ddVMic" class="vb off" aria-label="Micrófono">🎤</button><button id="ddVList" class="vb" aria-label="Jugadores y voz">👥</button><button id="ddVAuto" class="vb hide" aria-label="Activar audio">🔊</button></div>`;
 document.body.appendChild(vbox);
-vbox.querySelector("#ddVMic").onclick = () => { if (V.err) { window.DDG.showBanner("🎤 " + V.err.toUpperCase()); return; } micSet(!V.mic).then(() => window.DDG.showBanner(V.mic ? "🎤 MICRÓFONO ENCENDIDO" : "🎤 MICRÓFONO APAGADO")); };
+vbox.querySelector("#ddVMic").onclick = () => { if (V.err) { window.DDG.showBanner("🎤 " + V.err.toUpperCase()); return; } const con = isQ(R.code) && !V.chan; if (con) { V.want = true; window.DDG.showBanner("🎤 CONECTANDO LA VOZ…"); } (con ? qVoz() : Promise.resolve()).then(() => micSet(!V.mic)).then(() => window.DDG.showBanner(V.mic ? "🎤 MICRÓFONO ENCENDIDO" : "🎤 MICRÓFONO APAGADO")); };
 vbox.querySelector("#ddVList").onclick = () => { vbox.querySelector("#ddVPanel").classList.toggle("hide"); renderVoice(); };
-vbox.querySelector("#ddVAuto").onclick = () => { for (const u of Object.values(V.users)) if (u.audioTrack && !V.mutedLocal.has(String(u.uid))) u.audioTrack.play(); vbox.querySelector("#ddVAuto").classList.add("hide"); };
+vbox.querySelector("#ddVAuto").onclick = () => { for (const u of Object.values(V.users)) u.dd = undefined; vApply(); vbox.querySelector("#ddVAuto").classList.add("hide"); };
 let lastSpk = "";
 function placeVoice() {
-  // En la carrera: abajo a la izquierda (libre). En la sala y resultados: arriba a la derecha,
-  // para no tapar los botones "Iniciar carrera", "Salir" y "Revancha".
+  // Siempre abajo a la izquierda. En la sala y resultados van en columna, para caber junto a "Iniciar carrera", "Salir" y "Revancha".
   const st = window.DDR ? window.DDR.state : "";
   const inMenu = !R.code && !!SQ.id;
   vbox.classList.toggle("menu", inMenu);
@@ -1489,11 +1626,12 @@ function placeVoice() {
     const shop = document.getElementById("bShop"), rc = shop && shop.getBoundingClientRect();
     if (rc && rc.height) { vbox.style.top = Math.max(8, rc.top - 42) + "px"; vbox.style.right = Math.max(4, innerWidth - rc.right) + "px"; }
   } else { vbox.style.top = ""; vbox.style.right = ""; }
-  vbox.classList.toggle("top", !inMenu && !(st === "play" || st === "count" || st === "spec"));
+  vbox.classList.toggle("q", !inMenu && !(st === "play" || st === "count" || st === "spec"));
 }
 setInterval(placeVoice, 400);
 function renderVoice(onlySpk) {
   const r0 = window.DDR && window.DDR.room, inRoom = !!(r0 && r0.online && R.code);
+  if (inRoom && r0.q) vApply();   // el nombre de alguien puede llegar después que su voz
   const inSq = !inRoom && !!SQ.id && V.chan === SQ.id;
   const menuOk = !inSq || (window.DDR && window.DDR.state === "menu" && !document.getElementById("menu").classList.contains("hidden"));
   vbox.classList.toggle("hide", !(inRoom || (inSq && menuOk)));
@@ -1505,15 +1643,15 @@ function renderVoice(onlySpk) {
   mic.classList.toggle("off", !V.mic);
   mic.classList.toggle("err", !!V.err);
   mic.setAttribute("aria-label", V.err ? "Sin voz" : V.mic ? "Micrófono encendido" : "Micrófono apagado");
-  const talk = (r.players || []).filter(p => p.au && V.speaking.has(String(p.au)) && !V.mutedLocal.has(String(p.au)));
+  const talk = (r.players || []).filter(p => p.au && V.speaking.has(String(p.au)) && oye(p));
   const st = talk.map(p => p.name).join(", ");
   if (st !== lastSpk) { lastSpk = st; const sp = vbox.querySelector("#ddVSpk"); sp.textContent = "🔊 " + st; sp.classList.toggle("hide", !st); }
   const panel = vbox.querySelector("#ddVPanel");
   if (onlySpk && panel.classList.contains("hide")) return;
-  const host = r.host === curUid;
-  panel.innerHTML = (V.err ? `<small style="color:#ff6b81">${V.err}</small>` : `<small style="color:#9aa0ad">Toca 🔇 para dejar de escuchar a alguien${host ? ". Como anfitrión puedes silenciarlo para todos." : "."}</small>`) +
+  const q = inRoom && !!r0.q, host = r.host === curUid && !q;
+  panel.innerHTML = (V.err ? `<small style="color:#ff6b81">${V.err}</small>` : q ? `<small style="color:#9aa0ad">Oyes solo a tus amigos. Toca 🔈 Escuchar para oír a alguien más.</small>` : `<small style="color:#9aa0ad">Toca 🔇 para dejar de escuchar a alguien${host ? ". Como anfitrión puedes silenciarlo para todos." : "."}</small>`) +
     (r.players || []).map(p => {
-      const k = String(p.au || ""), talking = p.au && V.speaking.has(k), lm = V.mutedLocal.has(k), hm = hostMuted(p.fuid);
+      const k = String(p.au || ""), talking = p.au && V.speaking.has(k) && (!q || oye(p)), lm = q ? !oye(p) : V.mutedLocal.has(k), hm = hostMuted(p.fuid);
       const nm = String(p.name).replace(/[&<>"']/g, "");
       return `<div class="r${talking ? " talk" : ""}"><span>${talking ? "🔊 " : ""}${nm}${p.me ? " (tú)" : ""}${hm ? " · 🔇 silenciado" : ""}</span>` +
         (p.me ? "" : `<button data-lm="${p.fuid}">${lm ? "🔈 Escuchar" : "🔇"}</button>`) +
@@ -1550,7 +1688,7 @@ function listenInvites() {
       }
       if (R.code === v.code) continue;
       try { window.DDG.beep(1046, 0.15, "triangle"); } catch (e) {}
-      window.DDR.ask(`<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
+      window.DDR.ask(isQ(v.code) ? `<b>🏆 ${nm} te invita a su carrera clasificatoria</b><p>2,000 m · gana el que llegue primero. ¡Entra antes de que empiece!</p>` : `<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
     }
   }, err => { sqLog("no puedo recibir invitaciones", err); try { window.DDG.showBanner("⚠️ NO SE PUEDEN RECIBIR INVITACIONES (" + (err.code || "error") + ")"); } catch (e) {} setTimeout(listenInvites, 5000); });
 }
@@ -1646,7 +1784,7 @@ onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.gen++;
 const PRW = { subs: {}, sorted: false, t: 0, bad: {}, syncs: 0, syncAt: 0, prof: {}, n: 0 };
 function prWatch() {
   const vis = id => { const el = document.getElementById(id); return !!el && !el.classList.contains("hidden") && el.style.display !== "none"; };
-  const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop"));
+  const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop") || vis("lobby"));
   const want = new Set(open && sv && sv.fr ? sv.fr.list.map(String) : []);
   for (const pid of Object.keys(PRW.subs)) if (!want.has(pid)) { try { PRW.subs[pid](); } catch (e) {} delete PRW.subs[pid]; delete window.DDPR[pid]; }   // no enseñar un estado viejo al volver a abrir
   if (!open) { PRW.sorted = false; return; }
