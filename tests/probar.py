@@ -359,14 +359,14 @@ def juego():
                 DIB = "const c=document.createElement('canvas');c.width=160;c.height=220;const x=c.getContext('2d'),R=DDX.init3D(),o=[];for(const p of " + POSES + "){x.clearRect(0,0,160,220);DDX.drawFront(x,80,210,100,L,0,p);const d=x.getImageData(0,0,160,220).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>200)n++;o.push(n)}return [!!R,Math.min(...o),R&&R.r.info.render.triangles]"
                 for sexo in ("m", "f"):
                     r = g.evaluate("sx=>{const S=DDX.SUITS.find(s=>s.id==='tester'),L=Object.assign(DDX.myLook(),DDX.suitLook(S),{g:sx});" + DIB + "}", sexo)
-                    ok(f"Traje Beta Tester 09 ({sexo}) se dibuja en todas las poses", r[0] and r[1] > 1300 and r[2] < 80000, r)
+                    ok(f"Traje Beta Tester ({sexo}) se dibuja en todas las poses", r[0] and r[1] > 1300 and r[2] < 80000, r)
                     for col in "nrby":
                         r = g.evaluate("([sx,p])=>{const L=Object.assign(DDX.myLook(),{shirt:'s_blanca',shoes:'z_blancos',hat:'h_none',mask:'m_none',g:sx,pants:p});" + DIB + "}", [sexo, "p_luna" + col])
                         ok(f"Pantalón lunar {col} ({sexo}) se dibuja en todas las poses", r[0] and r[1] > 1000 and r[2] < 80000, r)
                 g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
                 r = g.evaluate("()=>[...document.querySelectorAll('#shPrem .sitem')].slice(0,4).map(d=>[d.querySelector('canvas').dataset.th,d.querySelector('button').textContent.trim()])")
                 ok("Los 4 pantalones lunares salen primero en la tienda a 600 gemas", [x[0] for x in r] == ["p_lunan", "p_lunar", "p_lunab", "p_lunay"] and all("600" in x[1] or "TIENES" in x[1] for x in r), r)
-                ok("El traje Beta Tester es regalo: no se vende en la tienda", "Beta Tester 09" not in g.evaluate("document.getElementById('shConj').textContent"))
+                ok("El traje Beta Tester es de evento: no se vende en la tienda", "Beta Tester" not in g.evaluate("document.getElementById('shConj').textContent"))
                 if "const LUNSU" in (ROOT / "index.html").read_text(encoding="utf-8"):  # se ponen sobre el Shadow Wrap (desde la v232)
                     for su, sexo in (("mwrap", "m"), ("fwrap", "f")):
                         r = g.evaluate("([su,sx])=>{const L=Object.assign(DDX.myLook(),DDX.suitLook(DDX.SUITS.find(s=>s.id===su)),{g:sx,pants:'p_lunar'});" + DIB + "}", [su, sexo])
@@ -534,6 +534,23 @@ def juego():
             ok("El traje ganado se conserva al cerrar el juego", a == [1, 4, 4] == g.evaluate("[DDG.save.mev.artico.ok,DDG.save.mev.artico.cl.length,DDG.save.owned.filter(i=>/_artico$/.test(i)).length]"), a)
             ok("Evento de misiones sin errores", not g.errs, g.errs)
             c.close()
+
+            if "k:'dia'" in (ROOT / "index.html").read_text(encoding="utf-8"):  # evento Beta Tester: 8,000 m al día por 5 días (desde la v233)
+                c, g = abrir(partida()); g.evaluate("window.D0=Date"); est = []
+                V = "[1,2,3,4,5].map((n,i)=>{const b=document.querySelectorAll('#mevMis .mis')[i];return b.querySelector('small').textContent.split('/')[0].replace(/\\D/g,'')|0})"
+                for dia, n in (("2026,11,29,12", 4), ("2026,11,30,12", 3), ("2026,11,31,12", 4), ("2027,0,1,12", 4), ("2027,0,2,12", 5), ("2027,0,3,12", 4)):
+                    g.evaluate("window.Date=D0"); g.evaluate(FECHA % dia); g.evaluate(corre, n)
+                    if dia > "2026,11,29,12":
+                        g.evaluate("()=>{DDR.show('menu');[...document.querySelectorAll('#mevRow button')].find(b=>/BETA TESTER/.test(b.textContent)).click()}"); est.append(g.evaluate(V))
+                    if dia == "2026,11,31,12":
+                        vis3 = g.evaluate("()=>{DDR.show('menu');return [...document.querySelectorAll('#mevRow button:not(.hidden)')].length}")
+                ok("Evento Beta Tester: los metros se cuentan por día y lo de antes no vale", est == [[7800, 0, 0, 0, 0], [8000, 0, 0, 0, 0], [8000, 8000, 0, 0, 0], [8000, 8000, 8000, 0, 0], [8000, 8000, 8000, 8000, 0]], est)
+                ok("Los 3 eventos a la vez salen en el menú", vis3 == 3, vis3)
+                ok("Con 4 días no se gana el traje Beta Tester", not g.is_enabled("#mevGo") and "s_tester" not in g.evaluate("DDG.save.owned"))
+                g.evaluate("()=>{const d=DDG.save.mev.tester.dd;d['2026-12-30']=8100;DDR.show('menu');[...document.querySelectorAll('#mevRow button')].find(b=>/BETA TESTER/.test(b.textContent)).click();for(let i=0;i<5;i++)document.querySelector('#mevMis button[data-mv]:not([disabled])').click();document.getElementById('mevGo').click();document.getElementById('mevGo').click()}")
+                r = g.evaluate("[DDG.save.owned.filter(i=>/^[spzm]_tester$/.test(i)).length,DDG.save.look.shirt+DDG.save.look.mask,DDG.save.mev.tester.ok]")
+                ok("Con 5 días de 8,000 m se gana y se pone el traje Beta Tester", r == [4, "s_testerm_tester", 1] and not g.errs, [r, g.errs])
+                c.close()
 
             if "id:'sombra'" in (ROOT / "index.html").read_text(encoding="utf-8"):  # evento Shadow Wrap: solo cuentan las carreras con amigos (desde la v224)
                 c, g = abrir(partida()); g.evaluate("window.D0=Date"); g.evaluate(FECHA % "2027,0,3,12"); g.evaluate(corre, 2)
