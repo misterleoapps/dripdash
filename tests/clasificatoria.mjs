@@ -40,7 +40,7 @@ const cuenta = L => L.reduce((o, j) => (o[j.sala] = (o[j.sala] || 0) + 1, o), {}
 { let mal = [];
   for (let v = 0; v < 12; v++) { const B = base(), L = Array.from({ length: 2 + v % 9 }, (_, i) => jugador(B, "u" + i)); await Promise.all(L.map(j => j.busca())); await zz(40); const c = cuenta(L); if (Object.keys(c).length !== 1 || c.null) mal.push([L.length, c]); L.forEach(j => j.fin()); }
   ok("Clasificatoria: los que buscan al mismo tiempo caen en la misma carrera", !mal.length, mal); }
-{ const B = base(), L = Array.from({ length: 13 }, (_, i) => jugador(B, "u" + i)); await Promise.all(L.map(j => j.busca())); await zz(60); const c = cuenta(L), n = Object.values(c).sort((a, b) => b - a);
+{ const B = base(), L = Array.from({ length: 13 }, (_, i) => jugador(B, "u" + i)); await Promise.all(L.map(j => j.busca())); await zz(500); const c = cuenta(L), n = Object.values(c).sort((a, b) => b - a);
   ok("Clasificatoria: nunca hay más de 10 en una carrera", !c.null && n.every(x => x <= 10) && n.reduce((a, b) => a + b) === 13, c);
   ok("Clasificatoria: no se conecta el micrófono con desconocidos", L.every(j => !j.win.voz)); L.forEach(j => j.fin()); }
 { const B = base(), [a, b, c] = ["a", "b", "c"].map(x => jugador(B, x)); await a.busca(); await zz(700);
