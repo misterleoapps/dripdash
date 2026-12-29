@@ -1147,7 +1147,7 @@ function escH(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<
 let srvOffset = 0;
 onValue(dref(rtdb, ".info/serverTimeOffset"), s => { srvOffset = s.val() || 0; setFlag("dd_off", Math.abs(srvOffset) < 5000 ? null : String(Math.round(srvOffset))); });
 const srvNow = () => Date.now() + srvOffset;
-const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {} };
+const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {}, fk: 0, finding: false };
 const CODE_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join("");
 
@@ -1177,6 +1177,7 @@ function detach() {
   R.code = null; R.phase = null; R.round = 0; R.last = "";
 }
 function attach(code) {
+  R.fk++; R.finding = false;                            // entrar a una sala cancela cualquier búsqueda
   detach();
   R.code = code;
   const D = window.DDR;
@@ -1216,12 +1217,12 @@ function onRoom(data) {
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
       tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
-      at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
+      left: false, at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
   // En la carrera con meta, el que ya terminó y se sale conserva su lugar en los resultados
-  if (R.phase === "race" && (room.q || room.meta)) for (const f in old) if (!data.players[f] && old[f].dead && !old[f].me) room.players.push(old[f]);
+  if (R.phase === "race" && (room.q || room.meta)) for (const f in old) if (!data.players[f] && old[f].dead && !old[f].me) { old[f].left = true; room.players.push(old[f]); }
   room.host = data.host;
   // La carrera con meta se marca al inicio de la semilla de la pista: así no hacen falta reglas nuevas
   room.meta = !!room.q || String(data.seed || "").startsWith("m2-");
@@ -1301,6 +1302,13 @@ async function qEnter(code, d, viejo) {
   try { await dremove(dref(rtdb, base + "/players/" + me)); } catch (e) {}
   return false;
 }
+// Con internet malo Firebase espera sin fin y sin avisar: aquí todo tiene un límite
+const QLIM = { con: 6000, op: 8000 }, CX = { on: false };
+onValue(dref(rtdb, ".info/connected"), s => { CX.on = s.val() === true; });
+const lim = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("sin respuesta")), ms); })]).finally(() => clearTimeout(t)); };
+async function conectado(live) {
+  for (const t = Date.now(); !CX.on; await new Promise(z => setTimeout(z, 100))) { if (!live()) return; if (Date.now() - t > QLIM.con) throw new Error("sin conexión"); }
+}
 let qHid = 0;
 function qTick() {
   const D = window.DDR, room = D && D.room;
@@ -1349,9 +1357,11 @@ window.DDRoom = {
   },
   async leave(silent) {
     const D = window.DDR, code = R.code, room = D.room;
+    R.fk++; R.finding = false; detach();                // primero la pantalla: con internet malo SALIR también debe responder
+    if (!silent) D.toMenu();
     if (code) {
       try {
-        const others = (room && room.players || []).filter(p => !p.me);
+        const others = (room && room.players || []).filter(p => !p.me && !p.left);
         if (!others.length && room.host === curUid) await dremove(dref(rtdb, "rooms/" + code));
         else {
           if (room.host === curUid) await dset(dref(rtdb, "rooms/" + code + "/host"), others[0].fuid);
@@ -1360,28 +1370,46 @@ window.DDRoom = {
         }
       } catch (e) {}
     }
-    detach();
-    if (!silent) D.toMenu();
     setTimeout(sqVoiceSync, 900);
   },
-  // 🏆 Clasificatoria: entra a la carrera que esté esperando jugadores o abre una nueva
+  // 🏆 Clasificatoria: entra a la carrera que esté esperando jugadores o abre una nueva.
+  // La pantalla sale de inmediato; ningún paso espera para siempre y se puede salir o reintentar con internet malo
   async find(skip) {
     const G = window.DDG, D = window.DDR;
     if (!curUid) { G.showBanner("⚠️ INICIA SESIÓN PRIMERO"); return; }
-    if (R.finding) return; R.finding = true;
+    if (R.finding) { D.show("lobby"); D.renderSlots(); return; }
+    if (skip) QSKIP[skip] = Date.now() + 60000;
+    const out = R.code ? this.leave(true) : null, tk = ++R.fk, live = () => R.fk === tk; R.finding = true;
+    const room = D.room = { online: true, code: "", host: null, myUid: curUid, seed: "", players: [Object.assign(D.me(), { fuid: curUid, me: true })], q: true, meta: true, left: -1, find: "busca" };
+    const say = t => { if (live() && D.room === room) { room.find = t; if (D.qPaint) D.qPaint(); } };
+    D.show("lobby"); D.renderSlots();
     try {
-      if (skip) QSKIP[skip] = Date.now() + 60000;
-      if (R.code) await this.leave(true);
-      G.showBanner("🔎 BUSCANDO CARRERA…");
-      for (let v = 0; v < 3; v++) for (let i = 1; i <= QN; i += 6) {
-        const cs = []; for (let k = i; k < i + 6 && k <= QN; k++) { const c = qCode(k); if (!(QSKIP[c] > Date.now())) cs.push(c); }
-        const L = (await Promise.all(cs.map(async c => [c, (await dget(dref(rtdb, "rooms/" + c))).val()]))).map(([c, d]) => [c, d, d && d.players ? Object.keys(d.players).length : 0]);
-        const wait = L.filter(([, d, n]) => n > 0 && n < 10 && d.state === "lobby").sort((a, b) => b[2] - a[2]), free = L.filter(x => !x[2]);
-        for (const [c, d, n] of wait.concat(free)) if (await qEnter(c, n ? d : null, !!d && !n)) { attach(c); G.beep(988, 0.1, "triangle"); return; }
+      if (out) await lim(out, QLIM.op).catch(() => {});
+      for (let v = 0, malo = 0; v < 4 && live(); v++) {
+        try {
+          if (!CX.on) { say("conecta"); await conectado(live); }
+          if (!live()) return; say("busca");
+          for (let i = 1; i <= QN; i += 6) {
+            const cs = []; for (let k = i; k < i + 6 && k <= QN; k++) { const c = qCode(k); if (!(QSKIP[c] > Date.now())) cs.push(c); }
+            const L = (await lim(Promise.all(cs.map(async c => [c, (await dget(dref(rtdb, "rooms/" + c))).val()])), QLIM.op)).map(([c, d]) => [c, d, d && d.players ? Object.keys(d.players).length : 0]);
+            const wait = L.filter(([, d, n]) => n > 0 && n < 10 && d.state === "lobby").sort((a, b) => b[2] - a[2]), free = L.filter(x => !x[2]);
+            for (const [c, d, n] of wait.concat(free)) {
+              if (!live()) return;
+              const e = qEnter(c, n ? d : null, !!d && !n), saca = () => e.then(ok => { if (ok && R.code !== c) return dremove(dref(rtdb, "rooms/" + c + "/players/" + curUid)); }).catch(() => {});
+              let ok; try { ok = await lim(e, QLIM.op + 4000); } catch (x) { saca(); throw x; }   // si la entrada llega tarde, no se queda un fantasma en la sala
+              if (!live()) { saca(); return; }
+              if (ok) { R.finding = false; attach(c); G.beep(988, 0.1, "triangle"); return; }
+            }
+          }
+        } catch (e) {
+          if (!live()) return; malo++;
+          console.warn("[DripDash] clasificatoria:", e.code || e.message || e);
+          if (malo >= 2) { if (window.DDLogErr) window.DDLogErr("Clasificatoria: " + (e.code || e.message || "error")); say(/^sin/.test(e.message || "") ? "lento" : "error"); return; }
+          say("conecta"); try { goOffline(rtdb); goOnline(rtdb); } catch (x) {} await new Promise(z => setTimeout(z, 300));
+        }
       }
-      D.toMenu(); G.showBanner("⏳ TODO LLENO · INTENTA EN UN MOMENTO");
-    } catch (e) { console.warn("[DripDash] clasificatoria:", e.code || e); D.toMenu(); G.showBanner("⚠️ NO SE PUDO BUSCAR CARRERA"); }
-    finally { R.finding = false; }
+      say("lleno");
+    } finally { if (live()) R.finding = false; }
   },
   async setMeta(on) {
     const room = window.DDR.room;

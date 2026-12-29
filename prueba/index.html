@@ -3938,7 +3938,7 @@ function botPlayer(name){
 let joinIv=null;
 // Amigos activos dentro de la sala, para invitarlos sin salir. lfSent = a quién ya se invitó (se puede repetir a los 30 s)
 let lfSig='';const lfSent={};
-function renderLFr(){const on=!!(room&&room.online),B=$('lFr');B.classList.toggle('hidden',!on);if(!on||$('lobby').classList.contains('hidden'))return;
+function renderLFr(){const on=!!(room&&room.online&&!room.find),B=$('lFr');B.classList.toggle('hidden',!on);if(!on||$('lobby').classList.contains('hidden'))return;
  const S=window.DDPR||{},F=((save.fr&&save.fr.list)||[]).map(String),inn=new Set(room.players.map(p=>String(p.pid))),full=room.players.length>=10,nm=u=>{const p=(window.DDP&&window.DDP[u])||(save.frData&&save.frData[u]);return p&&p.name||'Jugador '+u;};
  const L=F.filter(u=>!inn.has(u)&&(S[u]==='on'||S[u]==='race')).sort((a,b)=>(S[a]==='race')-(S[b]==='race')||nm(a).localeCompare(nm(b))),wait=F.some(u=>!S[u])&&!L.length;
  const st=u=>S[u]==='race'?'EN CARRERA':full?'SALA LLENA':Date.now()-(lfSent[u]||0)<30000?'✓ ENVIADA':'INVITAR';
@@ -3966,15 +3966,18 @@ function renderSlots(){
 }
 for(const b of $('lMode').children)b.onclick=()=>window.DDRoom&&window.DDRoom.setMeta(b.dataset.m==='1');
 $('bRoom').onclick=()=>{if(SRV&&window.DDRoom&&window.DDRoom.find)window.DDRoom.find();else openLobby();};
+// Lo que se ve mientras busca. El 3.º dice si sale el botón REINTENTAR
+const QFND={busca:['🔎 BUSCANDO CARRERA…','Te unimos a la que esté esperando jugadores.'],conecta:['📶 CONECTANDO…','Tu internet está lento, seguimos intentando.'],lento:['📶 SIN RESPUESTA','Tu internet está muy lento o se cortó. Revisa tu señal o cambia a Wi-Fi.',1],error:['⚠️ NO SE PUDO ENTRAR','Algo falló al buscar carrera. Intenta otra vez.',1],lleno:['⏳ TODO LLENO','Todas las carreras están ocupadas. Intenta en un momento.',1]};
 // Sala de espera de la Clasificatoria: sin código ni botón de iniciar, la carrera sale sola
 function qPaint(){const q=!!(room&&room.q),H=(i,h)=>$(i).classList.toggle('hidden',h);H('lQ',!q);H('lCode',q);H('lCodeT',q);$('lTit').textContent=q?'🏆 CLASIFICATORIA':'SALA CON AMIGOS';if(!q)return;
- H('lMode',true);H('lJoin',true);$('lJoin').style.display='none';const n=room.players.length,l=room.left,solo=n<2;
+ H('lMode',true);H('lJoin',true);$('lJoin').style.display='none';const n=room.players.length,l=room.left,solo=n<2,F=QFND[room.find];
+ if(F){$('lQT').textContent=F[0];$('lQS').textContent=F[1];$('lCount').textContent='';H('bStartRoom',!F[2]);if(F[2]){$('bStartRoom').disabled=false;$('bStartRoom').textContent='REINTENTAR';}return;}
  $('lQT').textContent=solo?'🔎 BUSCANDO RIVALES…':l>0?'LA CARRERA EMPIEZA EN '+l+' s':'¡YA CASI!';
  $('lQS').textContent=solo?'2,000 m. En cuanto entre otro jugador empieza la cuenta.':n>=10?'¡Sala llena!':'2,000 m · gana el que llegue primero. Todavía pueden entrar más.';
  H('bStartRoom',!(solo&&save.creator));if(solo){$('bStartRoom').disabled=false;$('bStartRoom').textContent='ENTRENAR SOLO';}}
 $('bLeave').onclick=()=>{clearInterval(joinIv);if(room&&room.online&&window.DDRoom){window.DDRoom.leave();return;}room=null;show('menu')};
 $('lJoinGo').onclick=()=>{const c=$('lJoinIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==5){showBanner('EL CÓDIGO TIENE 5 LETRAS');return}if(window.DDRoom)window.DDRoom.join(c);};
-$('bStartRoom').onclick=()=>{clearInterval(joinIv);if(room&&room.online&&window.DDRoom){window.DDRoom.start();return;}startIntro()};
+$('bStartRoom').onclick=()=>{clearInterval(joinIv);if(room&&room.find&&window.DDRoom){window.DDRoom.find();return;}if(room&&room.online&&window.DDRoom){window.DDRoom.start();return;}startIntro()};
 
 let introI=0,introT=null;
 function startIntro(){introI=0;show('intro');showIntroCard();}
@@ -5582,12 +5585,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=237;
+window.DD_VER=238;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=237" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=238" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
