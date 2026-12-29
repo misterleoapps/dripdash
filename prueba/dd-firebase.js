@@ -1340,13 +1340,13 @@ window.DDRoom = {
   async invite(pid) {
     const G = window.DDG;
     const t = window.DDP[pid] || await window.DDFindPid(pid);
-    if (!t) { G.showBanner("❌ NO SE ENCONTRÓ"); return; }
+    if (!t) { G.showBanner("❌ NO SE ENCONTRÓ"); return false; }
     if (!R.code) await this.create();
-    if (!R.code) return;
+    if (!R.code) return false;
     try {
       await dset(dref(rtdb, "invites/" + t.fuid + "/" + curUid), { code: R.code, name: String(G.save.name || "Jugador"), at: srvNow() });
       G.showBanner("📨 INVITASTE A " + String(t.name).toUpperCase());
-    } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); }
+    } catch (e) { G.showBanner("⚠️ NO SE PUDO INVITAR"); return false; }
   }
 };
 // ---------- Chat de voz en la sala (Agora) ----------
@@ -1656,7 +1656,7 @@ onValue(dref(rtdb, ".info/connected"), s => { if (s.val() === true) { PRS.gen++;
 const PRW = { subs: {}, sorted: false, t: 0, bad: {}, syncs: 0, syncAt: 0, prof: {}, n: 0 };
 function prWatch() {
   const vis = id => { const el = document.getElementById(id); return !!el && !el.classList.contains("hidden") && el.style.display !== "none"; };
-  const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop"));
+  const sv = window.DDG ? window.DDG.save : null, open = !!curUid && !document.hidden && (vis("find") || vis("ddSqPop") || vis("lobby"));
   const want = new Set(open && sv && sv.fr ? sv.fr.list.map(String) : []);
   for (const pid of Object.keys(PRW.subs)) if (!want.has(pid)) { try { PRW.subs[pid](); } catch (e) {} delete PRW.subs[pid]; delete window.DDPR[pid]; }   // no enseñar un estado viejo al volver a abrir
   if (!open) { PRW.sorted = false; return; }
