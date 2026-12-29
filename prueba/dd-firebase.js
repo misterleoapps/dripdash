@@ -1180,12 +1180,12 @@ function attach(code) {
   detach();
   R.code = code;
   const D = window.DDR;
-  D.room = { online: true, code, host: null, myUid: curUid, seed: "", players: [] };
+  D.room = { online: true, code, host: null, myUid: curUid, seed: "", players: [], q: isQ(code), meta: isQ(code), left: -1 };
   document.getElementById("lCode").textContent = code;
   D.show("lobby"); D.renderSlots();
   R.unsub = onValue(dref(rtdb, "rooms/" + code), snap => onRoom(snap.val()));
   R.liveT = setInterval(sendLive, 200);
-  voiceJoin(code);
+  if (isQ(code)) voiceLeave(); else voiceJoin(code);   // en Clasificatoria corres con desconocidos: sin micrófono
 }
 const VPROF = {};
 function verProf(fuid) {
@@ -1216,13 +1216,15 @@ function onRoom(data) {
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
       tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
-      ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
+      at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
+  // En la carrera con meta, el que ya terminó y se sale conserva su lugar en los resultados
+  if (R.phase === "race" && (room.q || room.meta)) for (const f in old) if (!data.players[f] && old[f].dead && !old[f].me) room.players.push(old[f]);
   room.host = data.host;
   // La carrera con meta se marca al inicio de la semilla de la pista: así no hacen falta reglas nuevas
-  room.meta = String(data.seed || "").startsWith("m2-");
+  room.meta = !!room.q || String(data.seed || "").startsWith("m2-");
   room.muted = data.muted || {};
   if (room.muted[curUid] && V.mic) { micSet(false); window.DDG.showBanner("🔇 EL ANFITRIÓN TE SILENCIÓ"); }
   renderVoice();
@@ -1262,6 +1264,58 @@ function sendLive() {
   const k = JSON.stringify(v); if (k === lastLive) return; lastLive = k;
   dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), v).catch(() => {});
 }
+// ---------- 🏆 Clasificatoria: salas públicas con códigos fijos ----------
+// Son rooms/RK001 a RK030, así cualquiera las encuentra sin reglas nuevas. Los códigos de amigos nunca llevan 0, no se cruzan.
+// Mínimo 2 para correr mientras hay pocos jugadores: subir QMIN cuando crezca.
+const QN = 30, QMIN = 2, QWAIT = 30000, QLAST = 8000, QSKIP = {};
+const qCode = i => "RK" + String(i).padStart(3, "0"), isQ = c => /^RK0\d\d$/.test(String(c));
+// Hora de salida: 30 s desde que hay rival (8 s de margen para el último que entró) o 3 s si se llena. Todos calculan la misma
+function qStartAt(ps) {
+  if (ps.length < QMIN) return 0;
+  const a = ps.map(p => Math.min(p.at || 0, srvNow())).sort((x, y) => x - y), last = a[a.length - 1];
+  return ps.length >= 10 ? last + 3000 : Math.max(a[QMIN - 1] + QWAIT, last + QLAST);
+}
+// d = sala con gente esperando · viejo = quedó una sala vacía de alguien que se desconectó · si no, se crea
+async function qEnter(code, d, viejo) {
+  const me = curUid, base = "rooms/" + code;
+  if (!d && !viejo) {
+    try {
+      await dset(dref(rtdb, base), { host: me, state: "lobby", round: 0, seed: "m2-", created: srvNow(), players: { [me]: myCard() } });
+      onDisconnect(dref(rtdb, base + "/players/" + me)).remove(); onDisconnect(dref(rtdb, base + "/live/" + me)).remove();
+      return true;
+    } catch (e) {}                                     // otro la abrió en ese instante: se entra con él
+  }
+  const read = async () => (await dget(dref(rtdb, base))).val() || {};
+  try {
+    await joinRef(code);
+    let x = await read();
+    if (viejo) {
+      let mine = x.host === me;
+      if (!mine) { try { await dset(dref(rtdb, base + "/host"), me); mine = true; } catch (e) {} }
+      if (mine) await dupdate(dref(rtdb, base), { state: "lobby", seed: "m2-", live: null }); else await new Promise(r => setTimeout(r, 600));
+      x = await read();
+    }
+    const ps = Object.entries(x.players || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)), i = ps.findIndex(e => e[0] === me);
+    if (x.host && i >= 0 && i < 10 && (x.state === "lobby" || (x.startAt || 0) - srvNow() > 3500)) return true;
+  } catch (e) { console.warn("[DripDash] entrar a " + code + ":", e.code || e); }
+  try { await dremove(dref(rtdb, base + "/players/" + me)); } catch (e) {}
+  return false;
+}
+let qHid = 0;
+function qTick() {
+  const D = window.DDR, room = D && D.room;
+  if (!room || !room.q || !R.code || R.phase !== "lobby" || R.finding) { qHid = 0; return; }
+  // si te sales de la app mientras esperas, dejas tu lugar para no frenar a los demás
+  if (!document.hidden) qHid = 0; else if (!qHid) qHid = Date.now();
+  else if (Date.now() - qHid > 20000) { qHid = 0; window.DDRoom.leave(); window.DDG.showBanner("👋 SALISTE DE LA ESPERA"); return; }
+  const at = qStartAt(room.players), late = srvNow() - at;
+  room.left = at ? Math.max(0, Math.ceil(-late / 1000)) : -1;
+  if (D.qPaint) D.qPaint();
+  if (!at || late < 0) return;
+  if (room.host === curUid) { if (!R.qs) { R.qs = true; window.DDRoom.start().finally(() => setTimeout(() => { R.qs = false; }, 3000)); } }
+  else if (late > 9000) window.DDRoom.find(R.code);     // el que debía dar la salida no responde: se busca otra
+}
+setInterval(qTick, 500);
 window.DDRoom = {
   async create() {
     const G = window.DDG; if (!curUid) return;
@@ -1310,6 +1364,25 @@ window.DDRoom = {
     if (!silent) D.toMenu();
     setTimeout(sqVoiceSync, 900);
   },
+  // 🏆 Clasificatoria: entra a la carrera que esté esperando jugadores o abre una nueva
+  async find(skip) {
+    const G = window.DDG, D = window.DDR;
+    if (!curUid) { G.showBanner("⚠️ INICIA SESIÓN PRIMERO"); return; }
+    if (R.finding) return; R.finding = true;
+    try {
+      if (skip) QSKIP[skip] = Date.now() + 60000;
+      if (R.code) await this.leave(true);
+      G.showBanner("🔎 BUSCANDO CARRERA…");
+      for (let v = 0; v < 3; v++) for (let i = 1; i <= QN; i += 6) {
+        const cs = []; for (let k = i; k < i + 6 && k <= QN; k++) { const c = qCode(k); if (!(QSKIP[c] > Date.now())) cs.push(c); }
+        const L = (await Promise.all(cs.map(async c => [c, (await dget(dref(rtdb, "rooms/" + c))).val()]))).map(([c, d]) => [c, d, d && d.players ? Object.keys(d.players).length : 0]);
+        const wait = L.filter(([, d, n]) => n > 0 && n < 10 && d.state === "lobby").sort((a, b) => b[2] - a[2]), free = L.filter(x => !x[2]);
+        for (const [c, d, n] of wait.concat(free)) if (await qEnter(c, n ? d : null, !!d && !n)) { attach(c); G.beep(988, 0.1, "triangle"); return; }
+      }
+      D.toMenu(); G.showBanner("⏳ TODO LLENO · INTENTA EN UN MOMENTO");
+    } catch (e) { console.warn("[DripDash] clasificatoria:", e.code || e); D.toMenu(); G.showBanner("⚠️ NO SE PUDO BUSCAR CARRERA"); }
+    finally { R.finding = false; }
+  },
   async setMeta(on) {
     const room = window.DDR.room;
     if (!R.code || !room || room.host !== curUid || R.phase === "race") return;
@@ -1318,7 +1391,7 @@ window.DDRoom = {
   async start() {
     const D = window.DDR, room = D.room, G = window.DDG;
     if (!R.code || room.host !== curUid) return;
-    const old = room.meta && room.players.find(p => !p.me && p.ver < 235);
+    const old = room.meta && !room.q && room.players.find(p => !p.me && p.ver < 235);
     if (old) { G.showBanner("⚠️ " + old.name + " NECESITA LA VERSIÓN DE PRUEBA"); return; }
     if (room.players.length < 2 && !room.meta) { G.showBanner("NECESITAS AL MENOS 2 JUGADORES"); return; }
     const round = (R.round | 0) + 1;
@@ -1503,7 +1576,7 @@ function placeVoice() {
 }
 setInterval(placeVoice, 400);
 function renderVoice(onlySpk) {
-  const r0 = window.DDR && window.DDR.room, inRoom = !!(r0 && r0.online && R.code);
+  const r0 = window.DDR && window.DDR.room, inRoom = !!(r0 && r0.online && R.code && !r0.q);
   const inSq = !inRoom && !!SQ.id && V.chan === SQ.id;
   const menuOk = !inSq || (window.DDR && window.DDR.state === "menu" && !document.getElementById("menu").classList.contains("hidden"));
   vbox.classList.toggle("hide", !(inRoom || (inSq && menuOk)));
@@ -1560,7 +1633,7 @@ function listenInvites() {
       }
       if (R.code === v.code) continue;
       try { window.DDG.beep(1046, 0.15, "triangle"); } catch (e) {}
-      window.DDR.ask(`<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
+      window.DDR.ask(isQ(v.code) ? `<b>🏆 ${nm} te invita a su carrera clasificatoria</b><p>2,000 m · gana el que llegue primero. ¡Entra antes de que empiece!</p>` : `<b>🎮 ${nm} te invita a su sala</b><p>Código: ${String(v.code).replace(/[^A-Z0-9]/g, "")}</p>`, "UNIRSE", () => window.DDRoom.join(v.code));
     }
   }, err => { sqLog("no puedo recibir invitaciones", err); try { window.DDG.showBanner("⚠️ NO SE PUEDEN RECIBIR INVITACIONES (" + (err.code || "error") + ")"); } catch (e) {} setTimeout(listenInvites, 5000); });
 }
