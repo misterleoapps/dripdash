@@ -367,6 +367,14 @@ def juego():
                 r = g.evaluate("()=>[...document.querySelectorAll('#shPrem .sitem')].slice(0,4).map(d=>[d.querySelector('canvas').dataset.th,d.querySelector('button').textContent.trim()])")
                 ok("Los 4 pantalones lunares salen primero en la tienda a 600 gemas", [x[0] for x in r] == ["p_lunan", "p_lunar", "p_lunab", "p_lunay"] and all("600" in x[1] or "TIENES" in x[1] for x in r), r)
                 ok("El traje Beta Tester es regalo: no se vende en la tienda", "Beta Tester 09" not in g.evaluate("document.getElementById('shConj').textContent"))
+                if "const LUNSU" in (ROOT / "index.html").read_text(encoding="utf-8"):  # se ponen sobre el Shadow Wrap (desde la v232)
+                    for su, sexo in (("mwrap", "m"), ("fwrap", "f")):
+                        r = g.evaluate("([su,sx])=>{const L=Object.assign(DDX.myLook(),DDX.suitLook(DDX.SUITS.find(s=>s.id===su)),{g:sx,pants:'p_lunar'});" + DIB + "}", [su, sexo])
+                        ok(f"Shadow Wrap ({sexo}) con pantalón lunar se dibuja en todas las poses", r[0] and r[1] > 1300 and r[2] < 80000, r)
+                    r = g.evaluate("""()=>{const s=DDG.save,a=JSON.stringify(s.look),ow=s.owned.slice(),o=[],q=x=>document.querySelector(x),S=DDX.SUITS.find(x=>x.id==='mwrap'),pon=id=>{q('#tabs [data-t=pants]').click();q('#wBody button[data-id='+id+']').click()},v=()=>['shirt','pants','shoes','mask'].map(k=>s.look[k]).join();
+                        s.owned.push('p_lunar',...S.items);Object.assign(s.look,DDX.suitLook(S),{g:'m'});openWard();pon('p_lunar');o.push(v());openWard();o.push(v());pon('p_jeans');o.push(s.look.shirt+','+s.look.pants);
+                        s.look=JSON.parse(a);s.owned=ow;return o}""")
+                    ok("El pantalón lunar se combina con el Shadow Wrap y los demás pantalones no", r == ["s_mwrap,p_lunar,z_mwrap,m_mwrap"] * 2 + ["s_blanca,p_jeans"], r)
                 ok("Ya no cae nieve en la carrera", "drawSnow" not in (ROOT / "index.html").read_text(encoding="utf-8"))
             # --- Colección Hip Hop (desde la v182)
             if "function hipSuit" in (ROOT / "index.html").read_text(encoding="utf-8"):
