@@ -439,6 +439,12 @@ def juego():
             g.evaluate(META, "m2-b:2"); g.wait_for_function("DDR.state==='play'")
             g.evaluate("()=>{DDR.live(DDR.room.players[1],{d:2000,dead:true,f:1});DDR.run.t0-=61000}"); g.wait_for_function("DDR.state==='rover'")
             ok("Meta: a los 60 s del primero termina la carrera", g.evaluate("env[0][1]") == 0)
+            if "function renderLFr" in (ROOT / "index.html").read_text(encoding="utf-8"):  # desde la v236
+                g.evaluate("""()=>{window.inv=[];DDRoom.invite=async u=>{inv.push(u);return true};DDRoom.leave=()=>{};DDG.save.fr={list:['1','2','3','4']};window.DDP=Object.assign(window.DDP||{},{'1':{name:'Lia'},'2':{name:'Max'},'3':{name:'Off'},'4':{name:'Dentro'}});window.DDPR={'1':'on','2':'race','3':'off','4':'on'};DDR.room.players[1].pid='4';DDR.show('lobby');DDR.renderSlots()}""")
+                v = g.evaluate("[...document.querySelectorAll('#lFrL div')].map(e=>[e.querySelector('span').firstChild.textContent,e.querySelector('button').disabled])")
+                ok("Sala: salen solo los amigos activos que no están dentro", v == [["Lia", False], ["Max", True]], v)
+                g.click("#lFrL button:not([disabled])"); time.sleep(.3)
+                ok("Sala: se invita al amigo sin salir", g.evaluate("inv") == ["1"] and "ENVIADA" in g.inner_text("#lFrL"), g.inner_text("#lFrL"))
             ok("Meta sin errores", not g.errs, g.errs)
             g.evaluate("()=>{DDR.room.meta=false;DDR.room.seed='x:3';DDR.countdown()}"); g.wait_for_function("DDR.state==='play'")
             ok("La sala normal sigue sin meta", not g.is_visible("#mBox") and g.evaluate("DDR.run.meta") == 0)
