@@ -198,7 +198,7 @@ async function yearTop(env, year) {
     for (const x of await g.json()) if (x.found) P[x.found.name.split("/").pop()] = fieldsOf(x.found);
   }
   const list = rows.filter(r => P[r.id]).map(r => { const p = P[r.id], hd = Array.isArray(p.hide) ? p.hide : [];
-    return { id: r.id, n: String(p.name || "Jugador").slice(0, 20), s: r.s, f: hd.includes("founder") ? 0 : Number(p.founder) || 0, reg: String(p.region || ""), u: String(p.pid || ""), cr: !!p.cr, v: !!p.verified, md: !!p.mod }; });
+    return { id: r.id, n: String(p.name || "Jugador").slice(0, 20), s: r.s, f: hd.includes("founder") || (hd.includes("tester") && p.founder <= 12) ? 0 : Number(p.founder) || 0, reg: String(p.region || ""), u: String(p.pid || ""), cr: !!p.cr, v: !!p.verified, md: !!p.mod }; });
   const at = Date.now();
   const r = await fetch(`${FS}/rankTop/${id}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { at: enc(at), list: enc(list) } }) });
   if (!r.ok) console.log("rankTop anual " + r.status);

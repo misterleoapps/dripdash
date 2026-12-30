@@ -381,6 +381,28 @@ def juego():
                         s.owned.push('p_lunar',...S.items);Object.assign(s.look,DDX.suitLook(S),{g:'m'});openWard();pon('p_lunar');o.push(v());openWard();o.push(v());pon('p_jeans');o.push(s.look.shirt+','+s.look.pants);
                         s.look=JSON.parse(a);s.owned=ow;return o}""")
                     ok("El pantalón lunar se combina con el Shadow Wrap y los demás pantalones no", r == ["s_mwrap,p_lunar,z_mwrap,m_mwrap"] * 2 + ["s_blanca,p_jeans"], r)
+                if "function solKit" in (ROOT / "index.html").read_text(encoding="utf-8"):  # Chamarras Sol (desde la v242)
+                    for sexo, su in (("m", "mwrap"), ("f", "fwrap")):
+                        for col in "nbyr":
+                            r = g.evaluate("([sx,p])=>{const L=Object.assign(DDX.myLook(),{shirt:p,pants:'p_jeans',shoes:'z_blancos',hat:'h_none',mask:'m_none',g:sx});" + DIB + "}", [sexo, "s_sol" + col])
+                            ok(f"Chamarra Sol {col} ({sexo}) se dibuja en todas las poses", r[0] and r[1] > 1000 and r[2] < 80000, r)
+                        r = g.evaluate("([su,sx])=>{const L=Object.assign(DDX.myLook(),DDX.suitLook(DDX.SUITS.find(s=>s.id===su)),{g:sx,shirt:'s_solr',pants:'p_lunan'});" + DIB + "}", [su, sexo])
+                        ok(f"Shadow Wrap ({sexo}) con Chamarra Sol y pantalón lunar se dibuja en todas las poses", r[0] and r[1] > 1300 and r[2] < 80000, r)
+                    r = g.evaluate("""()=>{const s=DDG.save,a=JSON.stringify(s.look),ow=s.owned.slice(),o=[],q=x=>document.querySelector(x),S=DDX.SUITS.find(x=>x.id==='mwrap'),T2=DDX.SUITS.find(x=>x.id==='tester'),pon=(t,id)=>{q('#tabs [data-t='+t+']').click();q('#wBody button[data-id='+id+']').click()},v=()=>['shirt','pants','shoes','mask'].map(k=>s.look[k]).join();
+                        s.owned.push('s_solb','p_lunar',...S.items,...T2.items);Object.assign(s.look,DDX.suitLook(S),{g:'m'});openWard();pon('shirt','s_solb');o.push(v());openWard();o.push(v());pon('pants','p_lunar');o.push(v());pon('pants','p_jeans');o.push(v());
+                        Object.assign(s.look,DDX.suitLook(T2));openWard();pon('shirt','s_solb');o.push(v());
+                        s.look=JSON.parse(a);s.owned=ow;return o}""")
+                    ok("La Chamarra Sol se combina con el Shadow Wrap, con los lunares y con ropa normal, pero no con otros trajes", r == ["s_solb,p_mwrap,z_mwrap,m_mwrap"] * 2 + ["s_solb,p_lunar,z_mwrap,m_mwrap", "s_solb,p_jeans,z_blancos,m_none", "s_solb,p_jeans,z_blancos,m_none"], r)
+                    g.evaluate("document.getElementById('bShop').click()"); time.sleep(.5)
+                    r = g.evaluate("()=>[...document.querySelectorAll('#shPrem .sitem')].slice(4,8).map(d=>d.querySelector('canvas').dataset.th)")
+                    ok("Las 4 Chamarras Sol salen en la tienda", sorted(r) == ["s_solb", "s_soln", "s_solr", "s_soly"], r)
+                if "const isTb=" in (ROOT / "index.html").read_text(encoding="utf-8"):  # insignia Tester Beta (desde la v242)
+                    r = g.evaluate("()=>[DDX.vb({founder:1}),DDX.vb({founder:12}),DDX.vb({founder:13}),DDX.vb({founder:0,tester:true}),DDX.vb({me:1,tester:true})].map(x=>x.includes('vchk tb'))")
+                    ok("La insignia Tester Beta sale solo a los Fundadores #001–#012 y no se puede fingir", r == [True, True, False, False, True], r)
+                if "const soyTb=" in (ROOT / "index.html").read_text(encoding="utf-8"):  # al ocultarla se va también la B del nombre (desde la v243)
+                    r = g.evaluate("""()=>{const s=DDG.save,h=s.hideTags,f=s.founder,o=[],b=()=>DDX.vb({me:1,founder:3}).includes('vchk tb'),bot=()=>!!document.querySelector('#pTgl button[data-k=tester]');s.founder=3;s.hideTags=[];o.push(b());openProf();const ed=document.getElementById('pEditB');ed.click();document.querySelector('#pTgl button[data-k=tester]').click();
+                        o.push(b(),bot());document.querySelector('#pTgl button[data-k=tester]').click();o.push(b(),DDX.vb({founder:3,hide:['tester']}).includes('vchk tb'),DDX.vb({founder:3,hide:['rank']}).includes('vchk tb'));ed.click();s.hideTags=h;s.founder=f;return o}""")
+                    ok("Al ocultar la insignia Tester Beta se quita la B del nombre, y se puede volver a mostrar", r == [True, False, True, True, False, True], r)
                 ok("Ya no cae nieve en la carrera", "drawSnow" not in (ROOT / "index.html").read_text(encoding="utf-8"))
             # --- Colección Hip Hop (desde la v182)
             if "function hipSuit" in (ROOT / "index.html").read_text(encoding="utf-8"):
