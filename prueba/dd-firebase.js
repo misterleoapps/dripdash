@@ -1148,7 +1148,7 @@ function escH(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<
 let srvOffset = 0;
 onValue(dref(rtdb, ".info/serverTimeOffset"), s => { srvOffset = s.val() || 0; setFlag("dd_off", Math.abs(srvOffset) < 5000 ? null : String(Math.round(srvOffset))); });
 const srvNow = () => Date.now() + srvOffset;
-const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {}, fk: 0, finding: false };
+const R = { code: null, unsub: null, round: 0, phase: null, liveT: null, last: "", invShown: {}, fk: 0, finding: false, card: null, end: null, seen: {}, back: false, tries: 0 };
 const CODE_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join("");
 
@@ -1168,14 +1168,47 @@ function introMs(players) {
 async function joinRef(code) {
   const me = curUid, base = "rooms/" + code;
   await dset(dref(rtdb, base + "/players/" + me), myCard());
-  onDisconnect(dref(rtdb, base + "/players/" + me)).remove();
-  onDisconnect(dref(rtdb, base + "/live/" + me)).remove();
+  armRoom(code);
+}
+// El borrado automático vale para UNA conexión: en cada conexión nueva hay que pedirlo otra vez
+function armRoom(code) {
+  for (const k of ["players", "live"]) { try { const x = onDisconnect(dref(rtdb, "rooms/" + code + "/" + k + "/" + curUid)).remove(); if (x && x.catch) x.catch(() => {}); } catch (e) {} }
+}
+// ---------- 📶 Volver a la sala después de un corte de internet ----------
+// Al cortarse el internet Firebase te borra de la sala. Nadie más puede sacarte, así que si no apareces es por un corte:
+// vuelves con tu misma tarjeta y tu lugar. Si esa carrera ya no existe, sigues corriendo hasta terminar, sin perder nada.
+function volver(data) {
+  const room = window.DDR.room, race = R.phase === "race", code = R.code;
+  const misma = data && (race ? data.state === "race" && (data.round | 0) === R.round && String(data.seed || "") + ":" + R.round === room.seed
+    : R.phase === "lobby" && (data.state === "lobby" || (data.startAt || 0) - srvNow() > 3500) && Object.keys(data.players || {}).length < 10);
+  if (!misma || !R.card || R.tries >= 8) { if (!race) return false; solo(); return true; }
+  if (R.back) return true;
+  R.back = true; R.tries++;
+  armRoom(code); lastLive = "";
+  const L = { ["players/" + curUid]: R.card }; if (race && R.end) L["live/" + curUid] = R.end;   // si ya había terminado, su resultado también regresa
+  dupdate(dref(rtdb, "rooms/" + code), L).then(() => {
+    if (R.code !== code) { if (window.DDR.room !== room) dremove(dref(rtdb, "rooms/" + code + "/players/" + curUid)).catch(() => {}); return; }   // se salió mientras volvía
+    R.back = false; window.DDG.showBanner(race ? "📶 VOLVISTE A LA CARRERA" : "📶 VOLVISTE A LA SALA");
+  }, e => {
+    console.warn("[DripDash] volver a la sala:", e.code || e);
+    setTimeout(async () => { if (R.code !== code) return; R.back = false; try { onRoom((await dget(dref(rtdb, "rooms/" + code))).val()); } catch (x) {} }, 1000);
+  });
+  return true;
+}
+// La sala ya no está: se suelta la conexión pero la carrera sigue en tu pantalla
+function solo() {
+  if (R.unsub) { R.unsub(); R.unsub = null; }
+  voiceLeave(); clearInterval(R.liveT); R.liveT = null;
+  R.code = null; R.phase = null; R.back = false;       // R.round se queda: si estabas en la cuenta 3, 2, 1, la carrera sí arranca
+  const D = window.DDR; D.room.host = null;
+  if (D.state === "rover") { try { D.roverList(); } catch (e) {} } else window.DDG.showBanner("📶 SE CORTÓ TU INTERNET · TERMINA TU CARRERA");
 }
 function detach() {
   if (R.unsub) { R.unsub(); R.unsub = null; }
   voiceLeave();
   clearInterval(R.liveT); R.liveT = null;
   R.code = null; R.phase = null; R.round = 0; R.last = "";
+  R.card = null; R.end = null; R.seen = {}; R.back = false; R.tries = 0;
 }
 function attach(code) {
   R.fk++; R.finding = false;                            // entrar a una sala cancela cualquier búsqueda
@@ -1209,16 +1242,18 @@ function verProf(fuid, bn) {
 function onRoom(data) {
   const D = window.DDR, room = D.room;
   if (!room || !room.online || room.code !== R.code) return;
-  if (!data || !data.players || !data.players[curUid]) {           // sala cerrada o me sacaron
+  if (!data || !data.players || !data.players[curUid]) {           // me borró un corte de internet, o la sala se cerró
+    if (volver(data)) return;
     detach(); D.toMenu(); window.DDG.showBanner("LA SALA SE CERRÓ"); return;
   }
-  // jugadores (en orden de llegada), conservando su estado de carrera
+  R.card = data.players[curUid];
+  // jugadores (en orden de llegada), conservando su estado de carrera (también el de quien se cortó y vuelve)
   const old = {}; for (const p of room.players) old[p.fuid] = p;
   const list = Object.entries(data.players).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   // Si dos entran en el mismo instante puede haber 11: el último busca otra carrera
   if (room.q && data.state === "lobby" && list.findIndex(e => e[0] === curUid) >= 10) { window.DDRoom.find(R.code); return; }
   room.players = list.slice(0, 10).map(([fuid, x]) => {
-    const o = old[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
+    const o = R.seen[fuid] = old[fuid] || R.seen[fuid] || { dist: 0, dead: false, lane: 0, x: 0, y: 0, vy: 0 };
     // Corona, ✔ y Fundador NO se creen de la tarjeta de la sala: se toman del perfil verificado por el servidor
     const vp = fuid === curUid ? null : verProf(fuid, String(x.bn || ""));
     const lk = JSON.stringify(x.look || {});             // misma ropa → mismo objeto: así no se vuelve a dibujar en 3D con cada dato en vivo
@@ -1250,7 +1285,7 @@ function onRoom(data) {
   }
   // cambios de fase
   if (data.state === "race" && round > R.round && data.startAt) {
-    R.round = round; R.phase = "race";
+    R.round = round; R.phase = "race"; R.end = null; R.tries = 0;
     room.seed = String(data.seed || "") + ":" + round; room.round = round;
     for (const p of room.players) { p.dist = 0; p.dead = false; p.fin = 0; p.td = null; p.buf = []; }
     D.startIntro();
@@ -1267,7 +1302,7 @@ function onRoom(data) {
 let lastLive = "";
 function sendLive() {
   const D = window.DDR, room = D.room;
-  if (!room || !room.online || !R.code || D.state !== "play") return;
+  if (!room || !room.online || !R.code || D.state !== "play" || !CX.on) return;   // sin internet no se amontonan datos viejos
   const r = D.run, v = { d: Math.round(r.dist * 10) / 10, l: r.lane, y: Math.round(r.y * 10) / 10, s: r.slide > 0 && r.y === 0 ? 1 : 0, b: r.board > 0 ? 1 : 0, dead: false, r: R.round };
   if (r.meta) v.m = Math.round(r.mul * 10) / 10;
   const k = JSON.stringify(v); if (k === lastLive) return; lastLive = k;
@@ -1312,7 +1347,7 @@ async function qEnter(code, d, viejo) {
 }
 // Con internet malo Firebase espera sin fin y sin avisar: aquí todo tiene un límite
 const QLIM = { con: 6000, op: 8000 }, CX = { on: false };
-onValue(dref(rtdb, ".info/connected"), s => { CX.on = s.val() === true; });
+onValue(dref(rtdb, ".info/connected"), s => { CX.on = s.val() === true; if (CX.on) { lastLive = ""; if (R.code && curUid && R.card) armRoom(R.code); } });
 const lim = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("sin respuesta")), ms); })]).finally(() => clearTimeout(t)); };
 async function conectado(live) {
   for (const t = Date.now(); !CX.on; await new Promise(z => setTimeout(z, 100))) { if (!live()) return; if (Date.now() - t > QLIM.con) throw new Error("sin conexión"); }
@@ -1382,7 +1417,7 @@ window.DDRoom = {
         const others = (room && room.players || []).filter(p => !p.me && !p.left);
         if (!others.length && room.host === curUid) await dremove(dref(rtdb, "rooms/" + code));
         else {
-          if (room.host === curUid) await dset(dref(rtdb, "rooms/" + code + "/host"), others[0].fuid);
+          if (room.host === curUid) { try { await dset(dref(rtdb, "rooms/" + code + "/host"), others[0].fuid); } catch (e) {} }   // si ese también se fue, igual hay que borrarse
           await dremove(dref(rtdb, "rooms/" + code + "/live/" + curUid));
           await dremove(dref(rtdb, "rooms/" + code + "/players/" + curUid));
         }
@@ -1456,7 +1491,8 @@ window.DDRoom = {
   myDeath(dist, fin) {
     if (!R.code) return;
     lastLive = "";
-    dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), { d: Math.round(dist * 10) / 10, l: 0, y: 0, dead: true, r: R.round, f: fin || 0 }).catch(() => {});
+    R.end = { d: Math.round(dist * 10) / 10, l: 0, y: 0, dead: true, r: R.round, f: fin || 0 };
+    dset(dref(rtdb, "rooms/" + R.code + "/live/" + curUid), R.end).catch(() => {});
   },
   async invite(pid) {
     const G = window.DDG;
