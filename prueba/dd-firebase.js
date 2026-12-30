@@ -788,7 +788,7 @@ let lb = null;                                         // { uid, w, score, runAt
 let scoreBusy = null, scoreTimer = 0, scoreTries = 0;
 function lbFields(sv) {
   return { name: String(sv.name || "Jugador").slice(0, 20), reg: sv.region || "",
-    f: sv.founder && !(sv.hideTags || []).includes("founder") ? sv.founder : 0,
+    f: sv.founder && !(sv.hideTags || []).includes("founder") && !(sv.founder <= 12 && (sv.hideTags || []).includes("tester")) ? sv.founder : 0,   // con el número sale la B de Tester Beta: si la oculta, no se manda
     pid: String(sv.uid || ""), cr: !!window.DD_ADMIN, v: !!sv.influencer, md: !!sv.mod, updatedAt: serverTimestamp() };
 }
 // Lo que se ve junto al puntaje (nombre, V dorada de influencer, ★ de Fundador, país)
@@ -1199,10 +1199,10 @@ function verProf(fuid, bn) {
   if (!v) VPROF[fuid] = null;
   loadProfile(fuid).then(p => {
     if (!p && v) return;
-    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, mod: !!p.mod, cr: !!p.creator, ban: p.ban || "neon" } : { ban: "", founder: 0, verified: false, mod: false, cr: false };
+    VPROF[fuid] = p ? { founder: p.founder | 0, verified: !!p.verified, mod: !!p.mod, cr: !!p.creator, ban: p.ban || "neon", hide: p.hide || [] } : { ban: "", founder: 0, verified: false, mod: false, cr: false };
     if (SQ.data && SQ.data.members && SQ.data.members[fuid]) { try { onSquad(SQ.data); } catch (e) {} }
     const D = window.DDR, rp = D && D.room && D.room.players && D.room.players.find(q => q.fuid === fuid);
-    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; rp.mod = VPROF[fuid].mod; rp.ban = VPROF[fuid].ban; try { D.renderSlots(); } catch (e) {} }
+    if (rp) { rp.founder = VPROF[fuid].founder; rp.verified = VPROF[fuid].verified; rp.mod = VPROF[fuid].mod; rp.hide = VPROF[fuid].hide; rp.ban = VPROF[fuid].ban; try { D.renderSlots(); } catch (e) {} }
   });
   return null;
 }
@@ -1225,7 +1225,7 @@ function onRoom(data) {
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
       tester: vp ? vp.founder >= 1 && vp.founder <= 12 : !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
-      ban: vp ? vp.ban : "", tg: String(x.tg || "").slice(0, 24), left: false, at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
+      hide: vp && vp.hide || undefined, ban: vp ? vp.ban : "", tg: String(x.tg || "").slice(0, 24), left: false, at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
   });
