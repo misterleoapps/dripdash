@@ -399,6 +399,10 @@ def juego():
                 if "const isTb=" in (ROOT / "index.html").read_text(encoding="utf-8"):  # insignia Tester Beta (desde la v242)
                     r = g.evaluate("()=>[DDX.vb({founder:1}),DDX.vb({founder:12}),DDX.vb({founder:13}),DDX.vb({founder:0,tester:true}),DDX.vb({me:1,tester:true})].map(x=>x.includes('vchk tb'))")
                     ok("La insignia Tester Beta sale solo a los Fundadores #001–#012 y no se puede fingir", r == [True, True, False, False, True], r)
+                if "&&own?'':it.p===-8" in (ROOT / "index.html").read_text(encoding="utf-8"):  # lo ya comprado no enseña precio (desde la v244)
+                    r = g.evaluate("""()=>{const s=DDG.save,ow=s.owned.slice(),t=id=>{openWard();document.querySelector('#tabs [data-t=shirt]').click();for(const b of [...document.querySelectorAll('#wBody [data-vw]')].map(x=>x.dataset.vw)){document.querySelector('#wBody [data-vw='+b+']').click();const c=document.querySelector('#wBody button[data-id='+id+']');if(c)return c.closest('.card').textContent.includes('PREMIUM')}return null};
+                        s.owned=ow.filter(x=>x!=='s_solr');const a=t('s_solr');s.owned.push('s_solr');const b=t('s_solr');s.owned=ow;return[a,b]}""")
+                    ok("La ropa premium que ya compraste no enseña el precio en el Vestidor", r == [True, False], r)
                 if "const soyTb=" in (ROOT / "index.html").read_text(encoding="utf-8"):  # al ocultarla se va también la B del nombre (desde la v243)
                     r = g.evaluate("""()=>{const s=DDG.save,h=s.hideTags,f=s.founder,o=[],b=()=>DDX.vb({me:1,founder:3}).includes('vchk tb'),bot=()=>!!document.querySelector('#pTgl button[data-k=tester]');s.founder=3;s.hideTags=[];o.push(b());openProf();const ed=document.getElementById('pEditB');ed.click();document.querySelector('#pTgl button[data-k=tester]').click();
                         o.push(b(),bot());document.querySelector('#pTgl button[data-k=tester]').click();o.push(b(),DDX.vb({founder:3,hide:['tester']}).includes('vchk tb'),DDX.vb({founder:3,hide:['rank']}).includes('vchk tb'));ed.click();s.hideTags=h;s.founder=f;return o}""")
