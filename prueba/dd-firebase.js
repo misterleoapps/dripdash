@@ -581,6 +581,7 @@ window.DDSend = async ({ to, pid, from, title, body, rewards, maxJoin, until }) 
 // ---------- Reglas automáticas (Paso 4) ----------
 // LAUNCH: fecha del lanzamiento oficial. Antes de esa fecha todos cuentan como Pionero del mes 1.
 const LAUNCH = null; // ej: new Date("2027-02-01T00:00:00-08:00")
+const isTbNo = n => n >= 1 && n <= 12;               // Fundadores #001–#012 = los 12 Tester Beta (número revisado por el servidor)
 const MAX_FOUNDERS = 100, FIRST_PUBLIC_FOUNDER = 13; // #0001–#0012 reservados para los 12 Tester Beta
 
 function pioneerMonth(now = new Date()) {
@@ -874,7 +875,7 @@ async function loadYear(y) {
   if (!curUid) return;
   const O = window.DDYR;
   if (O && O.y === y && !O.err && Date.now() - yearAt < 120000) return;
-  const use = list => { window.DDYR = { y, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({ n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v, md: !!x.md })) }; yearAt = Date.now(); };
+  const use = list => { window.DDYR = { y, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({ n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v, md: !!x.md, tb: isTbNo(x.f) })) }; yearAt = Date.now(); };
   let old = null;
   try {
     const t = await waitMax(getDoc(doc(db, "rankTop", "Y" + y)), 6000);
@@ -901,7 +902,7 @@ async function loadRank() {
   if (R && R.w === w.id && !R.err && Date.now() - rankAt.t < 120000) return;
   const useList = list => {
     window.DDRANK = { w: w.id, list: list.filter(x => x.id !== curUid && x.s > 0).map(x => ({
-      n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v, md: !!x.md })) };
+      n: String(x.n || "Jugador"), s: x.s | 0, f: !!x.f, reg: x.reg || "", u: x.u || "", cr: !!x.cr || x.id === CREATOR_UID, v: !!x.v, md: !!x.md, tb: isTbNo(x.f) })) };
     rankAt = { w: w.id, t: Date.now() };
   };
   const errs = []; let old = null;
@@ -1223,7 +1224,7 @@ function onRoom(data) {
     const lk = JSON.stringify(x.look || {});             // misma ropa → mismo objeto: así no se vuelve a dibujar en 3D con cada dato en vivo
     Object.assign(o, { fuid, au: x.au || null, pid: String(x.pid || ""), name: String(x.name || "Jugador"), look: o.lk === lk && o.look ? o.look : x.look || {}, lk,
       founder: fuid === curUid ? x.founder | 0 : (vp ? vp.founder : 0),
-      tester: !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
+      tester: vp ? vp.founder >= 1 && vp.founder <= 12 : !!x.tester, creator: fuid === CREATOR_UID || (fuid === curUid ? !!window.DD_ADMIN : !!(vp && vp.cr)), verified: fuid === curUid ? !!x.verified : !!(vp && vp.verified), mod: fuid === curUid ? !!(window.DDG && window.DDG.save.mod) : !!(vp && vp.mod),
       ban: vp ? vp.ban : "", tg: String(x.tg || "").slice(0, 24), left: false, at: x.at || 0, ver: x.ver | 0, xp: x.xp | 0, me: fuid === curUid });
     if (!o.me && o.pid && !window.DDP[o.pid]) window.DDP[o.pid] = { uid: o.pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
     return o;
@@ -1844,7 +1845,7 @@ function onSquad(d) {
   if (!d.members[d.leader] && list[0][0] === curUid) dset(dref(rtdb, "squads/" + SQ.id + "/leader"), curUid).catch(() => {});
   const others = list.filter(([f]) => f !== curUid).map(([fuid, x]) => {
     const vp = verProf(fuid), pid = String(x.pid || "");
-    const o = { fuid, pid, name: String(x.name || "Jugador").slice(0, 20), look: x.look || {}, xp: x.xp | 0, tester: !!x.tester,
+    const o = { fuid, pid, name: String(x.name || "Jugador").slice(0, 20), look: x.look || {}, xp: x.xp | 0, tester: isTbNo(vp && vp.founder),
       founder: vp ? vp.founder : 0, verified: !!(vp && vp.verified), mod: !!(vp && vp.mod), creator: fuid === CREATOR_UID || !!(vp && vp.cr), hide: Array.isArray(x.hide) ? x.hide : [],
       lead: fuid === d.leader, au: x.au || null };
     if (pid && !window.DDP[pid]) window.DDP[pid] = { uid: pid, fuid, name: o.name, xp: o.xp, region: "", pic: "char", ban: "neon", founder: o.founder, verified: o.verified, mod: o.mod, creator: o.creator, look: o.look };
