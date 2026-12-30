@@ -1597,6 +1597,7 @@ vcss.textContent = `
 #ddVMic.err{opacity:.45}
 #ddVSpk{max-width:60vw;font:800 12px Barlow,sans-serif;color:#39ff88;background:rgba(10,12,18,.75);padding:3px 8px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ddVPanel{background:rgba(14,16,24,.96);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px;min-width:230px;max-width:86vw;max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:6px;color:#fff}
+#ddVPanel .vx{align-self:stretch;border:0;border-radius:14px;min-height:40px;font:800 14px Barlow,sans-serif;color:#fff;background:#ff3b5c}
 #ddVPanel .r{display:flex;align-items:center;gap:8px;font-weight:700}
 #ddVPanel .r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ddVPanel .r.talk span{color:#39ff88}
@@ -1616,11 +1617,18 @@ vbox.innerHTML = `<div id="ddVPanel" class="hide"></div><div id="ddVSpk" class="
 document.body.appendChild(vbox);
 vbox.querySelector("#ddVMic").onclick = () => { if (V.err) { window.DDG.showBanner("🎤 " + V.err.toUpperCase()); return; } const con = isQ(R.code) && !V.chan; if (con) { V.want = true; window.DDG.showBanner("🎤 CONECTANDO LA VOZ…"); } (con ? qVoz() : Promise.resolve()).then(() => micSet(!V.mic)).then(() => window.DDG.showBanner(V.mic ? "🎤 MICRÓFONO ENCENDIDO" : "🎤 MICRÓFONO APAGADO")); };
 vbox.querySelector("#ddVList").onclick = () => { vbox.querySelector("#ddVPanel").classList.toggle("hide"); renderVoice(); };
+// El cuadro de voz se cierra con ✕ CERRAR, tocando fuera de él y solo al empezar la carrera, para que no tape la pista
+const vClose = () => vbox.querySelector("#ddVPanel").classList.add("hide");
+let vSt = "";
+addEventListener("pointerdown", e => { if (!vbox.contains(e.target)) vClose(); }, true);
+// al soltar el dedo y con una pausa corta: así el toque no le pega a lo que está debajo, y sirve aunque la lista se vuelva a dibujar porque alguien habló
+vbox.addEventListener("pointerup", e => { if (e.target.closest(".vx")) setTimeout(vClose, 80); });
 vbox.querySelector("#ddVAuto").onclick = () => { for (const u of Object.values(V.users)) u.dd = undefined; vApply(); vbox.querySelector("#ddVAuto").classList.add("hide"); };
 let lastSpk = "";
 function placeVoice() {
   // Siempre abajo a la izquierda. En la sala y resultados van en columna, para caber junto a "Iniciar carrera", "Salir" y "Revancha".
   const st = window.DDR ? window.DDR.state : "";
+  if (st !== vSt) { vSt = st; if (st === "count" || st === "play") vClose(); }
   const inMenu = !R.code && !!SQ.id;
   vbox.classList.toggle("menu", inMenu);
   if (inMenu) {
@@ -1658,10 +1666,11 @@ function renderVoice(onlySpk) {
         (p.me ? "" : `<button data-lm="${p.fuid}">${lm ? "🔈 Escuchar" : "🔇"}</button>`) +
         (host && !p.me ? `<button data-hm="${p.fuid}">${hm ? "Permitir" : "Silenciar a todos"}</button>` : "") + `</div>`;
     }).join("");
+  panel.insertAdjacentHTML("beforeend", `<button class="vx">✕ CERRAR</button>`);
   panel.querySelectorAll("[data-lm]").forEach(b => b.onclick = () => muteLocal(b.dataset.lm));
   panel.querySelectorAll("[data-hm]").forEach(b => b.onclick = () => muteForAll(b.dataset.hm));
   if (inSq) {
-    panel.insertAdjacentHTML("beforeend", `<div class="r" style="margin-top:4px"><button id="ddVSqOpen" style="flex:1">🤝 Mi escuadra</button><button id="ddVSqLeave" style="flex:1;color:#ff6b81">🚪 Salir</button></div>`);
+    panel.querySelector(".vx").insertAdjacentHTML("beforebegin", `<div class="r" style="margin-top:4px"><button id="ddVSqOpen" style="flex:1">🤝 Mi escuadra</button><button id="ddVSqLeave" style="flex:1;color:#ff6b81">🚪 Salir</button></div>`);
     panel.querySelector("#ddVSqOpen").onclick = () => { panel.classList.add("hide"); openSquadPop(); };
     panel.querySelector("#ddVSqLeave").onclick = () => { panel.classList.add("hide"); window.DDSq.leave(); };
   }
