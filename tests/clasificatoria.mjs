@@ -75,4 +75,20 @@ const cuenta = L => L.reduce((o, j) => (o[j.sala] = (o[j.sala] || 0) + 1, o), {}
   ok("Clasificatoria: si cancelas mientras busca, no entras después", !b.sala && b.D.pant === "menu" && !(B.ver().rooms || {}).RK001?.players, B.ver()); b.fin(); }
 { const B = base(), a = jugador(B, "a"), b = jugador(B, "b"); a.win.perfiles = { b: { ban: "aguila", founder: 13 } }; b.win.DDG.save.banner = "ml"; await a.busca(); await b.busca(); await zz(100); const p = a.D.room.players.find(x => x.fuid === "b");
   ok("Sala: el banner de otro sale de su perfil, no de lo que diga su tarjeta", p.ban === "aguila" && p.founder === 13, p); [a, b].forEach(j => j.fin()); }
+{ let mal = 0; for (let v = 0; v < 8; v++) { const B = base(), L = Array.from({ length: 6 }, (_, i) => jugador(B, "u" + i)); for (const j of L) await j.busca(); await zz(40); await Promise.all(L.map(j => j.win.DDRoom.leave())); await zz(60); for (const r of Object.values(B.ver().rooms || {})) mal += Object.keys(r.players || {}).length; L.forEach(j => j.fin()); }
+  ok("Sala: si todos salen a la vez, nadie se queda anotado", !mal, mal); }
+{ const B = base(), L = ["a", "b", "c"].map(x => jugador(B, x)), [a, b, c] = L; for (const j of L) await j.busca(); await zz(60);
+  const corte = u => { const t = B.ver(), s = t.rooms.RK001; delete s.players[u]; if (s.live) delete s.live[u]; B.pon(t); };   // lo que hace Firebase al perder la conexión
+  const at = B.ver().rooms.RK001.players.b.at; corte("b"); await zz(120);
+  ok("Corte: en la sala de espera vuelves solo y a tu mismo lugar", b.sala === "RK001" && b.D.pant === "lobby" && B.ver().rooms.RK001.players.b?.at === at, B.ver().rooms.RK001);
+  await a.win.DDRoom.start(); await zz(80); for (const j of L) { j.D.state = "play"; j.D.run = { dist: 700, lane: 1, y: 0, slide: 0, board: 0 }; }
+  await zz(300); corte("b"); await zz(500);
+  ok("Corte: a media carrera no te saca y vuelves", b.sala === "RK001" && b.D.pant !== "menu" && !!B.ver().rooms.RK001.players.b && B.ver().rooms.RK001.live.b.d === 700 && b.D.state === "play", [b.sala, b.D.pant]);
+  ok("Corte: los demás te vuelven a ver", a.D.room.players.some(p => p.fuid === "b") && c.D.room.players.length === 3, a.D.room.players.map(p => p.fuid));
+  corte("a"); await zz(500); ok("Corte: si se corta el anfitrión, él vuelve y la sala nunca se queda sin anfitrión", !!B.ver().rooms.RK001.players[B.ver().rooms.RK001.host] && a.sala === "RK001" && a.D.room.players.length === 3, B.ver().rooms.RK001.host);
+  b.D.state = "rover"; b.win.DDRoom.myDeath(2000, 91000); await zz(60); corte("b"); await zz(150);
+  ok("Corte: si ya habías llegado a la meta, tu tiempo no se pierde", B.ver().rooms.RK001.live.b?.f === 91000 && a.D.room.players.find(p => p.fuid === "b")?.fin === 91000, B.ver().rooms.RK001.live);
+  { const t = B.ver(); t.rooms.RK001 = { host: "z", state: "lobby", round: 0, seed: "m2-", players: { z: { at: 1 } } }; B.pon(t); } await zz(200);
+  ok("Corte: si la sala ya es de otros, terminas tu carrera sin meterte", !c.sala && c.D.pant !== "menu" && c.D.room && Object.keys(B.ver().rooms.RK001.players).join() === "z", [c.sala, c.D.pant]);
+  await c.win.DDRoom.leave(); ok("Corte: después SALIR funciona", c.D.pant === "menu", c.D.pant); L.forEach(j => j.fin()); }
 process.exit(bad ? 1 : 0);

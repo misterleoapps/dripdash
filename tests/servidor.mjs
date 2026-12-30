@@ -34,5 +34,10 @@ now = Date.parse("2028-01-01T08:01:00Z"); r = await run("ana", 100); ok("En 2028
 DB.set("users/ana", {}); DB.set("pids/123456789", { uid: X.enc("ana"), since: X.enc(1) });
 r = await X.eco({}, "ana", { op: "since", pid: "123456789", since: 5 }, {});
 ok("La fecha sale del servidor aunque manden otra", r.since === Date.parse("2026-12-20T20:00:00Z") && DB.get("pids/123456789").since.integerValue === String(r.since) && DB.get("pids/123456789").uid.stringValue === "ana", r);
+DB.set("wallets/oro", { gems: X.enc(500), coins: X.enc(2100), items: X.enc([]) });
+r = await X.eco({}, "oro", { op: "cbuy", k: "item", id: "s_rubi" }, {}); ok("Sudadera Rubí con monedas: cobra 2,000 y no toca las gemas", r.coins === 100 && r.gems === 500 && r.items.includes("i:s_rubi"), r);
+{ const m = []; for (const id of ["h_rubi", "s_soln", "p_lunan", "m_comedia", "s_fugi"]) { try { await X.eco({}, "oro", { op: "cbuy", k: "item", id }, {}); m.push("vendida"); } catch (e) { m.push(/Te faltan/.test(e.message) ? "faltan" : /no se vende con monedas/.test(e.message) ? "solo gemas" : e.message); } }
+  ok("Sin monedas no se compra y la ropa nueva es solo con gemas", m.join() === "faltan,solo gemas,solo gemas,solo gemas,solo gemas", m); }
+r = await X.eco({}, "oro", { op: "buy", k: "item", id: "h_rubi" }, {}); ok("La ropa premium del principio también se compra con gemas", r.gems === 410 && r.coins === 100, r);
 let e1 = ""; try { await X.eco({}, "beto", { op: "since", pid: "123456789" }, {}); } catch (e) { e1 = e.message; } ok("Nadie puede tocar la fecha de otro", /no es de tu cuenta/.test(e1), e1);
 process.exit(bad ? 1 : 0);

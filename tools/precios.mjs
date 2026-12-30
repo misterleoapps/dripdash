@@ -56,7 +56,7 @@ for (const m of src.matchAll(/(BANS|PICS)\.push\(\{id:'([a-z0-9_]+)'[^;]*?(?:pre
 // ---------- 🪙 Monedas (también las cobra y las da el servidor) ----------
 const MPOOL = lit("MPOOL"), SEASONS = lit("SEASONS"), BUNDLES = lit("BUNDLES"), EV_LOGIN = lit("EV_LOGIN"), EV_TRACK = lit("EV_TRACK");
 const coinItems = {}, coinPics = {};
-for (const it of all) if (it.p > 0) coinItems[it.id] = it.p;
+for (const it of all) if (it.p > 0) coinItems[it.id] = it.p; else if (it.o > 0) coinItems[it.id] = it.o;   // o = ropa premium que también se compra con monedas
 for (const p of PICS) if (p.p > 0) coinPics[p.id] = p.p;
 // Mismo orden que SHOP_POOL() del juego (para saber cuál es la prenda destacada del día)
 const shop = ["shirt", "pants", "shoes", "hat"].flatMap(k => ITEMS[k].filter(i => i.p > 0).map(i => ["item", i.id, i.p]))
