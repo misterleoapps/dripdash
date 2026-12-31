@@ -1063,7 +1063,7 @@ function drawPerson(c,px,py,u,ph,air,slide,L,board,fall=0,land=0,turn=0){
  const F=(x,y,w,h,col,r=0)=>{c.fillStyle=col;c.beginPath();if(r&&c.roundRect)c.roundRect(x*u,y*u,w*u,h*u,r*u);else c.rect(x*u,y*u,w*u,h*u);c.fill();};
  let sw=air?0.6:Math.sin(ph);
  if(board){sw=0.12;if(turn)c.rotate(turn.l*0.13);c.translate(0,-0.1*u);skate(c,u);}
- if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,air:air,slide:slide,fall,land,turn,board})){c.restore();return;}
+ if(draw3D(c,0,0,u,L,Math.PI,{sw:sw,ph:ph,air:air,slide:slide,fall,land,turn,board})){c.restore();return;}
  if(turn)c.rotate(turn.l*0.14);if(slide)c.scale(1+0.12*slide,1-0.48*slide);else if(land)c.scale(1+0.08*land,1-0.18*land); // sin 3D: versión sencilla
  const lL=Math.max(0,sw)*0.22,lR=Math.max(0,-sw)*0.22;
  for(const[x,l]of[[-0.25,lL],[0.05,lR]]){
@@ -1221,6 +1221,17 @@ function skatePose(m,U,p,ry,k,ld,fl){const T=THREE,t=performance.now()/1000,tr=p
  U.arms[1].rotation.set(-0.25-0.3*k,0,0.72+up+tr.a*0.34+s-0.3*k);U.elbows[1].rotation.set(-0.42-0.5*k,0,0);
  U.arms[0].rotation.set(0.12-0.5*k,0,-0.86-up+tr.a*0.34+s+0.45*k);U.elbows[0].rotation.set(-0.5-0.5*k,0,0);
  if(U.head)U.head.rotation.set(-hun*0.75,0.78-tr.h*0.3,tr.l*0.08);}
+// 🏃 Paso natural del personaje nuevo: la pierna de atrás dobla la rodilla y sube el talón, la de adelante levanta la rodilla,
+// y los pies pisan casi en línea. El cuerpo sube y baja según el pie que esté apoyado.
+function pasoNatural(m,U,p,ry,run,idle){const ci=U.b2===2?(run?0.085:idle?0.04:0.05):(run?0.035:0.01),S=[-1,1],sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+ if(run&&!p.air&&p.ph!=null){let low=9;const TP=Math.PI*2;
+  U.legs.forEach((l,i)=>{const w=(((p.ph+Math.PI/2+i*Math.PI)%TP)+TP)%TP,c=Math.cos(w),f=0.2+0.56*c+0.06*Math.cos(2*w),q=Math.max(0,-Math.sin(w+0.32)),k=0.2+1.6*Math.pow(q,1.25);
+   l.rotation.set(-f,0,0);U.knees[i].rotation.set(k,0,0);
+   const ap=sm(-0.15,0.35,Math.sin(w)),plano=f-k; // pie plano mientras pisa; punta hacia abajo al despegar y suelto en el aire
+   U.feet[i].rotation.set(Math.max(-0.45,Math.min(0.75,plano))*ap+(0.38-0.5*sm(0.3,0.95,c))*(1-ap),0,0);
+   const in_=k-f+U.feet[i].rotation.x,ty=0.86-0.42*Math.cos(f)-0.44*Math.cos(f-k);low=Math.min(low,ty-0.19*Math.sin(Math.max(0,in_)),ty+0.09*Math.sin(Math.min(0,in_)));}); // punta y talón nunca se meten en el piso
+  m.position.y=-(low>0?low*0.45:low)*m.scale.y;m.rotation.x=0.09*Math.cos(ry);const tw=0.09*Math.sin(p.ph);m.rotation.y=ry-tw;if(U.head)U.head.rotation.set(-0.05,tw,0);}
+ U.legs.forEach((l,i)=>{l.rotation.z-=S[i]*ci;U.feet[i].rotation.z+=S[i]*ci;U.feet[i].rotation.y-=S[i]*(run?0.09:0.03);});}
 function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
  try{const w=Math.max(8,1.6*u),h=w*1.375;if(h>4000)return false;
   let kk=1;try{const tr=g.getTransform();kk=Math.max(1,Math.hypot(tr.a,tr.b))}catch(e){}
@@ -1234,6 +1245,7 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
   U.elbows.forEach((e,i)=>e.rotation.set(run?(p.air?-0.4:-1.25):idle?-0.28-0.05*Math.sin(t*1.6+i):-0.25,0,0));
   if(U.head)U.head.rotation.set(idle?0.04*Math.sin(t*0.7):0,idle?0.28*Math.sin(t*0.45):0,0);
   U.shd.visible=!run;
+  if(U.b2)pasoNatural(m,U,p,ry,run,idle);
   if(U.fire)almaTick(U.fire,performance.now()/1000,run);
   if(em==='e_fuego'){const b=t*Math.PI*2*2.2;
    U.arms.forEach((a,i)=>{const s=i?1:-1,k=Math.max(0,Math.sin(b+i*Math.PI));a.rotation.set(-0.2*k,0,s*(0.5+2.3*k))});
@@ -3432,7 +3444,7 @@ function tenis2(T,L,F,s,H,fem,cr){
 function maniq(G,T,L,fem,tor,pel,nudo,H){
  const {U,PI,sin,cos,abs,V,DS,add,M,wipe,drop,sheet,lp,tubo,g,ss,caderaP,cadera,bola,parte,mSh,mPa,sh,pa,S,long}=H,mB=M('#aeadbb',{roughness:0.42}),mLn=M('#33333e',{roughness:0.7,side:DS}),Hd=U.head,a0=fem?0.9:1;
  // línea oscura que marca la unión de dos piezas
- const linea=(K,y,par,fx)=>sheet((u,v)=>{const a=(u-0.5)*2*PI,q=lp(K,y);return V((q[0]+0.0016)*sin(a)+q[3],y+(0.5-v)*0.0048,((q[1]+0.0016)*cos(a)+q[2])*(fx?fx(a):1))},20,1,mLn,par,true);
+ const linea=(K,y,par,fx)=>sheet((u,v)=>{const a=(u-0.5)*2*PI,q=lp(K,y);return V((q[0]+0.0016)*sin(a)+q[3],y+(0.5-v)*0.0048,((q[1]+0.0016)*cos(a)+q[2])*(fx?fx(a):1))},40,1,mLn,par,true);
  /* torso o camisa */
  const KT=fem?[[1.6,0.058,0.058],[1.53,0.059,0.058],[1.505,0.076,0.069],[1.48,0.106,0.086],[1.45,0.145,0.107],[1.41,0.163,0.12],[1.36,0.168,0.126],[1.28,0.162,0.121],[1.18,0.141,0.105],[1.078,0.126,0.094],[1.0,0.131,0.097]]
   :[[1.6,0.065,0.065],[1.53,0.067,0.066],[1.505,0.088,0.08],[1.485,0.122,0.1],[1.46,0.172,0.13],[1.43,0.205,0.155],[1.382,0.223,0.173],[1.3,0.221,0.17],[1.2,0.205,0.156],[1.1,0.186,0.141],[1.0,0.175,0.131]];
@@ -3686,7 +3698,7 @@ function model3D(L){const R=R3,key=JSON.stringify([L.g,L.skin,L.hair,L.hc,L.shir
  if(!EPIC[S]&&[L.shirt,L.pants,L.shoes,L.mask].some(q=>/_(dragon|lobo|fugi[vbr]?)$/.test(q)))realKit(G,T,L,fem,tor,[pv,pv2],hc);
  if(pa.luna&&!HIP[S]&&!EPIC[S])lunaKit(G,T,L,fem,tor,[pv,pv2]);
  if(S==='sol')solKit(G,T,L,fem,tor);
- if(body2()&&body2Ok(L))maniKit(G,T,L,fem,tor,[pv,pv2],hc,nudo);
+ if(body2()&&body2Ok(L)){G.userData.b2=body2();maniKit(G,T,L,fem,tor,[pv,pv2],hc,nudo);}
  G.userData.skc=sk;const lw=!!pa.luna&&(S==='mwrap'||S==='fwrap');G.userData.lu=lw;G.userData.sol=!!sh.sol;if(HIP[S]){hipSuit(G,T,S,fem);if(lw)lunaKit(G,T,L,fem,tor,[],1);if(sh.sol)solKit(G,T,L,fem,null,1);}else if(EPIC[S]){G.userData.skin=mSk;epicSuit(G,T,S,fem,rad,tor);}
  G.scale.setScalar(EPIC[S]||1.04);if(S==='festivo')G.scale.set(1.13,0.9,1.08);if(HIP[S])G.scale.set(fem?1.05:1.12,0.94,fem?1.05:1.1);if(GIRL[S])G.scale.set(1.05,GIRL[S]===1?0.94:0.95,1.05);if(G.userData.nk){const w=G.userData.nk===2;G.scale.set(w?(fem?1.1:1.15):fem?1.04:1.09,w?0.955:0.98,w?1.1:fem?1.04:1.09);}
  if(body2()&&body2Ok(L))aligera(T,G);
@@ -4073,7 +4085,7 @@ function drawMetaFx(){if(run.mul>1.06&&run.stun<=0){ctx.strokeStyle='#8ffcff';ct
  if(run.stun>0){const[x,y,s]=P(run.x,run.y+2.1,0);ctx.font=`${0.32*s}px sans-serif`;ctx.textAlign='center';for(let i=0;i<3;i++){const t=run.t*6+i*2.1;ctx.fillText('⭐',x+Math.cos(t)*0.45*s,y+Math.sin(t)*0.12*s);}}}
 // Rivales en calidad media y baja, y en salas de más de 4: 10 poses guardadas por jugador, en vez de renderizar en 3D a cada uno en cada cuadro
 function drawSpr(px,py,s,ph,air,L){if(!init3D())return false;const id=L._sid||(Object.defineProperty(L,'_sid',{value:++sprN}),L._sid),n=air?10:((Math.floor(ph/(Math.PI*2)*10)%10)+10)%10,key=id+':'+n;let c=SPR.get(key);
- if(!c){if(SPR.size>140)SPR.clear();c=document.createElement('canvas');c.width=160;c.height=220;if(!draw3D(c.getContext('2d'),80,210,100,L,Math.PI,{sw:air?0.6:Math.sin((n+0.5)/10*Math.PI*2),air}))return false;SPR.set(key,c);}
+ if(!c){if(SPR.size>140)SPR.clear();c=document.createElement('canvas');c.width=160;c.height=220;if(!draw3D(c.getContext('2d'),80,210,100,L,Math.PI,{sw:air?0.6:Math.sin((n+0.5)/10*Math.PI*2),ph:(n+0.5)/10*Math.PI*2,air}))return false;SPR.set(key,c);}
  ctx.drawImage(c,px-0.8*s,py-2.1*s,1.6*s,2.2*s);return true}
 function drawGhost(b,z){
  const[gx,gy,s]=P(b.x,0,z),[px,py]=P(b.x,b.y,z);
@@ -4488,7 +4500,7 @@ function renderLab(){const LB=save.lab=save.lab||{};
  $('labFix').onclick=()=>{LB[labSel]={s:'fix',note:$('labNote').value.trim()};persist();beep(500,0.1,'triangle');renderLab();};
 }
 {const lt0=performance.now();const ll=now=>{requestAnimationFrame(ll);if($('lab').classList.contains('hidden')||!labL)return;const cv=$('labCv'),g=cv.getContext('2d'),t=(now-lt0)/1000,u=cv.height/2.75;let py=cv.height-u*0.15,p;
- if(labPose==='idle')p={idle:t};else if(labPose==='run')p={sw:Math.sin(t*9)};else if(labPose==='jump'){const k=Math.abs(Math.sin(t*2.6));py-=k*0.35*u;p={sw:0,air:k>0.15};}else p={emote:labPose,t};
+ if(labPose==='idle')p={idle:t};else if(labPose==='run')p={sw:Math.sin(t*9),ph:t*9};else if(labPose==='jump'){const k=Math.abs(Math.sin(t*2.6));py-=k*0.35*u;p={sw:0,air:k>0.15};}else p={emote:labPose,t};
  g.clearRect(0,0,cv.width,cv.height);g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(cv.width/2,cv.height-u*0.15,0.4*u,0.07*u,0,0,7);g.fill();
  if(R3)drawFront(g,cv.width/2,py,u,labL,labSpin?t*0.8:labAng,p);else drawFront2D(g,cv.width/2,py,u,labL);};requestAnimationFrame(ll);}
 $('bLab').onclick=openLab;$('bLabRun').onclick=()=>{if(!save.creator)return;const l=Object.assign({},labL);startSolo();run.look=l;};$('bBackLab').onclick=()=>{openWard();};
@@ -5903,12 +5915,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=252;
+window.DD_VER=253;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=252" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=253" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
