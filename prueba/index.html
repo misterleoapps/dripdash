@@ -3278,7 +3278,13 @@ function maniKit(G,T,L,fem,tor,pel,hc,nudo){
   for(let j=1;j<5;j++){const m0=tg(i,j)*h,m1=tg(i+1,j)*h,t2=t*t,t3=t2*t;o.push((2*t3-3*t2+1)*(a[j]||0)+(t3-2*t2+t)*m0+(3*t2-2*t3)*(b[j]||0)+(t3-t2)*m1);}return o};
  // Tubo con forma: filas [altura, medio ancho, medio fondo, cuánto se va hacia adelante, cuánto se va hacia el lado]
  const tubo=(K,mat,par,nu=22,nv=20,w=0)=>{nu=Math.round(nu*0.75);nv=Math.max(2,Math.round(nv*0.6));const y1=K[0][0],y0=K[K.length-1][0];return sheet((u,v)=>{const a=(u-0.5)*2*PI,y=y1+(y0-y1)*v,q=lp(K,y),f=w?w*sin(y*52+2.2*sin(a+1))*Math.min(1,v*4):0;return V((q[0]+f)*sin(a)+q[3],y,(q[1]+f)*cos(a)+q[2])},nu,nv,mat,par,true)};
- if(body2()===2)return maniq(G,T,L,fem,tor,pel,nudo,{U,PI,sin,cos,abs,V,DS,add,M,wipe,drop,sheet,lp,tubo,g,ss,mSh,mPa,sh,pa,S,long});
+ /* cadera: arriba es redonda y hacia abajo se va partiendo en los dos muslos, sin quedar inflada en medio.
+    K = filas de arriba; mu = forma del muslo [medio ancho, medio fondo, centro]; tt = cuánto está partida a cada altura; d = holgura */
+ const caderaP=(K,mu,tt,d)=>(a,y,o=0)=>{const q=lp(K,y),m=mu(y),t=tt(y),X1=q[0]+o,X2=m[2]+m[0]+d+o,x=(X1+(X2-X1)*t)*sin(a),c=cos(a),e=(q[1]+o)*abs(c),k=(Math.sqrt(x*x+0.0001)-m[2])/(m[0]+d+o),l=(m[1]+d+o)*Math.sqrt(Math.max(0,1-k*k));return V(x,y,Math.sign(c)*(e+(l-e)*t))};
+ const cadera=(P,y1,y0,mat)=>sheet((u,v)=>P((u-0.5)*2*PI,y1+(y0-y1)*v),84,22,mat,G,true),
+  // con pantalón: por dentro termina en una bola justo en la articulación, así el muslo la tapa aunque la pierna se levante
+  bola=(rx,rz,cx)=>y=>{const k=y<0.86?Math.sqrt(Math.max(0.0001,1-Math.pow((0.86-y)/0.105,2))):1;return[rx*k,rz*k,cx]},parte=y=>ss(0.95,0.87,y);
+ if(body2()===2)return maniq(G,T,L,fem,tor,pel,nudo,{U,PI,sin,cos,abs,V,DS,add,M,wipe,drop,sheet,lp,tubo,g,ss,caderaP,cadera,bola,parte,mSh,mPa,sh,pa,S,long});
  /* torso: hombros que bajan desde el cuello y se juntan con los brazos */
  const K=fem?[[1.53,0.062,0.056,-0.006],[1.512,0.084,0.066,-0.006],[1.485,0.126,0.076,-0.004],[1.455,0.158,0.086,0],[1.4,0.172,0.102,0.006],[1.32,0.166,0.124,0.012],[1.25,0.156,0.114,0.008],[1.12,0.141,0.1,0.002],[1.02,0.15,0.108,0],[0.94,0.182,0.126,0],[0.88,0.196,0.133,0]]
   :[[1.53,0.072,0.063,-0.006],[1.512,0.1,0.074,-0.006],[1.485,0.154,0.086,-0.004],[1.455,0.19,0.097,0],[1.4,0.203,0.114,0.004],[1.32,0.2,0.13,0.008],[1.24,0.191,0.128,0.006],[1.12,0.176,0.12,0.003],[1.0,0.174,0.12,0.002],[0.94,0.184,0.125,0],[0.88,0.195,0.131,0]];
@@ -3287,15 +3293,15 @@ function maniKit(G,T,L,fem,tor,pel,hc,nudo){
  {const uv=q0.geometry.attributes.uv,ps=q0.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setY(i,(ps.getY(i)-0.88)/0.65);G.remove(q0);U._mine.pop();tor.geometry.dispose();tor.geometry=q0.geometry;tor.scale.set(1,1,1);}
  /* cadera */
  for(const m of pel)drop(m);
- tubo(fem?[[0.96,0.15,0.108],[0.91,0.172,0.12],[0.86,0.18,0.118],[0.82,0.165,0.1],[0.79,0.11,0.072],[0.77,0.0005,0.0005]]:[[0.96,0.158,0.108],[0.91,0.169,0.114],[0.86,0.174,0.112],[0.82,0.16,0.096],[0.79,0.11,0.07],[0.77,0.0005,0.0005]],mPa,G,36,16);
+ cadera(caderaP(fem?[[0.96,0.15,0.11],[0.88,0.176,0.121],[0.74,0.18,0.115]]:[[0.96,0.158,0.11],[0.88,0.174,0.118],[0.74,0.178,0.113]],bola(0.092,0.103,0.095),parte,0),0.96,0.756,mPa);
  /* piernas */
  const ex=pa.baggy?0.02:pa.slim?-0.006:0,H=fem?0.004:0;
  const stripe=pa.stripe?M(pa.stripe,pa.neon?{emissive:pa.stripe,emissiveIntensity:0.9}:pa.gold?{metalness:0.75,roughness:0.3}:{side:DS}):null;
  U.legs.forEach((LG,i)=>{const s=i?1:-1,KN=U.knees[i];wipe(LG);wipe(KN);
-  if(pa.short){tubo([[0.09,0.0005,0.0005],[0.075,0.05,0.062],[0.03,0.09+H,0.108],[-0.03,0.098+H,0.112],[-0.12,0.099+H,0.105],[-0.27,0.1,0.104]],mPa,LG,24,16,0.0025);
+  if(pa.short){tubo([[0.1,0.0005,0.0005],[0.088,0.05,0.062],[0.05,0.086+H,0.103],[0,0.096+H,0.111],[-0.04,0.098+H,0.112],[-0.12,0.099+H,0.105],[-0.27,0.1,0.104]],mPa,LG,24,16,0.0025);
    tubo([[-0.2,0.068,0.072,0.004],[-0.32,0.062,0.065,0.003],[-0.42,0.053,0.056,0.002],[-0.46,0.03,0.035,0]],mSk,LG);
    tubo([[0.04,0.03,0.034],[0,0.053,0.057,0.003],[-0.05,0.051,0.055,-0.001],[-0.13,0.055,0.062,-0.01],[-0.24,0.046,0.05,-0.007],[-0.38,0.034,0.038,-0.002]],mSk,KN);}
-  else{const A=[[0.09,0.0005,0.0005],[0.075,0.05,0.062],[0.03,0.09+H,0.108],[-0.03,0.098+H,0.112],[-0.12,0.097+H,0.103],[-0.26,0.084+ex,0.089+ex],[-0.42,0.0735+ex,0.0775+ex],[-0.45,0.071+ex,0.075+ex],[-0.49,0.0005,0.0005]],B=[[0.07,0.0005,0.0005],[0.035,0.071+ex,0.075+ex],[0,0.0735+ex,0.0775+ex],[-0.12,0.072+ex,0.077+ex,-0.004],[-0.26,0.066+ex*1.2,0.07+ex*1.2,-0.003],[-0.38,0.064+ex*1.5,0.068+ex*1.5,0],[-0.412,0.067+ex*1.5,0.071+ex*1.5,0]];
+  else{const A=[[0.1,0.0005,0.0005],[0.088,0.05,0.062],[0.05,0.086+H,0.103],[0,0.096+H,0.111],[-0.04,0.098+H,0.112],[-0.12,0.097+H,0.103],[-0.26,0.084+ex,0.089+ex],[-0.42,0.0735+ex,0.0775+ex],[-0.45,0.071+ex,0.075+ex],[-0.49,0.0005,0.0005]],B=[[0.07,0.0005,0.0005],[0.035,0.071+ex,0.075+ex],[0,0.0735+ex,0.0775+ex],[-0.12,0.072+ex,0.077+ex,-0.004],[-0.26,0.066+ex*1.2,0.07+ex*1.2,-0.003],[-0.38,0.064+ex*1.5,0.068+ex*1.5,0],[-0.412,0.067+ex*1.5,0.071+ex*1.5,0]];
    tubo(A,mPa,LG,26,20,0.0012);tubo(B,mPa,KN,26,20,0.0012);
    if(stripe){const r=(Q,y1,y0,p)=>sheet((u,v)=>{const y=y1+(y0-y1)*v,q=lp(Q,y),a=s*PI/2+(u-0.5)*0.42;return V((q[0]+0.0045)*sin(a),y,(q[1]+0.0045)*cos(a)+(q[2]||0))},4,16,stripe,p);stripe.side=DS;r(A,0,-0.42,LG);r(B,0,-0.405,KN);}
    tubo([[-0.36,0.04,0.044],[-0.43,0.036,0.04]],mSk,KN,16,2);}});
@@ -3363,7 +3369,7 @@ function maniKit(G,T,L,fem,tor,pel,hc,nudo){
 }
 /* ---------- Maniquí: igual a la imagen (blanco, sin pelo, con sus líneas y articulaciones) ---------- */
 function maniq(G,T,L,fem,tor,pel,nudo,H){
- const {U,PI,sin,cos,abs,V,DS,add,M,wipe,drop,sheet,lp,tubo,g,ss,mSh,mPa,sh,pa,S,long}=H,mB=M('#aeadbb',{roughness:0.42}),mLn=M('#33333e',{roughness:0.7,side:DS}),Hd=U.head,a0=fem?0.9:1;
+ const {U,PI,sin,cos,abs,V,DS,add,M,wipe,drop,sheet,lp,tubo,g,ss,caderaP,cadera,bola,parte,mSh,mPa,sh,pa,S,long}=H,mB=M('#aeadbb',{roughness:0.42}),mLn=M('#33333e',{roughness:0.7,side:DS}),Hd=U.head,a0=fem?0.9:1;
  // línea oscura que marca la unión de dos piezas
  const linea=(K,y,par,fx)=>sheet((u,v)=>{const a=(u-0.5)*2*PI,q=lp(K,y);return V((q[0]+0.0016)*sin(a)+q[3],y+(0.5-v)*0.0048,((q[1]+0.0016)*cos(a)+q[2])*(fx?fx(a):1))},26,1,mLn,par,true);
  /* torso o camisa */
@@ -3373,31 +3379,30 @@ function maniq(G,T,L,fem,tor,pel,nudo,H){
  for(const m of pel)drop(m);
  if(nudo){
   for(const m of G.children.slice())if(m.isMesh&&m!==U.shd&&m!==U.neck)G.remove(m);
-  const KP=fem?[[1.002,0.143,0.106],[0.95,0.168,0.12],[0.85,0.2,0.13],[0.78,0.218,0.142],[0.737,0.224,0.143]]:[[1.002,0.182,0.137],[0.95,0.197,0.14],[0.85,0.214,0.142],[0.78,0.223,0.142],[0.737,0.227,0.138]],
-   hue=(x,y)=>0.03*g(x/0.034)*ss(0.9,0.77,y);
-  sheet((u,v)=>{const a=(u-0.5)*2*PI,y=1.002-0.265*v,q=lp(KP,y),x=q[0]*sin(a),c=cos(a);return V(x,y,(q[1]-hue(x,y))*Math.sign(c)*Math.pow(abs(c),1-0.2*ss(1,0.86,y)))},48,16,mB,G,true);
-  sheet((u,v)=>{const a=(u-0.5)*2*PI,q=lp(KP,0.737),k=1-v,x=q[0]*sin(a),c=cos(a);return V(x*k,0.737-0.006*v,(q[1]-hue(x,0.737))*Math.sign(c)*Math.pow(abs(c),0.8)*k)},48,2,mB,G,true);
-  linea(KP,1.0,G);sheet((u,v)=>{const a=(u-0.5)*2*PI,q=lp(KP,0.737),x=(q[0]+0.0016)*sin(a),c=cos(a);return V(x,0.739-0.0055*v,(q[1]+0.0016-hue(x,0.737))*Math.sign(c)*Math.pow(abs(c),0.8))},48,1,mLn,G,true);
+  const KP=fem?[[1.002,0.143,0.106],[0.95,0.168,0.12],[0.85,0.2,0.128],[0.737,0.217,0.128]]:[[1.002,0.182,0.137],[0.95,0.197,0.14],[0.85,0.214,0.141],[0.737,0.227,0.138]],mz=fem?0.101:0.107,P=caderaP(KP,()=>[mz,0.115,0.1155],y=>0.9*Math.pow(Math.min(1,Math.max(0,(0.93-y)/0.193)),2),0.0055);
+  cadera(P,1.002,0.737,mB);
+  sheet((u,v)=>{const a=(u-0.5)*2*PI,q=P(a,0.737),s=Math.sign(q.x)||1,k=1-v;return V(s*0.114+(q.x-s*0.114)*k,0.737-0.003*v,q.z*k)},84,1,mB,G,true);
+  linea(KP,1.0,G);sheet((u,v)=>P((u-0.5)*2*PI,0.7395-0.0058*v,0.0016),84,1,mLn,G,true);
   for(const s of[-1,1])add(new T.SphereGeometry(0.034*a0,16,12),mB,s*(fem?0.176:0.222),1.418,0,G);
  }else{
-  const KS=fem?[[1.53,0.064,0.062],[1.505,0.083,0.075],[1.48,0.114,0.093],[1.45,0.153,0.115],[1.41,0.172,0.129],[1.36,0.177,0.135],[1.28,0.172,0.131],[1.18,0.157,0.117],[1.078,0.154,0.111],[1.0,0.174,0.125],[0.94,0.2,0.14],[0.88,0.218,0.149]]
-   :[[1.53,0.073,0.071],[1.505,0.096,0.087],[1.485,0.13,0.108],[1.46,0.181,0.138],[1.43,0.214,0.163],[1.382,0.232,0.181],[1.3,0.231,0.178],[1.2,0.218,0.166],[1.1,0.206,0.154],[1.0,0.206,0.151],[0.94,0.214,0.154],[0.88,0.227,0.158]];
+  const KS=fem?[[1.53,0.064,0.062],[1.505,0.083,0.075],[1.48,0.114,0.093],[1.45,0.153,0.115],[1.41,0.172,0.129],[1.36,0.177,0.135],[1.28,0.172,0.131],[1.18,0.157,0.117],[1.078,0.154,0.111],[1.0,0.182,0.132],[0.94,0.217,0.149],[0.88,0.23,0.156]]
+   :[[1.53,0.073,0.071],[1.505,0.096,0.087],[1.485,0.13,0.108],[1.46,0.181,0.138],[1.43,0.214,0.163],[1.382,0.232,0.181],[1.3,0.231,0.178],[1.2,0.218,0.166],[1.1,0.206,0.154],[1.0,0.206,0.151],[0.94,0.221,0.156],[0.88,0.231,0.159]];
   const q0=sheet((u,v)=>{const a=u*2*PI,y=1.53-0.65*Math.pow(v,1.45),q=lp(KS,y),f=0.0028*sin(y*38+2.4*sin(a*2))*ss(1.25,0.95,y)*(0.35+0.65*abs(sin(a)));return V((q[0]+f)*sin(a),y,(q[1]+f)*cos(a))},44,30,mSh,G,true);
   {const uv=q0.geometry.attributes.uv,ps=q0.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setY(i,(ps.getY(i)-0.88)/0.65);G.remove(q0);U._mine.pop();tor.geometry.dispose();tor.geometry=q0.geometry;tor.scale.set(1,1,1);}
-  tubo(fem?[[0.96,0.17,0.125],[0.91,0.196,0.138],[0.86,0.206,0.136],[0.82,0.185,0.115],[0.79,0.125,0.08],[0.77,0.0005,0.0005]]:[[0.96,0.19,0.138],[0.91,0.204,0.144],[0.86,0.21,0.14],[0.82,0.19,0.118],[0.79,0.13,0.082],[0.77,0.0005,0.0005]],mPa,G,40,18);
   // cordones y cadena: el pecho es más ancho, van un poco más adelante
   if(!fem)for(const m of G.children)if(m.isMesh&&m.geometry.type==='CylinderGeometry'&&m.position.y===1.41&&m.position.z===0.13)m.position.z=0.178;
   if(!fem)for(const m of U.chM||[]){m.scale.z*=1.12;m.position.z=m.position.z?m.position.z+0.022:0.006;}
  }
  /* piernas */
  const kn=fem?0.87:1,ex=pa.baggy?0.02:pa.slim?-0.004:0,stripe=pa.stripe?M(pa.stripe,pa.neon?{emissive:pa.stripe,emissiveIntensity:0.9,side:DS}:pa.gold?{metalness:0.75,roughness:0.3,side:DS}:{side:DS}):null;
+ if(!nudo)cadera(caderaP(fem?[[0.96,0.17,0.124],[0.88,0.2,0.134],[0.74,0.2,0.13]]:[[0.96,0.19,0.138],[0.88,0.207,0.143],[0.74,0.21,0.138]],bola(fem?0.097:0.102,0.106,0.11),parte,0),0.96,0.756,mPa);
  U.legs.forEach((LG,i)=>{const s=i?1:-1,KN=U.knees[i],F=U.feet[i],o=k=>s*k;wipe(LG);wipe(KN);F.position.x=o(0.05);
-  const A=[[0.04,0.0005,0.0005,0,o(0.014)],[0.03,0.06,0.07,0,o(0.014)],[-0.01,0.1,0.108,0,o(0.015)],[-0.13,fem?0.101:0.107,0.111,0,o(0.019)],[-0.28,0.092*(fem?0.95:1),0.097*(fem?0.95:1),0,o(0.028)],[-0.42,0.0745*kn,0.081*kn,0,o(0.036)],[-0.45,0.07*kn,0.076*kn,0,o(0.037)],[-0.48,0.0005,0.0005,0,o(0.037)]],
+  const A=[[0.1,0.0005,0.0005,0,o(0.013)],[0.088,0.055,0.066,0,o(0.013)],[0.05,0.093,0.105,0,o(0.013)],[0,fem?0.099:0.104,0.11,0,o(0.015)],[-0.13,fem?0.101:0.107,0.111,0,o(0.019)],[-0.28,0.092*(fem?0.95:1),0.097*(fem?0.95:1),0,o(0.028)],[-0.42,0.0745*kn,0.081*kn,0,o(0.036)],[-0.45,0.07*kn,0.076*kn,0,o(0.037)],[-0.48,0.0005,0.0005,0,o(0.037)]],
    B=[[0.055,0.0005,0.0005,0,o(0.036)],[0.03,0.069*kn,0.075*kn,0,o(0.036)],[0,0.0742*kn,0.0807*kn,0,o(0.036)],[-0.09,0.083*kn,0.084*kn,-0.003,o(0.041)],[-0.2,0.072*kn,0.073*kn,-0.003,o(0.046)],[-0.335,0.049*kn,0.052*kn,0,o(0.05)],[-0.39,0.045*kn,0.05*kn,0,o(0.05)]];
-  if(nudo||pa.short){tubo([[-0.09,...lp(A,-0.09)],...A.slice(3)],mB,LG,30,26);tubo(B,mB,KN,30,26);linea(B,0,KN);if(nudo)linea(B,-0.335,KN);}
+  if(nudo||pa.short){tubo([[-0.09,...lp(A,-0.09)],...A.slice(4)],mB,LG,30,26);tubo(B,mB,KN,30,26);linea(B,0,KN);if(nudo)linea(B,-0.335,KN);}
   if(nudo){wipe(F);const Z=[[-0.082,0.0005,0.0005],[-0.074,0.03,0.05],[-0.045,0.045,0.088],[0,0.05,0.112],[0.05,0.055,0.09],[0.11,0.062,0.064],[0.16,0.056,0.046],[0.19,0.036,0.03],[0.2,0.0005,0.0005]].map(q=>[-q[0],q[1]*(fem?0.92:1),q[2]]);
    const p=sheet((u,v)=>{const a=(u-0.5)*2*PI,k=-0.082+0.282*(0.5-0.5*cos(PI*v)),q=lp(Z,-k),y=q[1]*0.5*(1+cos(a));return V(q[0]*Math.sign(sin(a))*Math.pow(abs(sin(a)),0.8),Math.max(0,y)+0.004,k)},26,22,mB,F,true);p.material=mB.clone();p.material.side=DS;p.rotation.y=s*0.14;}
-  else if(pa.short)tubo([[0.05,0.0005,0.0005,0,o(0.014)],[0.04,0.06,0.075,0,o(0.014)],[0,0.112,0.12,0,o(0.015)],[-0.13,0.118,0.123,0,o(0.019)],[-0.27,0.119,0.124,0,o(0.022)]],mPa,LG,28,22,0.0025);
+  else if(pa.short)tubo([[0.1,0.0005,0.0005,0,o(0.013)],[0.088,0.055,0.066,0,o(0.013)],[0.05,0.1,0.112,0,o(0.013)],[0,0.112,0.12,0,o(0.015)],[-0.13,0.118,0.123,0,o(0.019)],[-0.27,0.119,0.124,0,o(0.022)]],mPa,LG,28,22,0.0025);
   else{const g1=(K,d,e)=>K.map(q=>q[1]<0.01?q:[q[0],q[1]+d+(e?ex*ss(0.05,-0.3,q[0]):ex),q[2]+d+(e?ex*ss(0.05,-0.3,q[0]):ex),q[3],q[4]]),Ap=g1(A,0.007,1),Bp=g1(B.slice(0,4),0.007).concat([[-0.2,0.08*kn+ex,0.083*kn+ex,-0.002,o(0.046)],[-0.33,0.07+ex*1.4,0.074+ex*1.4,0,o(0.05)],[-0.41,0.071+ex*1.5,0.075+ex*1.5,0,o(0.05)]]);
    tubo(Ap,mPa,LG,30,26,0.001);tubo(Bp,mPa,KN,30,26,0.001);
    if(stripe){const r=(Q,y1,y0,p)=>sheet((u,v)=>{const y=y1+(y0-y1)*v,q=lp(Q,y),a=s*PI/2+(u-0.5)*0.42;return V((q[0]+0.0045)*sin(a)+q[3],y,(q[1]+0.0045)*cos(a)+q[2])},3,14,stripe,p);r(Ap,-0.02,-0.42,LG);r(Bp,0,-0.405,KN);}}});
@@ -5824,12 +5829,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=248;
+window.DD_VER=249;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=248" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=249" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
