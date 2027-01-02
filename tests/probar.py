@@ -705,6 +705,7 @@ def juego():
             ok("Al abrir, el menú queda tapado hasta saber si hay sesión", r1 and r2 and n == 1, [r1, r2, n])
             ok("El título de la pantalla de carga no brinca", abs(y1 - y2) <= 6, [y1, y2])
             g.evaluate("()=>{ddSinNube();window.__a=__box.classList.contains('hide');__box.classList.remove('wait')}")
+            ok("La entrada dice BY NOVALINE GAMES", g.is_visible("#ddLogin .by") and "NOVALINE GAMES" in g.inner_text("#ddLogin .by"))
             ok("Sin sesión sale el botón de Google y no se quita solo", not g.evaluate("window.__a") and g.is_visible("#ddGo") and g.evaluate("getComputedStyle(document.querySelector('#ddLogin h1')).opacity") == "1")
             if os.environ.get("DD_FOTO6"): g.screenshot(path=os.environ["DD_FOTO6"])
             c.close()
