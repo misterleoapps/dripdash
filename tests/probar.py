@@ -988,16 +988,15 @@ def juego():
                for(const k of['shirt','pants','shoes','hat','chain','mask'])for(const it of DDX.ITEMS[k]){n++;try{const U=model3D({...base,[k]:it.id}).userData;if(!!U.b2===full.has(it.id))mal.push(g+' '+it.id);}catch(e){mal.push(g+' '+it.id+' '+e.message)}}}
               return[n,mal]}""")
             ok("El maniquí se puede poner toda la ropa suelta", r[0] > 200 and not r[1], r)
-            r = g.evaluate("[0,.05,.1,.2,.29,.3,.35,.4,.5,.7,.9,.999].map(t=>pasoEn(t,.13)).every(q=>[q.f,q.k,q.e,q.h].every(Number.isFinite)&&q.k>=0)&&Math.abs(pasoEn(0,.13).f-pasoEn(.9999,.13).f)<.01&&Math.abs(pasoEn(.2999,.13).e-pasoEn(.3001,.13).e)<.06&&[15,25,36].every(v=>ritmo(v)*60/Math.PI>=175&&ritmo(v)*60/Math.PI<=240)")
-            ok("La carrera del maniquí no tiene saltos y lleva un ritmo natural", r)
             r = g.evaluate("""()=>{const B={g:'f',skin:1,hair:'largo',hc:1,shirt:'s_blanca',pants:'p_lunar',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'},mal=[],n=L=>{let k=0;model3D(L).traverse(m=>{if(m.isMesh)k+=m.geometry.attributes.position.count});return k},calva=n({...B,hair:'calvo'});
               for(const h of['cola','largo','chongo'])if(n({...B,hair:h})<=calva)mal.push(h);
               for(const g of['m','f'])for(const p of['p_lunar','p_ninja','p_dragon','p_lobo','p_jeans'])for(const f of model3D({...B,g,pants:p}).userData.feet)if(Math.abs(Math.abs(f.position.x)-.05)>.001)mal.push(g+p);
               return mal}""")
             ok("El maniquí lleva cabello de mujer y la ropa sigue la forma de sus piernas", not r, r)
-            r = g.evaluate("""()=>{const L={g:'m',skin:4,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'},c=document.createElement('canvas').getContext('2d'),G=model3D(L),U=G.userData;let max=0,min=9;
-              for(let i=0;i<24;i++){const ph=i/24*Math.PI*2;draw3D(c,80,210,100,L,Math.PI,{sw:Math.sin(ph),ph});G.updateMatrixWorld(true);const v=U.feet.map(f=>new THREE.Vector3().setFromMatrixPosition(f.matrixWorld));max=Math.max(max,Math.abs(v[0].y-v[1].y));min=Math.min(min,Math.abs(v[0].x-v[1].x));}return[max,min]}""")
-            ok("Al correr se nota la zancada desde atrás y las piernas no se cruzan", r[0] > .33 and r[1] > .24, r)
+            r = g.evaluate("""()=>{const B={g:'m',skin:4,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'},O={...B,shirt:'s_og23',pants:'p_og23',shoes:'z_og23',mask:'m_og23'},c=document.createElement('canvas').getContext('2d'),mal=[];
+              const pose=(L,ph)=>{draw3D(c,80,210,100,L,Math.PI,{sw:Math.sin(ph),ph});const U=model3D(L).userData;return[...U.legs,...U.knees,...U.arms,...U.elbows].map(o=>o.rotation.x)};let min=9;
+              for(let i=0;i<12;i++){const ph=i/12*Math.PI*2,o=pose(O,ph);for(const g of['m','f']){const L={...B,g},q=pose(L,ph);if(q.some((v,j)=>Math.abs(v-o[j])>.01))mal.push(g+i);const G=model3D(L);G.updateMatrixWorld(true);const x=G.userData.feet.map(f=>new THREE.Vector3().setFromMatrixPosition(f.matrixWorld).x);min=Math.min(min,Math.abs(x[0]-x[1]));}}return[mal,min]}""")
+            ok("El maniquí corre igual que el traje OG 23 y con las piernas abiertas", not r[0] and r[1] > .24, r)
             ok("El maniquí carga sin errores", not g.errs, g.errs)
         c.close(); b.close()
     srv.shutdown()
