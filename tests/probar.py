@@ -990,6 +990,11 @@ def juego():
             ok("El maniquí se puede poner toda la ropa suelta", r[0] > 200 and not r[1], r)
             r = g.evaluate("[0,.05,.1,.2,.3,.34,.35,.4,.5,.7,.9,.999].map(t=>pasoEn(t,.13)).every(q=>[q.f,q.k,q.e,q.h].every(Number.isFinite)&&q.k>=0)&&Math.abs(pasoEn(0,.13).f-pasoEn(.9999,.13).f)<.01&&Math.abs(pasoEn(.3499,.13).e-pasoEn(.3501,.13).e)<.06")
             ok("La carrera del maniquí no tiene saltos", r)
+            r = g.evaluate("""()=>{const B={g:'f',skin:1,hair:'largo',hc:1,shirt:'s_blanca',pants:'p_lunar',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'},mal=[],n=L=>{let k=0;model3D(L).traverse(m=>{if(m.isMesh)k+=m.geometry.attributes.position.count});return k},calva=n({...B,hair:'calvo'});
+              for(const h of['cola','largo','chongo'])if(n({...B,hair:h})<=calva)mal.push(h);
+              for(const g of['m','f'])for(const p of['p_lunar','p_ninja','p_dragon','p_lobo','p_jeans'])for(const f of model3D({...B,g,pants:p}).userData.feet)if(Math.abs(Math.abs(f.position.x)-.05)>.001)mal.push(g+p);
+              return mal}""")
+            ok("El maniquí lleva cabello de mujer y la ropa sigue la forma de sus piernas", not r, r)
             ok("El maniquí carga sin errores", not g.errs, g.errs)
         c.close(); b.close()
     srv.shutdown()
