@@ -986,7 +986,7 @@ def juego():
         ok("Al cerrar y abrir se conserva todo", g.evaluate(s) == a and it in a)
         ok("Compras y buzón sin errores", not g.errs, g.errs)
         # Maniquí (v254): toda la ropa suelta se le puede poner, de hombre y de mujer; los trajes completos salen con su propio cuerpo
-        if "function maniq(" in (ROOT / "index.html").read_text(encoding="utf-8") and g.evaluate("!!document.getElementById('ddPrueba')"):
+        if "function maniq(" in (ROOT / "index.html").read_text(encoding="utf-8"):
             r = g.evaluate("""()=>{const full=new Set(DDX.SUITS.filter(s=>s.full).flatMap(s=>s.items)),mal=[];let n=0;
               for(const g of['m','f']){const base={g,skin:1,hair:g==='m'?'corto':'largo',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'};
                for(const k of['shirt','pants','shoes','hat','chain','mask'])for(const it of DDX.ITEMS[k]){n++;try{const U=model3D({...base,[k]:it.id}).userData;if(!!U.b2===full.has(it.id))mal.push(g+' '+it.id);}catch(e){mal.push(g+' '+it.id+' '+e.message)}}}
