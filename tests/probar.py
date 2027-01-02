@@ -981,6 +981,16 @@ def juego():
         a = g.evaluate(s); g.reload(); g.wait_for_function("window.DDR&&window.DDG"); time.sleep(.5)
         ok("Al cerrar y abrir se conserva todo", g.evaluate(s) == a and it in a)
         ok("Compras y buzón sin errores", not g.errs, g.errs)
+        # Maniquí (v254): toda la ropa suelta se le puede poner, de hombre y de mujer; los trajes completos salen con su propio cuerpo
+        if "function maniq(" in (ROOT / "index.html").read_text(encoding="utf-8") and g.evaluate("!!document.getElementById('ddPrueba')"):
+            r = g.evaluate("""()=>{const full=new Set(DDX.SUITS.filter(s=>s.full).flatMap(s=>s.items)),mal=[];let n=0;
+              for(const g of['m','f']){const base={g,skin:1,hair:g==='m'?'corto':'largo',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'};
+               for(const k of['shirt','pants','shoes','hat','chain','mask'])for(const it of DDX.ITEMS[k]){n++;try{const U=model3D({...base,[k]:it.id}).userData;if(!!U.b2===full.has(it.id))mal.push(g+' '+it.id);}catch(e){mal.push(g+' '+it.id+' '+e.message)}}}
+              return[n,mal]}""")
+            ok("El maniquí se puede poner toda la ropa suelta", r[0] > 200 and not r[1], r)
+            r = g.evaluate("[0,.05,.1,.2,.3,.34,.35,.4,.5,.7,.9,.999].map(t=>pasoEn(t,.13)).every(q=>[q.f,q.k,q.e,q.h].every(Number.isFinite)&&q.k>=0)&&Math.abs(pasoEn(0,.13).f-pasoEn(.9999,.13).f)<.01&&Math.abs(pasoEn(.3499,.13).e-pasoEn(.3501,.13).e)<.06")
+            ok("La carrera del maniquí no tiene saltos", r)
+            ok("El maniquí carga sin errores", not g.errs, g.errs)
         c.close(); b.close()
     srv.shutdown()
 
