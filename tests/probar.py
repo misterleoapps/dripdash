@@ -572,12 +572,16 @@ def juego():
             ms = g.evaluate("()=>{const t=performance.now();document.getElementById('bShop').click();return performance.now()-t}")
             ok("La Tienda abre sin congelarse", ms < 900, ms)
             VACIAS = """s=>[...document.querySelectorAll(s+' canvas[data-th]')].filter(c=>c.offsetParent&&c.getBoundingClientRect().top<innerHeight).filter(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]>99)return false;return true}).length"""
+            def vacias(donde):  # espera a que terminen: cuánto tardan depende de la computadora de la prueba
+                t = time.time(); time.sleep(.5)
+                while (n := g.evaluate(VACIAS, donde)) and time.time() - t < 15: time.sleep(.2)
+                return n
             r = []
             for sc in ("hoy", "prem", "paq", "traje"):
-                g.evaluate("k=>document.querySelector(`#shNav [data-sc=${k}]`).click()", sc); time.sleep(3); r.append(g.evaluate(VACIAS, "#shop"))
+                g.evaluate("k=>document.querySelector(`#shNav [data-sc=${k}]`).click()", sc); r.append(vacias("#shop"))
                 if os.environ.get("DD_FOTO4"): g.screenshot(path=os.environ["DD_FOTO4"] + sc + ".png")
-            g.evaluate("()=>{DDR.show('menu');document.getElementById('bPass').click()}"); time.sleep(3); r.append(g.evaluate(VACIAS, "#pass"))
-            g.evaluate("()=>{DDR.show('menu');openWard()}"); time.sleep(3); g.evaluate("document.getElementById('ward').scrollTop=600"); time.sleep(3); r.append(g.evaluate(VACIAS, "#ward"))
+            g.evaluate("()=>{DDR.show('menu');document.getElementById('bPass').click()}"); r.append(vacias("#pass"))
+            g.evaluate("()=>{DDR.show('menu');openWard()}"); time.sleep(3); g.evaluate("document.getElementById('ward').scrollTop=600"); r.append(vacias("#ward"))
             if os.environ.get("DD_FOTO4"): g.screenshot(path=os.environ["DD_FOTO4"] + "ward.png")
             ok("Todas las prendas a la vista se dibujan", r == [0] * 6, r)
             ok("Tienda rápida sin errores", not g.errs, g.errs)
@@ -990,10 +994,11 @@ def juego():
             ok("El maniquí se puede poner toda la ropa suelta", r[0] > 200 and not r[1], r)
             r = g.evaluate("""()=>{const B={g:'f',skin:1,hair:'largo',hc:1,shirt:'s_blanca',pants:'p_lunar',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'},mal=[],n=L=>{let k=0;model3D(L).traverse(m=>{if(m.isMesh)k+=m.geometry.attributes.position.count});return k},calva=n({...B,hair:'calvo'});
               for(const h of['cola','largo','chongo'])if(n({...B,hair:h})<=calva)mal.push(h);
+              const C={...B,g:'m'},cv=n({...C,hair:'calvo'});for(const h of['corto','rapado','rizado'])if(n({...C,hair:h})<=cv)mal.push(h);
               const D={...B,mask:'m_dragon',hat:'h_rubi'};if(n(D)<=n({...D,hair:'calvo'}))mal.push('sin cabello con la máscara Dragón');
               for(const g of['m','f'])for(const p of['p_lunar','p_ninja','p_dragon','p_lobo','p_jeans'])for(const f of model3D({...B,g,pants:p}).userData.feet)if(Math.abs(Math.abs(f.position.x)-.05)>.001)mal.push(g+p);
               return mal}""")
-            ok("El maniquí lleva cabello de mujer y la ropa sigue la forma de sus piernas", not r, r)
+            ok("El maniquí lleva cabello (hombre y mujer) y la ropa sigue la forma de sus piernas", not r, r)
             r = g.evaluate("""()=>{const B={g:'m',skin:4,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'},O={...B,shirt:'s_og23',pants:'p_og23',shoes:'z_og23',mask:'m_og23'},c=document.createElement('canvas').getContext('2d'),mal=[];
               const pose=(L,ph)=>{draw3D(c,80,210,100,L,Math.PI,{sw:Math.sin(ph),ph});const U=model3D(L).userData;return[...U.legs,...U.knees,...U.arms,...U.elbows].map(o=>o.rotation.x)};let min=9;
               for(let i=0;i<12;i++){const ph=i/12*Math.PI*2,o=pose(O,ph);for(const g of['m','f']){const L={...B,g},q=pose(L,ph);if(q.some((v,j)=>Math.abs(v-o[j])>.01))mal.push(g+i);const G=model3D(L);G.updateMatrixWorld(true);const x=G.userData.feet.map(f=>new THREE.Vector3().setFromMatrixPosition(f.matrixWorld).x);min=Math.min(min,Math.abs(x[0]-x[1]));}}return[mal,min]}""")
