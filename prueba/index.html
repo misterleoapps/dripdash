@@ -3446,7 +3446,7 @@ function maniq(G,T,L,fem,tor,pel,nudo,H){
    Z+=nz*0.0035*g((Y+0.058)/0.011)*g(X/0.024);Z-=nz*0.0042*g((Y+0.0585)/0.003)*g(X/0.019);Z+=0.003*g((Y+0.085)/0.014)*g(X/0.024);}return V(X,Y,Z)};
  sheet((u,v)=>{const w=u-0.5,a=2*PI*(w*0.36+2.56*w*w*w),b=PI*v;return cara(sin(b)*sin(a),cos(b),sin(b)*cos(a))},40,34,mB,Hd,true);
  /* ojos */
- const ojos=!kM||L.mask==='m_dragon',conPelo=fem&&!capu&&(!kM||L.mask==='m_dragon'&&L.hat!=='h_none')&&HAIRS.f.includes(L.pelo);
+ const ojos=!kM||L.mask==='m_dragon',conPelo=!capu&&(!kM||L.mask==='m_dragon'&&L.hat!=='h_none')&&HAIRS[L.g].includes(L.pelo);
  if(ojos){const mW=M('#f7f7fb',{roughness:0.22}),mI=M(fem?'#5a3a24':'#4a2f1d',{roughness:0.2}),mP=new T.MeshBasicMaterial({color:0x08070a}),mG=new T.MeshBasicMaterial({color:0xffffff}),mL=M('#24222c',{roughness:0.6});
  for(const s of[-1,1]){const O=new T.Group();O.position.set(s*0.043,0.0185,0.0885);O.rotation.y=s*0.22;O.scale.set(fem?1.42:1.36,fem?1.5:1.22,1);if(fem)O.rotation.z=s*0.09;Hd.add(O);
   add(new T.SphereGeometry(0.0205,12,8),mW,0,0,0,O);add(new T.CircleGeometry(0.0106,22),mI,-s*0.0035,0,0.0197,O);add(new T.CircleGeometry(0.0058,16),mP,-s*0.0035,0,0.0203,O);add(new T.CircleGeometry(0.0023,10),mG,-s*0.0035+0.0037,0.004,0.0209,O);
@@ -3460,16 +3460,19 @@ function maniq(G,T,L,fem,tor,pel,nudo,H){
   labio(fem?0.0075:0.0056,true);labio(fem?0.0095:0.0072,false);
   sheet((u,v)=>{const x=(u*2-1)*W*1.04;return en(x,md(x)+(0.5-v)*0.0019,0.0024)},14,1,M('#3a2a33',{roughness:0.8,side:DS}),Hd);}
  if(!(conPelo&&L.pelo==='largo'))for(const s of[-1,1])add(new T.SphereGeometry(0.029,10,8),mB,s*(fem?0.119:0.127),-0.004,-0.004,Hd).scale.set(0.36,1,0.68);
- /* cabello de mujer: una capa que sigue la forma de la cabeza, con mechones */
+ /* cabello: una capa que sigue la forma de la cabeza, con mechones */
  if(conPelo){const hs=L.pelo,cap=!!get('hat',L.hat).cap,hc=HAIRCOL[L.hc]||HAIRCOL[0];
   const ht=tex3(512,256,(c,w,h)=>{c.fillStyle=hc;c.fillRect(0,0,w,h);const r=seeded('pelo'+hc);for(let i=0;i<420;i++){const x=r()*w,d=(r()-0.5)*14;c.strokeStyle=r()<0.42?'rgba(255,255,255,.075)':'rgba(0,0,0,.2)';c.lineWidth=1+r()*2.5;c.beginPath();c.moveTo(x,0);c.quadraticCurveTo(x+d,h*0.5,x+d*0.4,h);c.stroke();}});ht.wrapS=T.RepeatWrapping;
-  const mH=new T.MeshStandardMaterial({map:ht,roughness:0.62,side:DS});
-  const th=0.0135;
+  const rap=hs==='rapado',riz=hs==='rizado',corto=hs==='corto',mH=new T.MeshStandardMaterial(Object.assign({map:ht,roughness:0.62,side:DS},rap?{transparent:true,opacity:0.66,roughness:0.92}:{})),th=rap?0.0042:riz?0.016:corto?0.0125:0.0135;
   // hasta dónde baja el pelo según hacia dónde mira: frente, patilla, detrás de la oreja y nuca
-  const LIN=[[0,1.0],[0.45,1.02],[0.8,1.12],[1.05,1.33],[1.25,1.5],[1.42,1.5],[1.6,1.36],[1.85,1.55],[2.2,2.0],[PI,2.06]],bl=a=>{a=abs(a);for(let i=1;i<LIN.length;i++)if(a<=LIN[i][0]){const[p,q]=LIN[i-1],[r,s]=LIN[i],t=ss(p,r,a);return q+(s-q)*t}return LIN[LIN.length-1][1]};
+  const LIN=[[0,fem?1.0:0.93],[0.45,fem?1.02:0.95],[0.8,fem?1.12:1.04],[1.05,1.33],[1.25,fem?1.5:1.62],[1.42,fem?1.5:1.6],[1.6,1.36],[1.85,1.55],[2.2,2.0],[PI,2.06]],bl=a=>{a=abs(a);for(let i=1;i<LIN.length;i++)if(a<=LIN[i][0]){const[p,q]=LIN[i-1],[r,s]=LIN[i],t=ss(p,r,a);return q+(s-q)*t}return LIN[LIN.length-1][1]};
   sheet((u,v)=>{const a=(u-0.5)*2*PI,b=bl(a)*v,p=cara(sin(b)*sin(a),cos(b),sin(b)*cos(a)),n=p.clone().normalize();
-   let o=th*Math.pow(Math.max(0,1-Math.pow(v,14)),0.5)-0.001;o+=(0.0022*sin(a*17+4*sin(v*3))+0.0014*sin(a*31+v*5))*ss(0.05,0.4,v);
-   if(cap)o*=1-0.55*ss(1.15,0.8,b);return p.addScaledVector(n,o)},48,14,mH,Hd,true);
+   let o=th*Math.pow(Math.max(0,1-Math.pow(v,rap?9:14)),0.5)-0.001;if(!rap)o+=(0.0022*sin(a*17+4*sin(v*3))+0.0014*sin(a*31+v*5))*ss(0.05,0.4,v);
+   if(corto&&!cap)o+=(0.019+0.007*sin(a*9+v*4))*ss(0.15,0.6,cos(a))*g((v-0.62)/0.34)+0.009*g(v/0.5); // copete
+   if(cap&&!rap)o*=1-0.55*ss(1.15,0.8,b);return p.addScaledVector(n,o)},48,14,mH,Hd,true);
+  if(riz){ // rizos: bolitas repartidas parejo sobre la cabeza; con gorra solo se ven las de abajo
+   const N=250,rd=seeded('rizos');for(let i=0;i<N;i++){const y=1-2*(i+0.5)/N,b=Math.acos(y),a=((i*2.39996)%(2*PI))-PI;if(b>bl(a)*0.97||cap&&b<1.36)continue;
+    const q=cara(sin(b)*sin(a),cos(b),sin(b)*cos(a)),n=q.clone().normalize(),k=ss(1.0,0.72,b/bl(a)),c=q.addScaledVector(n,(cap?0.003:0.008)+(cap?0.004:0.011)*k+0.005*rd()),e=add(new T.SphereGeometry(0.0135+0.005*k+0.003*rd(),7,5),mH,c.x,c.y,c.z,Hd);e.rotation.set(rd()*3,rd()*3,0);}}
   if(hs==='largo'){const R=(u,v,o)=>{const a=PI+(u-0.5)*3.75,y=0.055-0.34*v,rx=0.123-0.03*(1-ss(0,0.2,v))+0.03*ss(0,0.75,v)-0.008*ss(0.75,1,v),rz=0.128-0.03*(1-ss(0,0.2,v))+0.012*v,w=0.0035*sin(u*52+v*3)+0.0018*sin(u*95);return V((rx+w+o)*sin(a),y,(rz+w+o)*cos(a)*(cos(a)>0?0.8:1)-0.004)};
    sheet((u,v)=>R(u,v,0.006),60,18,mH,Hd);sheet((u,v)=>R(u,v,-0.012),40,10,mH,Hd);sheet((u,v)=>R(u,1,0.006-0.018*v),60,2,mH,Hd);for(const e of[0,1])sheet((u,v)=>R(e,v,0.006-0.018*u),2,18,mH,Hd);}
   if(hs==='cola'){ // cola de caballo con su liga
@@ -4375,8 +4378,8 @@ function renderWard(){
   const b2=!!document.getElementById('ddPrueba');
   wb.innerHTML=(b2?`<p class="lbl">Personaje (prueba)</p><div class="opt">${[[2,'🆕 Maniquí'],[0,'Actual']].map(([v,n])=>`<button data-b2="${v}" class="${body2()===v?'on':''}">${n}</button>`).join('')}</div>${body2()===2?`<div class="opt" style="margin-top:8px"><button data-nu="1" class="${B2N?'on':''}">${B2N?'👕 Ver con ropa':'👤 Ver sin ropa'}</button></div>`:''}${body2()&&!B2N&&!body2Ok(L)?'<p class="note">Llevas un traje completo: esos salen con su propio cuerpo. Ponte ropa suelta para ver al maniquí.</p>':''}`:'')+`<p class="lbl">Género</p><div class="opt">${[['m','Hombre'],['f','Mujer']].map(([g,n])=>`<button data-g="${g}" class="${L.g===g?'on':''}">${n}</button>`).join('')}</div>
   <p class="lbl">Color de piel</p><div class="opt">${SKIN.map((c,i)=>i===4&&!body2()?'':`<button data-s="${i}" class="${L.skin===i?'on':''}" style="background:${i===4?'#eceaf6':c}" aria-label="${i===4?'Blanco de maniquí':'Tono '+(i+1)}"></button>`).join('')}</div>
-  ${body2()&&L.g==='m'?'':`<p class="lbl">Cabello</p><div class="opt">${HAIRS[L.g].concat(body2()?['calvo']:[]).map(h=>`<button data-h="${h}" class="${L.hair===h?'on':''}">${HAIRN[h]}</button>`).join('')}</div>
-  <p class="lbl">Color de pelo</p><div class="opt">${HAIRCOL.map((c,i)=>`<button data-c="${i}" class="${L.hc===i?'on':''}" style="background:${c}" aria-label="Color ${i+1}"></button>`).join('')}</div>`}`;
+  <p class="lbl">Cabello</p><div class="opt">${HAIRS[L.g].concat(body2()?['calvo']:[]).map(h=>`<button data-h="${h}" class="${L.hair===h?'on':''}">${HAIRN[h]}</button>`).join('')}</div>
+  <p class="lbl">Color de pelo</p><div class="opt">${HAIRCOL.map((c,i)=>`<button data-c="${i}" class="${L.hc===i?'on':''}" style="background:${c}" aria-label="Color ${i+1}"></button>`).join('')}</div>`;
   for(const b of wb.querySelectorAll('button'))b.onclick=()=>{const d=b.dataset;if(d.b2){B2N=false;setBody2(+d.b2);}if(d.nu)B2N=!B2N;if(d.g){L.g=d.g;L.hair=HAIRS[d.g][0];fixSuit(L)}if(d.s)L.skin=+d.s;if(d.h)L.hair=d.h;if(d.c)L.hc=+d.c;persist();renderWard()};
  }else if(tab==='suit'){
   const cur=su=>su.items.every(id=>L[catOf(id)]===id),tri=su=>su.items.every(id=>wPrev[catOf(id)]===id);
@@ -5879,12 +5882,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=259;
+window.DD_VER=260;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=259" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=260" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
