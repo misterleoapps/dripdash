@@ -3263,13 +3263,11 @@ function solKit(G,T,L,fem,tor,wr){
   if(!wr){const hn=add(new T.SphereGeometry(0.045,16,12),mSk,0,-0.245,0.004,EL);hn.scale.set(0.5,1.12,0.95);const th=add(new T.CapsuleGeometry(0.012,0.035,3,8),mSk,-s*0.006,-0.226,0.036,EL);th.rotation.x=0.45;}});
  U.out=wr?0.03:0.1;hipMerge(T,U._mine);
 }
-/* ---------- Personaje nuevo (solo en la versión de prueba): cuerpo modelado, hombre y mujer ----------
-   Usa las mismas articulaciones que el actual, así corre, salta y baila igual. La ropa que todavía no está ajustada sale con el personaje actual. */
-// 2 = maniquí igual a la imagen de Mister Leo, 0 = el personaje de siempre
-let B2=null,B2N=false;
-const body2=()=>{if(!document.getElementById('ddPrueba'))return 0;if(B2===null){B2=2;try{const v=localStorage.getItem('dd_cuerpo2');if(v==='0')B2=0}catch(e){}}return B2};
-const b2Nudo=()=>B2N&&body2()===2&&tab==='body'&&!$('ward').classList.contains('hidden'); // ver el maniquí sin ropa: solo en Vestidor → Cuerpo
-function setBody2(v){B2=v;try{localStorage.setItem('dd_cuerpo2',v)}catch(e){}if(R3)R3.cache.clear();THC.clear();SPR.clear();}
+/* ---------- Maniquí: el personaje principal, hombre y mujer (para todos desde la v261) ----------
+   Usa las mismas articulaciones que los trajes completos, así corre, salta y baila igual. */
+// Verlo sin ropa: solo en la versión de prueba, en Vestidor → Cuerpo
+let B2N=false;
+const b2Nudo=()=>B2N&&!!document.getElementById('ddPrueba')&&tab==='body'&&!$('ward').classList.contains('hidden');
 // Solo los trajes de una sola pieza salen con su propio cuerpo; toda la ropa suelta se le pone al maniquí
 function body2Ok(L){return![L.shirt,L.pants,L.shoes,L.mask].some(q=>FULLOF[q])}
 const B2KIT=L=>[L.shirt,L.pants,L.shoes,L.mask].some(q=>/_(ninja|dragon|lobo)$/.test(q))||!!get('pants',L.pants).luna||isSol(L.shirt);
@@ -3483,10 +3481,10 @@ function maniq(G,T,L,fem,tor,pel,nudo,H){
  }
  if(U.hatM.length){const HG=new T.Group();HG.position.set(0,0.052,-0.002);HG.rotation.x=-0.05;Hd.add(HG);for(const m of U.hatM){Hd.remove(m);HG.add(m);m.position.y-=0.06;}HG.scale.set(0.93,0.9,0.93);}
 }
-function model3D(L){const R=R3,key=JSON.stringify([L.g,L.skin,L.hair,L.hc,L.shirt,L.pants,L.shoes,L.hat,L.chain,L.mask,L.pio,body2(),b2Nudo()]);
+function model3D(L){const R=R3,key=JSON.stringify([L.g,L.skin,L.hair,L.hc,L.shirt,L.pants,L.shoes,L.hat,L.chain,L.mask,L.pio,b2Nudo()]);
  let G=R.cache.get(key);if(G){R.cache.delete(key);R.cache.set(key,G);return G;} // el usado pasa al final: así nunca se borra tu propio personaje
  const nudo=b2Nudo();if(nudo)L=Object.assign({},L,{shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'});
- if(body2()===2&&body2Ok(L))L=Object.assign({},L,{hair:'calvo',pelo:L.hair}); // el cabello del maniquí lo pone maniq
+ if(body2Ok(L))L=Object.assign({},L,{hair:'calvo',pelo:L.hair}); // el cabello del maniquí lo pone maniq
  const T=THREE;G=new T.Group();G.userData={arms:[],legs:[],elbows:[],knees:[],feet:[]};
  const sh=get('shirt',L.shirt),pa=get('pants',L.pants),zo=get('shoes',L.shoes),ht=get('hat',L.hat),S=wrapSu(L)||sh.st,fem=L.g==='f',hs=L.hair;
  const sk=SKIN[L.skin]||SKIN[0],hc=HAIRCOL[L.hc]||HAIRCOL[0],long=!SHORTSL.includes(S),DS=T.DoubleSide;
@@ -3665,10 +3663,10 @@ function model3D(L){const R=R3,key=JSON.stringify([L.g,L.skin,L.hair,L.hc,L.shir
  if(!EPIC[S]&&[L.shirt,L.pants,L.shoes,L.mask].some(q=>/_(dragon|lobo|fugi[vbr]?)$/.test(q)))realKit(G,T,L,fem,tor,[pv,pv2],hc);
  if(pa.luna&&!HIP[S]&&!EPIC[S])lunaKit(G,T,L,fem,tor,[pv,pv2]);
  if(S==='sol')solKit(G,T,L,fem,tor);
- if(body2()&&body2Ok(L)){G.userData.b2=body2();G.userData.kit=B2KIT(L);maniKit(G,T,L,fem,tor,[pv,pv2],hc,nudo);}
+ if(body2Ok(L)){G.userData.b2=2;G.userData.kit=B2KIT(L);maniKit(G,T,L,fem,tor,[pv,pv2],hc,nudo);}
  G.userData.skc=sk;const lw=!!pa.luna&&(S==='mwrap'||S==='fwrap');G.userData.lu=lw;G.userData.sol=!!sh.sol;if(HIP[S]){hipSuit(G,T,S,fem);if(lw)lunaKit(G,T,L,fem,tor,[],1);if(sh.sol)solKit(G,T,L,fem,null,1);}else if(EPIC[S]){G.userData.skin=mSk;epicSuit(G,T,S,fem,rad,tor);}
  G.scale.setScalar(EPIC[S]||1.04);if(S==='festivo')G.scale.set(1.13,0.9,1.08);if(HIP[S])G.scale.set(fem?1.05:1.12,0.94,fem?1.05:1.1);if(GIRL[S])G.scale.set(1.05,GIRL[S]===1?0.94:0.95,1.05);if(G.userData.nk){const w=G.userData.nk===2;G.scale.set(w?(fem?1.1:1.15):fem?1.04:1.09,w?0.955:0.98,w?1.1:fem?1.04:1.09);}
- if(body2()&&body2Ok(L))aligera(T,G);
+ if(body2Ok(L))aligera(T,G);
  R.cache.set(key,G);if(R.cache.size>40){const k0=R.cache.keys().next().value,old=R.cache.get(k0);R.cache.delete(k0);old.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)[].concat(o.material).forEach(mm=>{if(mm.map&&!mm.map.keep)mm.map.dispose();mm.dispose()})});}
  return G}
 function avatar(cv,L){if(cv._raf){cancelAnimationFrame(cv._raf);cv._raf=0}const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);const u=cv.height/2.15;drawFront(g,cv.width/2,cv.height-u*0.1,u,L);}
@@ -4375,12 +4373,11 @@ function renderWard(){
   if(!secAll.some(inView))vw+=`<p class="sub">${mine?(tab==='suit'?'Todavía no tienes trajes completos. Mira los que hay en POR CONSEGUIR.':'Todavía no tienes nada aquí.'):'🎉 ¡Ya tienes todo lo de esta sección!'}</p>`;}
  const wireVw=()=>{for(const b of wb.querySelectorAll('[data-vw]'))b.onclick=()=>{if(wView===b.dataset.vw)return;nwFlush();wView=b.dataset.vw;renderWard();};};
  if(tab==='body'){
-  const b2=!!document.getElementById('ddPrueba');
-  wb.innerHTML=(b2?`<p class="lbl">Personaje (prueba)</p><div class="opt">${[[2,'🆕 Maniquí'],[0,'Actual']].map(([v,n])=>`<button data-b2="${v}" class="${body2()===v?'on':''}">${n}</button>`).join('')}</div>${body2()===2?`<div class="opt" style="margin-top:8px"><button data-nu="1" class="${B2N?'on':''}">${B2N?'👕 Ver con ropa':'👤 Ver sin ropa'}</button></div>`:''}${body2()&&!B2N&&!body2Ok(L)?'<p class="note">Llevas un traje completo: esos salen con su propio cuerpo. Ponte ropa suelta para ver al maniquí.</p>':''}`:'')+`<p class="lbl">Género</p><div class="opt">${[['m','Hombre'],['f','Mujer']].map(([g,n])=>`<button data-g="${g}" class="${L.g===g?'on':''}">${n}</button>`).join('')}</div>
-  <p class="lbl">Color de piel</p><div class="opt">${SKIN.map((c,i)=>i===4&&!body2()?'':`<button data-s="${i}" class="${L.skin===i?'on':''}" style="background:${i===4?'#eceaf6':c}" aria-label="${i===4?'Blanco de maniquí':'Tono '+(i+1)}"></button>`).join('')}</div>
-  <p class="lbl">Cabello</p><div class="opt">${HAIRS[L.g].concat(body2()?['calvo']:[]).map(h=>`<button data-h="${h}" class="${L.hair===h?'on':''}">${HAIRN[h]}</button>`).join('')}</div>
+  wb.innerHTML=(document.getElementById('ddPrueba')?`<div class="opt"><button data-nu="1" class="${B2N?'on':''}">${B2N?'👕 Ver con ropa':'👤 Ver sin ropa (prueba)'}</button></div>`:'')+(body2Ok(L)?'':'<p class="note">Llevas un traje completo: ese sale con su propio cuerpo. Ponte ropa suelta para ver tu color de piel y tu cabello.</p>')+`<p class="lbl">Género</p><div class="opt">${[['m','Hombre'],['f','Mujer']].map(([g,n])=>`<button data-g="${g}" class="${L.g===g?'on':''}">${n}</button>`).join('')}</div>
+  <p class="lbl">Color de piel</p><div class="opt">${SKIN.map((c,i)=>`<button data-s="${i}" class="${L.skin===i?'on':''}" style="background:${i===4?'#eceaf6':c}" aria-label="${i===4?'Blanco de maniquí':'Tono '+(i+1)}"></button>`).join('')}</div>
+  <p class="lbl">Cabello</p><div class="opt">${HAIRS[L.g].concat('calvo').map(h=>`<button data-h="${h}" class="${L.hair===h?'on':''}">${HAIRN[h]}</button>`).join('')}</div>
   <p class="lbl">Color de pelo</p><div class="opt">${HAIRCOL.map((c,i)=>`<button data-c="${i}" class="${L.hc===i?'on':''}" style="background:${c}" aria-label="Color ${i+1}"></button>`).join('')}</div>`;
-  for(const b of wb.querySelectorAll('button'))b.onclick=()=>{const d=b.dataset;if(d.b2){B2N=false;setBody2(+d.b2);}if(d.nu)B2N=!B2N;if(d.g){L.g=d.g;L.hair=HAIRS[d.g][0];fixSuit(L)}if(d.s)L.skin=+d.s;if(d.h)L.hair=d.h;if(d.c)L.hc=+d.c;persist();renderWard()};
+  for(const b of wb.querySelectorAll('button'))b.onclick=()=>{const d=b.dataset;if(d.nu)B2N=!B2N;if(d.g){L.g=d.g;L.hair=HAIRS[d.g][0];fixSuit(L)}if(d.s)L.skin=+d.s;if(d.h)L.hair=d.h;if(d.c)L.hc=+d.c;persist();renderWard()};
  }else if(tab==='suit'){
   const cur=su=>su.items.every(id=>L[catOf(id)]===id),tri=su=>su.items.every(id=>wPrev[catOf(id)]===id);
   wb.innerHTML=vw+(Object.keys(wPrev).length?`<p class="note">👀 Estás probando un traje que no tienes. Al salir del vestidor vuelve tu ropa.</p>`:'')+`<p class="note">Los trajes con la etiqueta <b>TRAJE COMPLETO</b> son de una sola pieza: se ponen completos y no se combinan con otras camisas, pantalones, tenis, gorras ni máscaras. La cadena sí la puedes llevar.</p><div class="grid">${nwFirst(SUITS.filter(inView),suNew).map(su=>{const i=SUITS.indexOf(su),own=su.items.every(id=>owns(byId(id))),on=cur(su);
@@ -5882,12 +5879,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=260;
+window.DD_VER=261;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=260" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=261" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
