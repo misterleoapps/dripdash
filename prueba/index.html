@@ -1235,14 +1235,14 @@ function pasoEn(t,ln){const f=pasoK(PASO.m,t),k=pasoK(PASO.r,t),e=t<0.3?pasoK(PA
 // Pasos del maniquí: van con el tiempo, no con la pista. De 180 a 235 pasos por minuto, como un corredor real (con la pista pasaban de 300 y parecía caminar rápido)
 function ritmo(v){return 9.4+Math.min(1,Math.max(0,(v-15)/21))*2.9}
 const faseDe=L=>body2()&&body2Ok(L)?run.pz||0:run.u*0.9;
-function pasoNatural(m,U,p,ry,run,idle){const ci=U.b2===2?(run?0.05:idle?0.04:0.05):(run?0.035:0.01),S=[-1,1];
- if(run&&!p.air&&p.ph!=null){const TP=Math.PI*2,ln=0.19,T=[0,1].map(i=>((((p.ph+Math.PI/2+i*Math.PI)/TP+0.77)%1)+1)%1),Q=T.map(t=>pasoEn(t,ln));
-  U.legs.forEach((l,i)=>{l.rotation.set(-Q[i].f,0,0);U.knees[i].rotation.set(Q[i].k,0,0);U.feet[i].rotation.set(Q[i].e,0,0);});
-  const q=T[0]%0.5,ap=T[0]<0.5?0:1;let h;if(q<0.3)h=Q[ap].h;else{const x=(q-0.3)/0.2;h=pasoEn(0.2999,ln).h*(1-x)+pasoEn(0,ln).h*x+0.085*4*x*(1-x);} // salto entre un pie y otro
-  m.position.y=Math.max(h,Q[0].h,Q[1].h)*m.scale.y;
+function pasoNatural(m,U,p,ry,run,idle){const ci=run?-0.035:U.b2===2?(idle?0.04:0.05):0.01,S=[-1,1];
+ if(run&&!p.air&&p.ph!=null){const TP=Math.PI*2,ln=0.2,T=[0,1].map(i=>((((p.ph+Math.PI/2+i*Math.PI)/TP+0.77)%1)+1)%1),Q=T.map(t=>pasoEn(t,0));
+  U.legs.forEach((l,i)=>{l.rotation.set(-Q[i].f-ln,0,0);U.knees[i].rotation.set(Q[i].k,0,0);U.feet[i].rotation.set(Q[i].e,0,0);});
+  const q=T[0]%0.5,ap=T[0]<0.5?0:1;let h;if(q<0.3)h=Q[ap].h;else{const x=(q-0.3)/0.2;h=pasoEn(0.2999,0).h*(1-x)+pasoEn(0,0).h*x+0.085*4*x*(1-x);} // salto entre un pie y otro
+  m.position.y=(Math.max(h,Q[0].h,Q[1].h)+0.86*(1-Math.cos(ln)))*m.scale.y;m.position.z=-0.86*Math.sin(ln)*Math.cos(ry); // el cuerpo se inclina desde la cadera, las piernas no
   // los hombros giran contra las piernas, el cuerpo se carga sobre el pie que pisa y la cabeza sigue mirando al frente
   const sw=Math.sin(p.ph),tw=0.2*sw,ld=Math.cos(p.ph-0.35)*0.04;m.rotation.set(ln*Math.cos(ry),ry-tw,ld*Math.cos(ry));if(U.head)U.head.rotation.set(-0.13,tw,-ld);
-  U.legs.forEach(l=>{l.rotation.y=tw*0.8;});
+  U.legs.forEach(l=>{l.rotation.order='YXZ';l.rotation.y=tw;});
   U.arms.forEach((a,i)=>{const s=i?1:-1,d=s*sw;a.rotation.set(0.24+d*0.98,0,s*(0.2+0.1*Math.max(0,d)));U.elbows[i].rotation.set(-1.62+0.28*d,0,-s*(0.1+0.3*Math.max(0,-d)));});}
  U.legs.forEach((l,i)=>{l.rotation.z-=S[i]*ci;U.feet[i].rotation.z+=S[i]*ci;U.feet[i].rotation.y-=S[i]*(run?0.06:0.03);});}
 function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
@@ -1277,9 +1277,9 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
   const mxr=(o,x,y,z,q)=>o.set(o.x+(x-o.x)*q,o.y+(y-o.y)*q,o.z+(z-o.z)*q),fl=run?p.fall||0:0,ld=run?p.land||0:0;
   if(fl>0){U.arms.forEach((a,i)=>mxr(a.rotation,-0.35,0,(i?1:-1)*1.75,fl));U.elbows.forEach(e=>mxr(e.rotation,-0.35,0,0,fl));
    mxr(U.legs[0].rotation,-0.75,0,-0.08,fl);mxr(U.knees[0].rotation,1.1,0,0,fl);mxr(U.legs[1].rotation,-0.2,0,0.08,fl);mxr(U.knees[1].rotation,0.45,0,0,fl);}
-  if(ld>0){const a=0.9,th=-0.38*ld;U.legs.forEach((l,i)=>{mxr(l.rotation,-(a+0.38),0,(i?1:-1)*0.16,ld);mxr(U.knees[i].rotation,2*a,0,0,ld);mxr(U.feet[i].rotation,-a,0,0,ld);});
+  if(ld>0){const a=0.9,th=-0.38*ld;U.legs.forEach((l,i)=>{mxr(l.rotation,-(a+0.38),0,(i?1:-1)*0.16,ld);mxr(U.knees[i].rotation,2*a,0,0,ld);mxr(U.feet[i].rotation,U.b2?-0.42:-a,0,0,ld);});
    U.arms.forEach((o,i)=>mxr(o.rotation,0.35,0,(i?1:-1)*0.95,ld));U.elbows.forEach(e=>mxr(e.rotation,-0.5,0,0,ld));
-   m.rotation.x=th;m.position.y=m.position.y*(1-ld)+0.86*(1+(Math.cos(a)-1)*ld)-0.86*Math.cos(th);m.position.z=-0.86*Math.sin(th);}
+   m.rotation.x=th;m.position.y=m.position.y*(1-ld)+0.86*(1+(Math.cos(a)-1)*ld)-0.86*Math.cos(th);m.position.z=-0.86*Math.sin(th);if(U.b2)m.position.y+=0.07*ld;}
   // ↔️ Cambio de carril (ver TURN): la cabeza mira, el pie contrario empuja y baja la cadera, el cuerpo se inclina y los brazos equilibran
   const tw=run&&p.turn?(1-Math.min(1,p.slide>0?p.slide:0))*(1-0.7*ld)*(p.board?0.62:1):0;
   if(tw){const l=p.turn.l*tw,f=p.turn.f*tw,h=p.turn.h*tw,r=p.turn.a*tw,g1=p.board?0.3:p.air?0.5:1,w=1-fl,ad=(v,x,z)=>{v.x+=x;v.z+=z};
@@ -1301,12 +1301,14 @@ function draw3D(g,px,py,u,L,ry,p){const R=init3D();if(!R)return false;size3D();
    if(U.head)U.head.rotation.x=0.45*k;
    const a=th*k;m.rotation.x=a;m.rotation.y=ry+0.32*k;m.position.y=m.position.y*(1-k)+(0.86+(0.27-0.86)*k)-0.86*Math.cos(a);m.position.z=-0.86*Math.sin(a);}
   if(run&&p.board)skatePose(m,U,p,ry,k,ld,fl);
+  // la pista se ve desde arriba: el corredor se ve con ese mismo ángulo, así se nota qué pie va adelante y cuál atrás
+  let baja=0;if(U.b2&&run&&!p.board&&Math.cos(ry)<-0.5){baja=0.12;const a=0.34*(1-0.9*k),y=m.position.y,z=m.position.z;m.rotation.x+=a;m.position.y=y*Math.cos(a)-z*Math.sin(a)+baja;m.position.z=y*Math.sin(a)+z*Math.cos(a);}
   if(U.hip)(GIRL[U.hip]?girlPose:hipPose)(U,!run&&!em,t);
   if(U.skirt)for(const o of U.skirt){const a=U.legs[0].rotation.x,b=U.legs[1].rotation.x,r=o.l>1?(o.f>0?Math.min(a,b):Math.max(a,b)):o.l?b:a;o.g.rotation.x=(o.f>0?Math.min(0,r):Math.max(0,r))*(run&&p.board?0.4:o.k||0.85);}
   if(U.out&&!(run&&p.board))U.arms.forEach((a,i)=>a.rotation.z+=(i?1:-1)*U.out); // el abrigo grueso abre un poco los brazos
   if(U.cinta){const q=performance.now()/1000;U.cinta.forEach((o,i)=>o.rotation.set(0,(run?0.9:0)+0.08*Math.sin(q*2.3+i),0.07*Math.sin(q*3.1+i*1.7)));}
   R.sc.add(m);R.cam.aspect=qw/qh;R.cam.updateProjectionMatrix();R.r.setViewport(0,0,qw,qh);R.r.setScissor(0,0,qw,qh);R.r.clear();R.r.render(R.sc,R.cam);R.sc.remove(m);
-  g.drawImage(R.r.domElement,1,R.H-qh+1,qw-2,qh-2,px-w/2,py-2.1*u,w,h);return true}
+  g.drawImage(R.r.domElement,1,R.H-qh+1,qw-2,qh-2,px-w/2,py-(2.1-baja)*u,w,h);return true}
  catch(e){console.warn('3D',e);R3=false;return false}}
 function shuriken(g,x,y,r,col,glow){g.save();g.translate(x,y);g.strokeStyle=col;g.lineWidth=Math.max(2,r*0.12);g.lineJoin='round';g.shadowColor=col;g.shadowBlur=glow?r*0.6:r*0.3;g.beginPath();for(let i=0;i<4;i++){const a=i*Math.PI/2;g.moveTo(Math.cos(a)*r*0.25,Math.sin(a)*r*0.25);g.quadraticCurveTo(Math.cos(a+0.6)*r*0.5,Math.sin(a+0.6)*r*0.5,Math.cos(a+0.25)*r,Math.sin(a+0.25)*r);g.quadraticCurveTo(Math.cos(a+0.9)*r*0.35,Math.sin(a+0.9)*r*0.35,Math.cos(a+Math.PI/2)*r*0.25,Math.sin(a+Math.PI/2)*r*0.25);}g.stroke();g.beginPath();g.arc(0,0,r*0.12,0,7);g.stroke();g.restore();}
 function ninjaLines(g,glow){const W=512,H=333,F=W/2,Y=y=>(1.53-y)*512,col='#00f0ff';g.save();g.strokeStyle=col;g.lineCap='round';g.lineWidth=4;g.shadowColor=col;g.shadowBlur=glow?10:6;
@@ -4068,8 +4070,8 @@ function drawMetaFx(){if(run.mul>1.06&&run.stun<=0){ctx.strokeStyle='#8ffcff';ct
  if(run.stun>0){const[x,y,s]=P(run.x,run.y+2.1,0);ctx.font=`${0.32*s}px sans-serif`;ctx.textAlign='center';for(let i=0;i<3;i++){const t=run.t*6+i*2.1;ctx.fillText('⭐',x+Math.cos(t)*0.45*s,y+Math.sin(t)*0.12*s);}}}
 // Rivales en calidad media y baja, y en salas de más de 4: 10 poses guardadas por jugador, en vez de renderizar en 3D a cada uno en cada cuadro
 function drawSpr(px,py,s,ph,air,L){if(!init3D())return false;const id=L._sid||(Object.defineProperty(L,'_sid',{value:++sprN}),L._sid),n=air?10:((Math.floor(ph/(Math.PI*2)*10)%10)+10)%10,key=id+':'+n;let c=SPR.get(key);
- if(!c){if(SPR.size>140)SPR.clear();c=document.createElement('canvas');c.width=160;c.height=220;if(!draw3D(c.getContext('2d'),80,210,100,L,Math.PI,{sw:air?0.6:Math.sin((n+0.5)/10*Math.PI*2),ph:(n+0.5)/10*Math.PI*2,air}))return false;SPR.set(key,c);}
- ctx.drawImage(c,px-0.8*s,py-2.1*s,1.6*s,2.2*s);return true}
+ if(!c){if(SPR.size>140)SPR.clear();c=document.createElement('canvas');c.width=160;c.height=234;if(!draw3D(c.getContext('2d'),80,210,100,L,Math.PI,{sw:air?0.6:Math.sin((n+0.5)/10*Math.PI*2),ph:(n+0.5)/10*Math.PI*2,air}))return false;SPR.set(key,c);}
+ ctx.drawImage(c,px-0.8*s,py-2.1*s,1.6*s,2.34*s);return true}
 function drawGhost(b,z){
  const[gx,gy,s]=P(b.x,0,z),[px,py]=P(b.x,b.y,z);
  ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(gx,gy,0.4*s,0.1*s,0,0,7);ctx.fill();
@@ -5898,12 +5900,12 @@ show('menu');
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, recarga con ella */
-window.DD_VER=256;
+window.DD_VER=257;
 (function(){const chk=()=>{try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=parseInt(t,10);if(v>window.DD_VER){if(window.DDBusy&&window.DDBusy()){setTimeout(chk,15000);return;}const k='dd_upd_'+v;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.replace(location.pathname+'?v='+v+location.hash);}}}).catch(()=>{});}catch(e){}};chk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});})();
 </script>
 <script>
 /* Sin internet: sw.js guarda sin-conexion.html para enseñarla en vez de la página de error */
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
 </script>
-<script type="module" src="dd-firebase.js?v=256" onerror="ddSinNube()"></script>
+<script type="module" src="dd-firebase.js?v=257" onerror="ddSinNube()"></script>
 <!--PRUEBA-INI--><style>#ddPrueba{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;background:#ffd54a;color:#1a0b2e;font:800 11px Barlow,sans-serif;padding:2px 12px;border-radius:8px 8px 0 0}</style><div id="ddPrueba">🧪 VERSIÓN DE PRUEBA</div><meta name="robots" content="noindex"><!--PRUEBA-FIN--></body></html>
