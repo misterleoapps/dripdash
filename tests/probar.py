@@ -995,6 +995,9 @@ def juego():
               for(const g of['m','f'])for(const p of['p_lunar','p_ninja','p_dragon','p_lobo','p_jeans'])for(const f of model3D({...B,g,pants:p}).userData.feet)if(Math.abs(Math.abs(f.position.x)-.05)>.001)mal.push(g+p);
               return mal}""")
             ok("El maniquí lleva cabello de mujer y la ropa sigue la forma de sus piernas", not r, r)
+            r = g.evaluate("""()=>{const L={g:'m',skin:4,hair:'corto',hc:0,shirt:'s_blanca',pants:'p_jeans',shoes:'z_blancos',hat:'h_none',chain:'c_none',mask:'m_none'},c=document.createElement('canvas').getContext('2d'),G=model3D(L),U=G.userData;let max=0,min=9;
+              for(let i=0;i<24;i++){const ph=i/24*Math.PI*2;draw3D(c,80,210,100,L,Math.PI,{sw:Math.sin(ph),ph});G.updateMatrixWorld(true);const v=U.feet.map(f=>new THREE.Vector3().setFromMatrixPosition(f.matrixWorld));max=Math.max(max,Math.abs(v[0].y-v[1].y));min=Math.min(min,Math.abs(v[0].x-v[1].x));}return[max,min]}""")
+            ok("Al correr se nota la zancada desde atrás y las piernas no se cruzan", r[0] > .33 and r[1] > .24, r)
             ok("El maniquí carga sin errores", not g.errs, g.errs)
         c.close(); b.close()
     srv.shutdown()
